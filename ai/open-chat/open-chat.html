@@ -48,10 +48,6 @@
   #hdr
     {display:flex;flex-direction:column;gap:5px;/*padding-bottom:20px*/}
     
-  #hdr #server
-    {display:flex;gap:10px;align-items:center}
-  #hdr #server #endpoint
-    {flex:1}
     
   #hdr #tokens
     {display:flex;gap:10px;aalign-items:center}
@@ -66,9 +62,6 @@
   #system #content
     {padding:10px}
     
-    
-  chat-mod
-    {flex:1;display:flex;flex-direction:column;gap:10px;overflow:auto;margin:20px 0}
     
   .icon
     {border:1px solid lightgray;background:white;border-radius:3px;cursor:pointer;box-sizing:border-box}
@@ -119,24 +112,10 @@
                   </date>
             </ai-hdr>
             
+            <server-mod component=page></server-mod>
             
             <div id=hdr>
             
-                  <div id=server>
-                        <label>
-                              server
-                        </label>
-                        <input id=endpoint>
-                  </div>
-                  <div>
-                        <button id=props>
-                              props
-                        </button>
-                        <button id=models>
-                              models
-                        </button>
-                  </div>
-                  
                   <div id=tokens>
                         <label>
                               tokens
@@ -187,8 +166,10 @@
         
         
         
-        var server    = 'https://127.0.0.1:8443';
-        var activeModelId;
+        var server;
+        var chat;
+        var prompt;
+        var settings;
         
         
         
@@ -199,9 +180,6 @@
         
         var ui    = {};
         
-        var chat;
-        var prompt;
-        var settings;
         
         
         var list   = [];
@@ -218,6 +196,8 @@
                                       return messages;
                                       
                                 }//messages
+        list.id               = ()=>Math.random().toString(36).slice(2,9);
+        
         list.add              = ({role,content,node,status})=>{
         
                                       var id    = new_id();
@@ -280,13 +260,14 @@
               });
               md.use(markdownItAttrs,{leftDelimiter:'{',rightDelimiter:'}',allowedAttributes:['id','class',/^data-.*$/]});
               
-              
+              server          = mod['server-mod'];
               chat            = mod['chat-mod'];
               prompt          = mod['chat-prompt'];
               settings        = mod['prompt-settings'];
               
-              chat.initmod({list});
-              prompt.initmod({settings});
+              mod.base.add({server,list,chat,prompt,settings});
+              mod.initmod([server,chat,prompt,settings]);
+              
               
               
               await initdom();
@@ -311,14 +292,8 @@
               //document.onclick                          = e=>prompt.focus();
               
               
-              hdr.root                                  = $('#hdr');
-              hdr.server                                = $('#hdr #endpoint');
-              hdr.server.value                          = server;
-              
-              $(hdr.root,'#props').onclick              = btn.props;
-              $(hdr.root,'#models').onclick             = btn.models;
-              
               hdr.total_tokens                          = $('#hdr #total');
+              
               
               system                                    = $('#system #content');
               system.textContent                        = list[0].content;
@@ -331,224 +306,20 @@
   //:
   
   
-        btn.props   = async function(){
-        
-              var data    = await props();
-              
-              var txt     = JSON.stringify(data,null,4);
-              chat.create.log({txt});
-              
-        }//props
-        
-        
-        btn.models    = async function(){
-        
-              var data    = await models();
-              
-              var txt     = JSON.stringify(data,null,4);
-              chat.create.log({txt});
-              
-        }//models
-        
-        
-        
-        
+  
+  
+  
+  
   //:
   
   
-        async function send(){
-        
-              var txt               = prompt.read();
-              chat.create.user({txt});
-              prompt.clear();
-              
-              var {id,node}         = chat.create.assistant();
-              
-              var txt               = system.textContent.trim();
-              list[0].content       = txt;
-              
-              var server            = hdr.server.value;
-              var endpoint          = server+'/v1/chat/completions';
-              var messages          = list.messages();
-                                                                                //console.json(messages);
-                                                                                //return;
-                                                                                
-              var headers           = {'content-type':'application/json'};
-              var body              = JSON.stringify({
-                                            messages          : messages,
-                                            temperature       : 0.3,
-                                            top_p             : 0.8,
-                                            top_k             : 20,
-                                            min_p             : 0.0,
-                                            repeat_penalty    : 1.0,
-                                            
-                                            //max_tokens        : maxTokens,
-                                            
-                                            stream            : true,
-                                            stream_options    : {include_usage:true}
-                                      });
-                                      
-              var res               = await fetch(endpoint,{method:'POST',headers,body});
-              
-              
-              var reader            = res.body.getReader();
-              var decoder           = new TextDecoder('utf-8');
-              
-              var buffer            = '';
-              var content           = '';
-              var finishReason      = null;
-              
-              while(true){
-              
-                    var {value,done}    = await reader.read();
-                    if(done)break;
-                    
-                    buffer     += decoder.decode(value,{stream:true});
-                    
-                    var lines   = buffer.split('\n');
-                                                                                // Keep any incomplete trailing line in the buffer for the next chunk
-                    buffer      = lines.pop();
-                    
-                    for(var line of lines){
-                    
-                          var trimmed   = line.trim();
-                          if(!trimmed || !trimmed.startsWith('data: '))continue;
-                                                                                //console.log(trimmed);
-                                                                                // Strip 'data: '
-                          var payload   = trimmed.slice(6);
-                          if(payload==='[DONE]')break;
-                          
-                          var chunk     = JSON.parse(payload);
-                          
-                          if(chunk.usage){
-                                                                                //console.log("Exact Prompt Tokens:", chunk.usage.prompt_tokens);
-                                                                                //console.log("Exact Completion Tokens:", chunk.usage.completion_tokens);
-                                hdr.total_tokens.textContent    = chunk.usage.total_tokens;
-                          }
-                          
-                          var choice    = chunk.choices[0];
-                          if(choice){
-                                                                                // Capture why generation stopped ('stop' vs 'length')
-                                if(choice.finish_reason){
-                                      finishReason    = choice.finish_reason;
-                                }
-                                                                                // Extract the new token text (or reasoning_content if Qwen3 emits <think>)
-                                var delta   = choice.delta?.content;
-                                if(delta){
-                                      content                          += delta;
-                                      var html                          = md.render(content);
-                                      $(node,'.content').innerHTML      = html;
-                                      chat.scroll.bottom();
-                                }
-                          }
-                          
-                    }//for
-                    
-              }//while
-                                                                                console.log(`[Finished] Reason: ${finishReason}`);
-                                                                                //console.log(fullContent);
-                                                                                // Save the assembled message back to history
-              list.content(id,content);
-              
-              return {content,finishReason};
-              
-        }//chat
-        
-        
-        
-        
-        
-        async function consolidate(messages,keepRecent=2){
-        
-              if(messages.length<=keepRecent+2){
-                                                                                // Nothing to compact
-                    return messages;
-              }
-              
-              var sys           = messages[0]?.role==="system" ? messages[0] : null;
-              var bodyTurns     = systemMsg ? messages.slice(1) : messages;
-              
-              var olderTurns    = bodyTurns.slice(0,-keepRecent);
-              var recentTurns   = bodyTurns.slice(-keepRecent);
-              
-              var transcript    = olderTurns.map(m=>{
-              
-                    var str   = typeof m.content=='string' ? m.content : JSON.stringify(m.content);
-                    return m.role+':'+str;
-                    
-              });
-              transcript    = transcript.join('\n\n');
-              
-              var header    = {'content-type':'application/json'};
-              var body      = JSON.stringify({
-                    messages      : [
-                                          {role:"system",content:"Compress the conversation into a factual state summary: decisions made, current code/artifacts, tool results, and open tasks. Omit filler."},
-                                          {role:"user",content:transcript }
-                                    ],
-                    temperature   : 0.1,
-                    max_tokens    : 512,
-                    stream        : false,
-                    
-                    model         : activeModelId,
-                    
-              });
-              
-              var res       = await fetch(endpoint,{method:'post',headers,body});
-              var data      = await res.json();
-              var summary   = data.choices[0].message.content;
-              
-              return [
-                    ...(systemMsg ? [systemMsg] : []),
-                    { role: "user", content: `[Consolidated prior context]\n${summary}` },
-                    { role: "assistant", content: "Understood. Continuing from the consolidated state." },
-                    ...recentTurns
-              ];
-              
-        }//consolidate
-        
-        
-        async function props(){
-        
-              var server      = hdr.server.value;
-              var endpoint    = server+'/props';
-              
-              var res       = await fetch(endpoint);
-              var data      = await res.json();
-                                                                                //console.json(data);
-              var max                               = data.default_generation_settings.n_ctx;
-              $('#hdr #tokens #max').textContent    = max;
-              
-              return data;
-              
-        }//props
-        
-        
-        async function models(){
-        
-              var url         = hdr.server.value+'/v1/models';
-              
-              var res         = await fetch(url);
-              var payload     = await res.json();
-                                                                                //console.json(data);
-              activeModelId   = payload.data?.[0]?.id ?? payload.models?.[0]?.model ?? 'default';
-                                                                                //console.log('activeModelId',activeModelId);
-              return payload;
-              
-        }//models
-        
-        
+  
   //:
   
   
-        function new_id(){
-        
-              var id    = Math.random().toString(36).slice(2,9);
-              return id;
-              
-        }//new_id
-        
-        
-        
+  
+  
+  
 /*
 
 
