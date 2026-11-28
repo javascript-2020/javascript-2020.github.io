@@ -7,8 +7,14 @@
       
             <style>
             
-  #chat
+  :host
     {flex:1;display:flex;flex-direction:column;gap:10px;overflow:auto;margin:20px 0}
+    
+  #hdr
+    {}
+    
+  #list
+    {flex:1;overflow:auto}
     
   .user
     {border:1px solid lightblue;padding:10px;border-radius:6px;position:relative}
@@ -18,7 +24,8 @@
     
   .log
     {border:1px solid lightgray;padding:10px;border-radius:6px;position:relative}
-    
+  .log .content
+    {white-space:pre}
     
   .icons
     {display:flex;gap:3px;position:absolute;top:2;right:2}
@@ -47,34 +54,48 @@
     }
     
     
+  radio
+    {border:1px solid lightgray;padding:5px 10px;cursor:pointer;display:flex;align-items:center;gap:5px}
+    
             </style>
             
-            
-            <div class=user>
-                  <div class=icons style='display:none'>
-                        <img class='consolidate icon'>
-                        <img class='remove icon'>
-                  </div>
-                  <div class='content markdown-body'>
-                  </div>
+            <div id=hdr>
+                  <radio id=chat>
+                        <input type=checkbox>
+                        <label>chat</label>
+                  </radio>
+                  
             </div>
             
-            <div class=assistant>
-                  <div class=icons style='display:none'>
-                        <img class='consolidate icon'>
-                        <img class='remove icon'>
-                  </div>
-                  <div class='content markdown-body'>
-                  </div>
-            </div>
+            <div id=list>
             
-            <div class=log>
-                  <div class=icons style='display:none'>
-                        <img class='remove icon'>
+                  <div class=user>
+                        <div class=icons style='display:none'>
+                              <img class='consolidate icon'>
+                              <img class='remove icon'>
+                        </div>
+                        <div class='content markdown-body'>
+                        </div>
                   </div>
-                  <div class=content>
+                  
+                  <div class=assistant>
+                        <div class=icons style='display:none'>
+                              <img class='consolidate icon'>
+                              <img class='remove icon'>
+                        </div>
+                        <div class='content markdown-body'>
+                        </div>
                   </div>
-            </div>
+                  
+                  <div class=log>
+                        <div class=icons style='display:none'>
+                              <img class='remove icon'>
+                        </div>
+                        <div class=content>
+                        </div>
+                  </div>
+                  
+            </div list>
             
             
       </template>
@@ -111,6 +132,8 @@
         var shadow;
         
         var ui        = {};
+        var chk       = {};
+        
         
         var create    = {};
         obj.create    = create;
@@ -132,11 +155,53 @@
         
               shadow                                    = host.shadowRoot;
               
+              var style                                 = $(shadow,'style');
+              var sheet                                 = style.sheet;
+              
+              var hdr                                   = $(shadow,'#hdr');
+              
+              $.all(hdr,'radio').forEach(node=>{
+              
+                    var id                        = node.id;
+                    var chkbox                    = $(node,'[type]');
+                    $(node,'label').textContent   = id;
+                    
+                    node.onclick                  = click[id]||click;
+                    //Object.defineProperty(node,'checked',{get:()=>chkbox.checked});
+                    
+                    
+                    function click(e){
+                    
+                          if(e.target!==chkbox){
+                                chkbox.checked    = !chkbox.checked;
+                          }
+                          
+                          var index   = [...sheet.cssRules].findIndex(r=>r.selectorText==`.list .${id}`);
+                          if(index!=-1){
+                                sheet.deleteRule(index);
+                          }
+                          if(!chkbox.checked){
+                                var css   = `
+                                      .list .${id} {display:none}
+                                `;
+                                sheet.insertRule(css,sheet.cssRules.length);
+                                
+                          }
+                          
+                    }//click
+                    
+              });
+              
+              ui.list                                   = $(shadow,'#list');
+              
               ui.user                                   = $(shadow,'.user');
               ui.user.remove();
               
               ui.assistant                              = $(shadow,'.assistant');
               ui.assistant.remove();
+              
+              ui.log                                    = $(shadow,'.log');
+              ui.log.remove();
               
         }//initdom
         
@@ -144,9 +209,12 @@
   //:
   
   
-        obj.add   = function(v){
+        obj.add   = add;
         
-              shadow.append(v);
+        function add(v){
+        
+              ui.list.append(v);
+              scroll.bottom();
               
         }//add
         
@@ -157,7 +225,7 @@
         
         scroll.bottom   = function(){
         
-              host.scrollTop    = 999_999;
+              ui.list.scrollTop    = 999_999;
               
         }//bottom
         
@@ -179,10 +247,9 @@
               //var html                          = md.render(txt);
               $(node,'.content').textContent    = txt;
               
-              shadow.append(node);
-              scroll.bottom();
+              add(node);
               
-              var id    = list.add.user({content:txt,node,status:true});
+              var id    = list.add.user({content:txt,node});
               
               return {id,node};
               
@@ -226,10 +293,10 @@
               
               var icons                         = $(node,'.icons');
               
-              shadow.append(node);
-              scroll.bottom();
+              add(node);
               
-              var id    = list.add.assistant({content:'',node,status:false});
+              var id    = list.add.assistant({node,status:false});
+              
               return {id,node};
               
               
@@ -262,7 +329,7 @@
         }//assistant
         
         
-        create.log    = function({}={}){
+        create.log    = function({txt}={}){
         
               var node                          = ui.log.cloneNode(true);
               
@@ -272,10 +339,13 @@
               
               var icons                         = $(node,'.icons');
               
-              shadow.append(node);
-              scroll.bottom();
+              $(node,'.content').textContent    = txt;
               
-              return {node};
+              add(node);
+              
+              //var id    = list.add.log({node});
+              
+              return {id,node};
               
               
               function click(e){
