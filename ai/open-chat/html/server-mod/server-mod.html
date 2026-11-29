@@ -410,10 +410,14 @@
         
         btn.quit    = async function(){
                                                                                 debug('btn.quit');
-              var url         = control_url;
-              var res         = await fetch(url+'/quit');
-              var txt         = await res.text();
-              console.log(txt);
+              var {txt,error}   = await send.control.quit();
+              if(error){
+                                                                                debug(error);
+                    engine.status.textContent   = error;
+                    return;
+              }
+                                                                                debug(txt);
+              engine.status.textContent   = txt;
               
         }//quit
         
@@ -757,17 +761,14 @@
   //:
   
   
-        send.control    = async function(path,body){}
-        
-        
-        send.control.status   = async function(){
+        send.control    = async function(path,body){
         
               var url   = control_url;
               
               var err;
               try{
               
-                    var res         = await fetch(url+'/status');
+                    var res         = await fetch(url+path);
                     
               }//try
               catch(err2){
@@ -785,6 +786,13 @@
               }
               var txt   = await res.text();
               return {txt};
+              
+        }//control
+        
+        
+        send.control.status   = async function(){
+        
+              return send.control('/status');
               
         }//status
         
@@ -835,6 +843,9 @@
         
         
         send.control.quit   = async function(){
+        
+              return send.control('/quit');
+              
         }//quit
         
         
