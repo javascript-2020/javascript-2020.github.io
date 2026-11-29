@@ -282,7 +282,6 @@
                                 
                                 
         var btns              = {};
-        send.control          = {};
         
         
   //:
@@ -382,9 +381,12 @@
         
         btn.status    = async function(){
                                                                                 debug('btn.status');
-              var url         = control_url;
-              var res         = await fetch(url+'/status');
-              var txt         = await res.text();
+              var {txt,error}   = await send.control.status();
+              if(error){
+                                                                                debug(error);
+                    engine.status.textContent   = error;
+                    return;
+              }
                                                                                 debug(txt);
               engine.status.textContent   = txt;
               
@@ -755,6 +757,38 @@
   //:
   
   
+        send.control    = async function(path,body){}
+        
+        
+        send.control.status   = async function(){
+        
+              var url   = control_url;
+              
+              var err;
+              try{
+              
+                    var res         = await fetch(url+'/status');
+                    
+              }//try
+              catch(err2){
+              
+                    err   = err2;
+                    
+              }//catch
+              if(err){
+                    var error   = err.messaage;
+                    return {error};
+              }
+              if(!res.ok){
+                    var error   = await res.text();
+                    return {error};
+              }
+              var txt   = await res.text();
+              return {txt};
+              
+        }//status
+        
+        
         send.control.start    = async function(payload){
         
               var url         = control_url;
@@ -782,6 +816,7 @@
               
               var reader      = res.body.getReader();
               var decoder     = new TextDecoder('utf-8');
+              var node        = chat.create.log();
               var txt         = '';
               
               while(true){
@@ -789,13 +824,18 @@
                     var {value,done}    = await reader.read();
                     if(done)break;
                     
-                    txt   += decoder.decode(value,{stream:true});
+                    var txt   = decoder.decode(value,{stream:true});
+                    $(node,'.content').textContent   += txt;
                     
               }//while
               
               return {txt};
               
         }//start
+        
+        
+        send.control.quit   = async function(){
+        }//quit
         
         
         
