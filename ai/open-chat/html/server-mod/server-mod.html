@@ -282,6 +282,7 @@
                                 
                                 
         var btns              = {};
+        var control           = {};
         
         
   //:
@@ -393,21 +394,9 @@
         btn.start   = async function(){
                                                                                 debug('btn.start');
               var url         = control_url;
-              var body        = JSON.stringify({});
+              var data        = {};
               
-              var res         = await fetch(url+'/start',{method:'post',body});
-              var reader      = res.body.getReader();
-              var decoder     = new TextDecoder('utf-8');
-              var txt         = '';
-              
-              while(true){
-              
-                    var {value,done}    = await reader.read();
-                    if(done)break;
-                    
-                    txt   += decoder.decode(value,{stream:true});
-                    
-              }//while
+              var {txt,error}   = await send.start(data);
                                                                                 debug(txt);
               engine.status.textContent   = txt;
               
@@ -758,6 +747,55 @@
               return payload;
               
         }//models
+        
+        
+  //:
+  
+  
+        control.start    = async function(payload){
+        
+              var url         = control_url;
+              var body        = JSON.stringify(payload);
+              
+              var err;
+              try{
+              
+                    var res         = await fetch(url+'/start',{method:'post',body});
+                    
+              }//try
+              catch(err2){
+              
+                    err   = err2;
+                    
+              }//catch
+              if(err){
+                    var error   = err.messaage;
+                    return {error};
+              }
+              if(!res.ok){
+                    var error   = await res.text();
+                    return {error};
+              }
+              
+              var reader      = res.body.getReader();
+              var decoder     = new TextDecoder('utf-8');
+              var txt         = '';
+              
+              while(true){
+              
+                    var {value,done}    = await reader.read();
+                    if(done)break;
+                    
+                    txt   += decoder.decode(value,{stream:true});
+                    
+              }//while
+              
+              return {txt};
+              
+        }//start
+        
+        
+        
         
         
         
