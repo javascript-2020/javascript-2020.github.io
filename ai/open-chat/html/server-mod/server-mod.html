@@ -239,7 +239,9 @@
         var server;
         
         
-        var btns    = {};
+        var btns              = {};
+        var models            = {};
+        
         
   //:
   
@@ -269,22 +271,38 @@
   
         obj.initdom   = async function(){
         
-              shadow                                    = host.shadowRoot;
+              shadow                                          = host.shadowRoot;
               
-              $(shadow,'#server #icon').onclick         = btn.dropdown;
+          //hdr
+          
+              $(shadow,'#server #icon').onclick               = btn.dropdown;
               
-              server                                = $(shadow,'#hdr #endpoint');
-              server.value                          = server_url;
+              server                                          = $(shadow,'#hdr #endpoint');
+              server.value                                    = server_url;
               
-              $(shadow,'#props').onclick              = btn.props;
-              $(shadow,'#models').onclick             = btn.models;
+              $(shadow,'#hdr #props').onclick                 = btn.props;
+              $(shadow,'#hdr #models').onclick                = btn.models;
+              
+          //engine
+          
+              $(shadow,'[value=status]').onclick              = btn.status;
+              $(shadow,'[value=start]').onclick               = btn.start;
+              $(shadow,'[value=quit]').onclick                = btn.quit;
               
               
-              $(shadow,'[value=status]').onclick        = btn.status;
-              $(shadow,'[value=start]').onclick         = btn.start;
-              $(shadow,'[value=quit]').onclick          = btn.quit;
+          //models
+          
+              $(shadow,'section#models [value=read]').onclick       = models.read;
+              models.dir                                            = $(shadow,'section#models #dir');
+              
+              models.list                                           = $(shadow,'section#models #list');
+              models.item                                           = $(models.list,'.item');
+              models.item.remove();
               
               
+          //args
+          
+          
               open();
               
         }//initdom
@@ -321,7 +339,9 @@
         btn.start   = async function(){
                                                                                 debug('btn.start');
               var url         = control_url;
-              var res         = await fetch(url+'/start');
+              var body        = JSON.stringify({});
+              
+              var res         = await fetch(url+'/start',{method:'post',body});
               var reader      = res.body.getReader();
               var decoder     = new TextDecoder('utf-8');
               
@@ -376,6 +396,70 @@
         }//close
         
         
+  //:
+  
+  
+        models.read   = async function(){
+        
+              var url     = control_url;
+              var body    = models.dir.value;
+              
+              var res     = await fetch(url+'/models',{method:'post',body});
+              
+              var list    = await res.json();
+              models.display(list);
+              
+        }//read
+        
+        
+        models.value    = function(){
+        
+              var name;
+              $.all(models.list,'.item').forEach(item=>{
+              
+                    if($(item,'[type=checkbox]').checked){
+                          name    = $(item,'#name').textContent.trim();
+                    }
+                    
+              });
+              return name;
+              
+        }//value
+        
+        
+        models.display    = function(list){
+        
+              models.list.replaceChildren();
+              
+              list.forEach(name=>{
+              
+                    var nitem                       = models.item.cloneNode(true);
+                    
+                    var chk                         = $(nitem,'[type=checkbox]');
+                    nitem.onclick                   = e=>click(e,nitem,chk);
+                    $(nitem,'.name').textContent    = name;
+                    
+                    models.list.append(nitem);
+                    
+              });
+              
+              
+              function click(e,nitem,chk){
+              
+                    $.all(models.list,'.item').forEach(item=>{
+                    
+                          if(nitem!==item){
+                                $(item,'[type=checkbox]').checked   = false;
+                          }
+                          
+                    });
+                    if(e.target!==chk){
+                          chk.checked   = !chk.checked;
+                    }
+                    
+              }//click
+              
+        }//display
   //:
   
   
