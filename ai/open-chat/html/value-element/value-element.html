@@ -1,0 +1,173 @@
+<value-element>
+
+      <template shadowrootmode=open>
+      
+            <style>
+            
+  :host
+    {flex:1;display:inline-flex;flex-direction:column;gap:5px;
+      border:1px solid lightgray;padding:5px;border-radius:6px;
+    }
+    
+  #hdr
+    {display:flex;align-items:center;gap:10px}
+    
+  #name
+    {cursor:pointer}
+    
+  #value-root
+    {flex:1;display:flex;gap:10px}
+    
+  #value
+    {width:100px;text-align:center}
+    
+  input
+    {/*font-size:16px;padding:5px 10px;*/box-sizing:border-box}
+  input[type=button]
+    {cursor:pointer}
+  [type=checkbox]
+    {width:18px;height:18px;margin:0;cursor:pointer}
+    
+            </style>
+            
+            <div id=hdr>
+                  <input id=enabled type=checkbox>
+                  <label id=name for=enabled>
+                  </label>
+            </div>
+            
+            <div id=value-root>
+                  <input id=value>
+            </div>
+            
+      </template>
+      
+      <script>
+      
+(function({mod,host}){
+
+  var obj   = {
+        version   : 'v1.0',
+  };
+  
+        var df=true,did='value-element';
+        
+        var $,debug
+        ;
+        
+        obj.initmod   = function(...list){
+        
+              list.forEach(params=>{
+              
+                    $         = mod.rd(params,'$',$);
+                    debug     = mod.rd(params,'debug',debug);
+                    
+              });
+              
+        }//initmod
+        
+        
+  //vars:
+  
+  
+        var shadow;
+        
+        var chk;
+        var label;
+        
+        
+  //:
+  
+  
+        obj.init    = async function(){
+                                                                                debug=eval(debug.mod);
+                                                                                debug('init');
+        }//init
+        
+        
+  //:
+  
+  
+        obj.initdom   = async function(){
+        
+              var v   = null;
+              if(host.hasAttribute('value')){
+                    v   = Number(host.getAttribute('value'));
+              }
+              var checked   = false;
+              if(host.hasAttribute('checked')){
+                    checked   = true;
+              }
+              
+              
+              shadow                              = host.shadowRoot;
+              
+              
+              chk                                 = $(shadow,'[type=checkbox]');
+              chk.checked                         = checked;
+              
+              
+              label                               = $(shadow,'#name');
+              var txt                             = $.get_text(host);
+              if(!txt){
+                    txt   = host.id;
+              }
+              if(txt){
+                    label.textContent             = txt;
+              }
+              if(!host.id){
+                    host.id                       = txt;
+                    mod.par[host.id]              = obj;
+              }
+              
+              value                               = $(shadow,'#value');
+              if(v!==null){
+                    value                   = v;
+              }
+              
+              
+              
+        }//initdom
+        
+        
+  //:
+  
+  
+        obj.create    = function(params){
+        
+              if('value' in params){
+                    var v         = params.value;
+                    value.value   = v;
+              }
+              if('checked' in params){
+                    chk.checked   = params.checked;
+              }
+              if('name' in params){
+                    label.textContent     = params.name;
+              }
+              
+        }//create
+        
+        
+        obj.read    = function(){
+        
+              var v             = Number(value.value);
+              var enabled       = chk.checked;
+              return {enabled,value:v,v};
+              
+        }//read
+        
+        
+  //:
+  
+  
+  return obj;
+  
+//server-mod
+})
+
+      </script>
+      
+</value-element>
+
+
