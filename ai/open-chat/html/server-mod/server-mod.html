@@ -398,7 +398,7 @@ const config = {
         
               shadow                                                = host.shadowRoot;
               
-          //hdr
+          //top
           
               $(shadow,'#server #icon').onclick                     = btn.dropdown;
               
@@ -408,6 +408,13 @@ const config = {
               $(shadow,'#top #props').onclick                       = btn.props;
               $(shadow,'#top #models').onclick                      = btn.models;
               
+          //hdr
+          
+              hdr['api-key']                                        = $(shadow,'#api-key input:not([type])');
+              hdr['api-key'].chk                                    = $(shadow,'#api-key [type=checkbox]');
+              
+              hdr.model                                             = $(shadow,'#model input:not([type])');
+              hdr.model.chk                                         = $(shadow,'#model [type=checkbox]');
           //tabs
           
               tabs                                                  = $(shadow,'#tabs');
@@ -866,10 +873,6 @@ const config = {
         
         async function send(){
         
-              var txt               = prompt.read();
-              chat.create.user({txt});
-              prompt.clear();
-              
               var {id,node}         = chat.create.assistant();
               
               var txt               = system.textContent.trim();
@@ -879,9 +882,7 @@ const config = {
               var messages          = list.messages();
                                                                                 //console.json(messages);
                                                                                 //return;
-                                                                                
-              var headers           = {'content-type':'application/json'};
-              var body              = JSON.stringify({
+              var params            = {
                                             messages          : messages,
                                             temperature       : 0.3,
                                             top_p             : 0.8,
@@ -893,8 +894,11 @@ const config = {
                                             
                                             stream            : true,
                                             stream_options    : {include_usage:true}
-                                      });
+                                      };
                                       
+              var headers           = {'content-type':'application/json'};
+              var body              = JSON.stringify(params);
+              
               var res               = await fetch(endpoint,{method:'POST',headers,body});
               
               
