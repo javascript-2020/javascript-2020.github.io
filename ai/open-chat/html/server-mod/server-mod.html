@@ -295,6 +295,9 @@
   //vars:
   
   
+        var hs;
+        
+        
         var server_url    = 'https://127.0.0.1:8443';
         var control_url   = 'https://127.0.0.1:3020';
         var activeModelId;
@@ -320,10 +323,20 @@
         obj.init    = async function(){
                                                                                 debug=eval(debug.mod);
                                                                                 debug('init');
-              await mod.auto();
+              await Promise.all([libs.ext(),mod.auto()]);
               
               
         }//init
+        
+        
+        libs.ext    = async function(){
+        
+              var promise   = ext.load.libs(
+                    'js/string/hs.js',
+              );
+              [hs]   = await promise;
+              
+        }//ext
         
         
         obj.init.complete   = async function(){
@@ -335,6 +348,7 @@
               await send.models();
               
         }//complete
+        
         
         
   //:
@@ -567,7 +581,7 @@
                     var chk                         = $(nitem,'[type=checkbox]');
                     nitem.onclick                   = e=>click(e,nitem,chk,name);
                     $(nitem,'.name').textContent    = name;
-                    $(nitem,'.size').textContent    = size;
+                    $(nitem,'.size').textContent    = hs(size);
                     
                     models.list.append(nitem);
                     
