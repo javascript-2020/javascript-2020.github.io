@@ -217,6 +217,7 @@
                                     <value-element id=_c component=page value=8182>-c</value-element>
                                     <value-element id=_n component=page value=4096>-n</value-element>
                                     <value-element id=_ngl component=page value=99>-ngl</value-element>
+                                    
                                     <div class=empty></div>
                                     
                                     <div class=gap></div>
@@ -224,11 +225,13 @@
                                     <range-element id=__temp component=page value=0.3>--temp</range-element>
                                     <range-element id=__top-p component=page value=0.8>--top-p</range-element>
                                     <range-element id=__top-k component=page value=20 max=40 step=1>--top-k</range-element>
+                                    
                                     <div class=empty></div>
                                     
                                     <div class=gap></div>
                                     
                                     <range-element id=__log-verbosity component=page value=3 max=5 step=1>--log-verbosity</range-element>
+                                    
                                     <div class=empty></div>
                                     
                                     <div class=gap></div>
@@ -306,15 +309,8 @@
         var engine            = {};
         var models            = {};
         var args              = {};
-        args.list             = [
-                                      '-c','-n','-ngl',
-                                      '--temp','--top-p','--top-k',
-                                      '--log-verbosity',
-                                      '--host','--port',
-                                      '--ssl-cert-file','--ssl-key-file'
-                                ];
-                                
-                                
+        
+        
         var btn               = {};
         
         
@@ -601,9 +597,134 @@
   //args:
   
   
+        args.list             = {
+        
+                                      '-c'    : {
+                                            type    : 'value-element',
+                                            value   : 8192,
+                                      },
+                                      '-n'    : {
+                                            type    : 'value-element',
+                                            value   : 4096,
+                                      },
+                                      '-ngl'  : {
+                                            type    : 'value-element',
+                                            value   : 99,
+                                      },
+                                      
+                                      empty   : {},
+                                      gap     : {},
+                                      
+                                      '--temp'    : {
+                                            type    : 'range-element',
+                                            value   : 0.3,
+                                            min:0,max:1,step:0.1,
+                                      },
+                                      '--top-p'   : {
+                                            type    : 'range-element',
+                                            value   :
+                                            min:0,max:1,step:0.1,
+                                      },
+                                      '--top-k'   : {
+                                            type    : 'range-element',
+                                            value   : 20,
+                                            min:0,max:40,step:1,
+                                      },
+                                      
+                                      empty   : {},
+                                      gap     : {},
+                                      
+                                      '--log-verbosity'   : {
+                                            type    : 'range-element',
+                                            value   : 3,
+                                            min:0,max:5,step:1,
+                                      },
+                                      
+                                      empty   : {},
+                                      gap     : {},
+                                      
+                                      '--host'    : {
+                                            type    : 'value-element',
+                                            value   : '127.0.0.1',
+                                      },
+                                      '--port'    : {
+                                            type    : 'value-element',
+                                            value   : 8443,
+                                      },
+                                      '--ssl-cert-file'   : {
+                                            type    : 'value-element',
+                                            value   : '/home/matt/.config/llama.cpp/certs/cert.pem',
+                                      },
+                                      '--ssl-key-file'    {
+                                            type    : 'value-element',
+                                            value   : '/home/matt/.config/llama.cpp/certs/key.pem',
+                                      },
+                                      
+                                ];
+                                
+        args.build    = async function(){
+        
+              args.root.replaceChildren();
+              
+              for(var [key,o] of args.list){
+              
+                    var node;
+                    switch(o.type){
+                    
+                      case 'range-element'    :
+                                                node                = document.createElement(o.type);
+                                                args.root.append(node);
+                                                node.id             = args.replace(key);
+                                                node.textContent    = key;
+                                                node.setAttribute('component','page');
+                                                node.setAttribute('value',o.value);
+                                                ('min' in o) && node.setAttribute('min',o.min);
+                                                ('max' in o) && node.setAttribute('max',o.max);
+                                                ('step' in o) && node.setAttribute('step',o.step);
+                                                await create(node,'range-element');
+                                                break;
+                      case 'value-element'    :
+                                                node    = document.createElement(o.type);
+                                                args.root.append(node);
+                                                node.id             = args.replace(key);
+                                                node.textContent    = key;
+                                                node.setAttribute('component','page');
+                                                node.setAttribute('value',o.value);
+                                                await create(node,'value-element');
+                                                break;
+                      case 'empty'            :
+                                                node    = document.createElement('div');
+                                                args.root.append(node);
+                                                node.setAttribute('class','empty');
+                                                break;
+                      case 'gap'
+                                              :
+                                                node    = document.createElement('div');
+                                                args.root.append(node);
+                                                node.setAttribute('class','gap');
+                                                break;
+                    }//switch
+                    
+                    
+              }//for
+              
+              
+              async function create(node,name){
+              
+                    var mod2      = mod.create({mod,name});
+                    var result    = await mod.build({root:node,mod:mod2});
+                    //var snippet   = mod2[name];
+                    await mod2.auto();
+                    
+              }//create
+              
+        }//build
+        
+        
         args.all    = function(){
         
-              args.list.forEach(id=>{
+              var list    = Object.keys(args.list);
+              list.forEach(id=>{
               
                     var id            = args.replace(id);
                     mod[id].checked   = true;
@@ -615,7 +736,8 @@
         
         args.none   = function(){
         
-              args.list.forEach(id=>{
+              var list    = Object.keys(args.list);
+              list.forEach(id=>{
               
                     var id            = args.replace(id);
                     mod[id].checked   = false;
@@ -629,7 +751,8 @@
         
               var data    = {};
               
-              args.list.forEach(id=>{
+              var list    = Object.keys(args.list);
+              list.forEach(id=>{
               
                     var id2           = args.replace(id);
                     var o             = mod[id2].read();
