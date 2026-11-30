@@ -992,11 +992,12 @@ const config = {
               
               return {content,finishReason};
               
-        }//chat
+        }//send
         
         
         
         
+        obj.consolidate   = consolidate;
         
         async function consolidate(messages,keepRecent=2){
         
@@ -1045,6 +1046,35 @@ const config = {
               ];
               
         }//consolidate
+        
+        
+        consolidate.message   = function(content){
+        
+              var header    = {'content-type':'application/json'};
+              var body      = JSON.stringify({
+                    messages      : [
+                                          {role:'system',content:
+                                            `Compress the message into a factual state summary:
+                                            decisions made, current code/artifacts, tool results,
+                                            and open tasks. Omit filler.`
+                                          },
+                                          {role:'user',content}
+                                    ],
+                    temperature   : 0.1,
+                    max_tokens    : 512,
+                    stream        : false,
+                    
+                    model         : activeModelId,
+                    
+              });
+              
+              var res       = await fetch(endpoint,{method:'post',headers,body});
+              var data      = await res.json();
+              
+              var txt       = data.choices[0].message.content;
+              chat.create.log({txt});
+              
+        }//messaage
         
         
         send.props    = async function(){
