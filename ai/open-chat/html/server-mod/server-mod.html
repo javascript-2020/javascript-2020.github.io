@@ -416,7 +416,7 @@ const config = {
               $(shadow,'#server #more').onclick                     = btn.more;
               
               server                                                = $(shadow,'#top #endpoint');
-              server.value                                          = server_url;
+              server.value                                          = server_url+'/v1/chat/completions';
               
               $(shadow,'#top #props').onclick                       = btn.props;
               $(shadow,'#top #models').onclick                      = btn.models;
@@ -914,10 +914,12 @@ const config = {
               //var txt               = system.textContent.trim();
               //list[0].content       = txt;
               
-              var endpoint          = server.value+'/v1/chat/completions';
+              var endpoint          = server.value;
               var messages          = list.messages();
                                                                                 //console.json(messages);
                                                                                 //return;
+              var headers           = {'content-type':'application/json'};
+              
               var params            = {
                                             messages          : messages,
                                             temperature       : 0.3,
@@ -932,7 +934,13 @@ const config = {
                                             stream_options    : {include_usage:true}
                                       };
                                       
-              var headers           = {'content-type':'application/json'};
+              if(hdr['api-key'].chk.checked){
+                    headers.authorization   = hdr['api-key'].value;
+              }
+              if(hdr.model.chk.checked){
+                    params.model    = hdr.model.value;
+              }
+              
               var body              = JSON.stringify(params);
               
               var res               = await fetch(endpoint,{method:'POST',headers,body});
