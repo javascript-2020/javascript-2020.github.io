@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudioCut — Local AI Background Remover</title>
+    <!-- Tailwind CSS for clean, responsive UI styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        /* Transparency checkerboard pattern */
+        .bg-checkerboard {
+            background-color: #ffffff;
+            background-image:
+                linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+                linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+        
+        /* Dark mode checkerboard variant */
+        @media (prefers-color-scheme: dark) {
+            .bg-checkerboard {
+                background-color: #1e293b;
+                background-image:
+                    linear-gradient(45deg, #334155 25%, transparent 25%),
+                    linear-gradient(-45deg, #334155 25%, transparent 25%),
+                    linear-gradient(45deg, transparent 75%, #334155 75%),
+                    linear-gradient(-45deg, transparent 75%, #334155 75%);
+            }
+        }
+        
+        /* Custom color input styling */
+        input[type="color"] {
+            -webkit-appearance: none;
+            border: none;
+            padding: 0;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+        input[type="color"]::-webkit-color-swatch {
+            border: none;
+            border-radius: 9999px;
+        }
+        
+        /* Smooth pulse animation for processing badge */
+        @keyframes subtle-pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        .animate-subtle-pulse {
+            animation: subtle-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans selection:bg-indigo-500 selection:text-white transition-colors duration-200">
+
+    <!-- Header Navigation -->
+    <header class="border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+                    <!-- Sparkles / Cutout Icon -->
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z" />
+                    </svg>
+                </div>
+                <div>
+                    <span class="font-bold text-lg tracking-tight">StudioCut</span>
+                    <span class="hidden sm:inline-block ml-2 text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                        100% On-Device AI
+                    </span>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <svg class="w-4 h-4 text-emerald-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                </svg>
+                <span class="hidden md:inline">Zero server uploads • WebAssembly & ONNX</span>
+                <span class="md:hidden">Private & Local</span>
+            </div>
+        </div>
+    </header>
+    
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col items-center justify-center">
+    
+        <!-- Custom Notification Banner (Replaces alert()) -->
+        <div id="toast-banner" class="hidden w-full max-w-2xl mb-6 p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 flex items-start justify-between gap-3 shadow-sm transition-all">
+            <div class="flex items-start gap-3">
+                <svg class="w-5 h-5 text-rose-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                </svg>
+                <div>
+                    <h4 class="font-semibold text-sm" id="toast-title">Error</h4>
+                    <p class="text-xs sm:text-sm opacity-90 mt-0.5" id="toast-message">Something went wrong.</p>
+                </div>
+            </div>
+            <button id="toast-close" class="p-1 rounded-lg hover:bg-rose-200/50 dark:hover:bg-rose-800/50 transition-colors" aria-label="Dismiss message">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        
+        <!-- VIEW 1: Upload Zone -->
+        <section id="upload-section" class="w-full max-w-2xl transition-all duration-300">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white mb-3">
+                    Remove Image Backgrounds Instantly
+                </h1>
+                <p class="text-slate-600 dark:text-slate-400 text-sm sm:text-base max-w-lg mx-auto">
+                    Powered by local browser AI. Your photos never leave your device—fast, free, and completely private.
+                </p>
+            </div>
+            
+            <!-- Drag and Drop Box -->
+            <div id="drop-zone" tabindex="0" role="button" aria-label="Upload an image by clicking or dragging and dropping"
+                 class="group relative border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-indigo-400 bg-white dark:bg-slate-900 rounded-3xl p-8 sm:p-14 text-center cursor-pointer transition-all duration-200 shadow-sm hover:shadow-xl hover:shadow-indigo-500/5 focus:outline-none focus:ring-4 focus:ring-indigo-500/20">
+                 
+                <input type="file" id="file-input" accept="image/png, image/jpeg, image/webp" class="hidden">
+                
+                <div class="w-16 h-16 mx-auto mb-5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center group-hover:scale-110 transition-transform duration-200">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                    </svg>
+                </div>
+                
+                <h2 class="text-lg sm:text-xl font-semibold text-slate-800 dark:text-slate-100 mb-2">
+                    Drop your image here, or <span class="text-indigo-600 dark:text-indigo-400 underline decoration-indigo-300 underline-offset-4">browse</span>
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-6">
+                    Supports PNG, JPG, and WebP • You can also paste (<kbd class="px-1.5 py-0.5 text-xs font-semibold bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded">Ctrl+V</kbd>)
+                </p>
+                
+                <span class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm shadow-sm transition-colors">
+                    Select Image
+                </span>
+            </div>
+            
+            <!-- Sample Quick-Try Images -->
+            <div class="mt-8 text-center">
+                <p class="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
+                    No image handy? Try a sample
+                </p>
+                <div class="flex flex-wrap items-center justify-center gap-3">
+                    <button type="button" data-sample="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80"
+                            class="sample-btn group flex items-center gap-2.5 p-1.5 pr-3.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 shadow-sm transition-all">
+                        <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80"
+                             onerror="this.src='https://placehold.co/100x100/6366f1/ffffff?text=Portrait'"
+                             alt="Portrait sample" class="w-8 h-8 rounded-full object-cover">
+                        <span class="text-xs font-medium text-slate-700 dark:text-slate-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">Portrait</span>
+                    </button>
+                    
+                    <button type="button" data-sample="https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=600&q=80"
+                            class="sample-btn group flex items-center gap-2.5 p-1.5 pr-3.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 shadow-sm transition-all">
+                        <img src="https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=100&q=80"
+                             onerror="this.src='https://placehold.co/100x100/ec4899/ffffff?text=Sneaker'"
+                             alt="Product sneaker sample" class="w-8 h-8 rounded-full object-cover">
+                        <span class="text-xs font-medium text-slate-700 dark:text-slate-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">Sneaker</span>
+                    </button>
+                    
+                    <button type="button" data-sample="https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=600&q=80"
+                            class="sample-btn group flex items-center gap-2.5 p-1.5 pr-3.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 shadow-sm transition-all">
+                        <img src="https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=100&q=80"
+                             onerror="this.src='https://placehold.co/100x100/f59e0b/ffffff?text=Dog'"
+                             alt="Dog pet sample" class="w-8 h-8 rounded-full object-cover">
+                        <span class="text-xs font-medium text-slate-700 dark:text-slate-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">Pet Dog</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+        
+        <!-- VIEW 2: Processing / Loading State -->
+        <section id="loading-section" class="hidden w-full max-w-lg text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 sm:p-12 shadow-xl">
+            <div class="relative w-20 h-20 mx-auto mb-6">
+                <!-- Spinning Ring -->
+                <div class="absolute inset-0 rounded-full border-4 border-slate-100 dark:border-slate-800"></div>
+                <div class="absolute inset-0 rounded-full border-4 border-indigo-600 border-t-transparent animate-spin"></div>
+                <!-- Center Icon -->
+                <div class="absolute inset-0 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+                    <svg class="w-8 h-8 animate-subtle-pulse" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+                    </svg>
+                </div>
+            </div>
+            
+            <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2" id="loading-title">
+                Initializing AI Model...
+            </h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mb-6" id="loading-subtitle">
+                First run downloads the ONNX neural network (~40MB) and caches it in your browser.
+            </p>
+            
+            <!-- Progress Bar -->
+            <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2.5 overflow-hidden mb-2">
+                <div id="progress-bar" class="bg-gradient-to-r from-indigo-600 to-violet-500 h-2.5 rounded-full transition-all duration-300" style="width: 15%"></div>
+            </div>
+            <div class="flex justify-between text-xs text-slate-400 dark:text-slate-500 font-medium">
+                <span id="progress-stage">Loading WebAssembly</span>
+                <span id="progress-percent">15%</span>
+            </div>
+        </section>
+        
+        <!-- VIEW 3: Result & Comparison Workspace -->
+        <section id="result-section" class="hidden w-full flex-col gap-6">
+        
+            <!-- Top Control Toolbar -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+            
+                <!-- Left: Upload New Button -->
+                <button id="reset-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium text-sm transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+                    </svg>
+                    New Image
+                </button>
+                
+                <!-- Center: Background Backdrop Swatches -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1">Backdrop:</span>
+                    
+                    <!-- Transparent (Checkerboard) -->
+                    <button type="button" data-bg="transparent" title="Transparent (Checkerboard)"
+                            class="bg-swatch ring-2 ring-indigo-600 ring-offset-2 dark:ring-offset-slate-900 w-8 h-8 rounded-full bg-checkerboard border border-slate-300 dark:border-slate-600 transition-all"></button>
+                            
+                    <!-- Solid White -->
+                    <button type="button" data-bg="#ffffff" title="Solid White"
+                            class="bg-swatch w-8 h-8 rounded-full bg-white border border-slate-300 dark:border-slate-600 hover:scale-110 transition-all"></button>
+                            
+                    <!-- Solid Black -->
+                    <button type="button" data-bg="#0f172a" title="Solid Dark / Black"
+                            class="bg-swatch w-8 h-8 rounded-full bg-slate-900 border border-slate-300 dark:border-slate-600 hover:scale-110 transition-all"></button>
+                            
+                    <!-- Vibrant Indigo -->
+                    <button type="button" data-bg="#4f46e5" title="Indigo"
+                            class="bg-swatch w-8 h-8 rounded-full bg-indigo-600 border border-slate-300 dark:border-slate-600 hover:scale-110 transition-all"></button>
+                            
+                    <!-- Soft Rose -->
+                    <button type="button" data-bg="#f43f5e" title="Rose"
+                            class="bg-swatch w-8 h-8 rounded-full bg-rose-500 border border-slate-300 dark:border-slate-600 hover:scale-110 transition-all"></button>
+                            
+                    <!-- Custom Color Picker -->
+                    <label title="Custom Color" class="relative w-8 h-8 rounded-full overflow-hidden border border-slate-300 dark:border-slate-600 cursor-pointer hover:scale-110 transition-all flex items-center justify-center bg-gradient-to-tr from-amber-400 via-emerald-400 to-sky-500">
+                        <input type="color" id="custom-color-picker" value="#10b981" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer">
+                        <svg class="w-4 h-4 text-white drop-shadow pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                    </label>
+                </div>
+                
+                <!-- Right: View Mode Toggle & Download -->
+                <div class="flex items-center gap-2.5 ml-auto sm:ml-0">
+                    <!-- View Mode Switcher (Slider vs Side-by-Side) -->
+                    <div class="hidden md:flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                        <button type="button" id="mode-slider-btn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-all">
+                            Split Slider
+                        </button>
+                        <button type="button" id="mode-side-btn" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">
+                            Side-by-Side
+                        </button>
+                    </div>
+                    
+                    <!-- Download PNG Button -->
+                    <button id="download-btn" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-semibold text-sm shadow-md shadow-indigo-600/20 transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                        </svg>
+                        Download PNG
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Interactive Split Comparison View -->
+            <div id="slider-view-container" class="relative w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 shadow-sm flex flex-col items-center">
+            
+                <div id="comparison-stage" class="relative w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 select-none touch-none bg-checkerboard flex items-center justify-center">
+                
+                    <!-- Bottom Layer: Processed Cutout Image (with chosen backdrop) -->
+                    <div id="processed-backdrop" class="w-full h-full flex items-center justify-center bg-checkerboard transition-colors duration-150">
+                        <img id="result-img-slider" src="" alt="Background removed result" class="max-h-[65vh] w-auto max-w-full object-contain pointer-events-none block">
+                    </div>
+                    
+                    <!-- Top Layer: Original Image (Clipped dynamically via clip-path) -->
+                    <div id="original-overlay" class="absolute inset-0 flex items-center justify-center bg-slate-100 dark:bg-slate-800 pointer-events-none" style="clip-path: inset(0 50% 0 0);">
+                        <img id="original-img-slider" src="" alt="Original uploaded image" class="max-h-[65vh] w-auto max-w-full object-contain block">
+                    </div>
+                    
+                    <!-- Corner Labels -->
+                    <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md text-white text-xs font-medium pointer-events-none">
+                        Original
+                    </span>
+                    <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-indigo-600/90 backdrop-blur-md text-white text-xs font-medium pointer-events-none">
+                        Removed
+                    </span>
+                    
+                    <!-- Draggable Vertical Divider Line & Handle -->
+                    <div id="slider-divider" class="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_10px_rgba(0,0,0,0.5)] cursor-ew-resize" style="left: 50%;">
+                        <div class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white text-slate-800 shadow-lg border border-slate-200 flex items-center justify-center">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 15L12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" transform="rotate(90 12 12)" />
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+                
+                <p class="text-xs text-slate-400 dark:text-slate-500 mt-3">
+                    Drag the slider left or right to compare • Download exports with your selected backdrop
+                </p>
+            </div>
+            
+            <!-- Side-by-Side Comparison View (Hidden by default on desktop unless toggled) -->
+            <div id="side-view-container" class="hidden grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Original Card -->
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Original Image</span>
+                        <span id="image-dimensions" class="text-xs text-slate-400 font-mono"></span>
+                    </div>
+                    <div class="flex-1 rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center min-h-[280px]">
+                        <img id="original-img-side" src="" alt="Original" class="max-h-[55vh] w-auto max-w-full object-contain">
+                    </div>
+                </div>
+                
+                <!-- Result Card -->
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Background Removed</span>
+                        <span id="processing-time" class="text-xs text-emerald-600 dark:text-emerald-400 font-medium"></span>
+                    </div>
+                    <div id="side-processed-backdrop" class="flex-1 rounded-2xl overflow-hidden bg-checkerboard border border-slate-200 dark:border-slate-700 flex items-center justify-center min-h-[280px] transition-colors duration-150">
+                        <img id="result-img-side" src="" alt="Background removed" class="max-h-[55vh] w-auto max-w-full object-contain">
+                    </div>
+                </div>
+            </div>
+            
+        </section>
+        
+    </main>
+    
+    <!-- Footer -->
+    <footer class="border-t border-slate-200/70 dark:border-slate-800/70 py-5 text-center text-xs text-slate-400 dark:text-slate-500">
+        Built with <span class="font-medium text-slate-600 dark:text-slate-300">@imgly/background-removal</span> • Runs 100% locally in your browser via WebAssembly
+    </footer>
+    
+    <!-- Application Logic (ES Module) -->
+    <script type="module">
+        // Import @imgly/background-removal from esm.sh CDN
+        import { removeBackground } from 'https://esm.sh/@imgly/background-removal@1.5.5';
+        
+        // DOM Elements
+        const uploadSection = document.getElementById('upload-section');
+        const loadingSection = document.getElementById('loading-section');
+        const resultSection = document.getElementById('result-section');
+        
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const sampleBtns = document.querySelectorAll('.sample-btn');
+        
+        const loadingTitle = document.getElementById('loading-title');
+        const loadingSubtitle = document.getElementById('loading-subtitle');
+        const progressBar = document.getElementById('progress-bar');
+        const progressStage = document.getElementById('progress-stage');
+        const progressPercent = document.getElementById('progress-percent');
+        
+        const toastBanner = document.getElementById('toast-banner');
+        const toastTitle = document.getElementById('toast-title');
+        const toastMessage = document.getElementById('toast-message');
+        const toastClose = document.getElementById('toast-close');
+        
+        const originalImgSlider = document.getElementById('original-img-slider');
+        const resultImgSlider = document.getElementById('result-img-slider');
+        const originalImgSide = document.getElementById('original-img-side');
+        const resultImgSide = document.getElementById('result-img-side');
+        
+        const processedBackdrop = document.getElementById('processed-backdrop');
+        const sideProcessedBackdrop = document.getElementById('side-processed-backdrop');
+        const bgSwatches = document.querySelectorAll('.bg-swatch');
+        const customColorPicker = document.getElementById('custom-color-picker');
+        
+        const comparisonStage = document.getElementById('comparison-stage');
+        const originalOverlay = document.getElementById('original-overlay');
+        const sliderDivider = document.getElementById('slider-divider');
+        
+        const modeSliderBtn = document.getElementById('mode-slider-btn');
+        const modeSideBtn = document.getElementById('mode-side-btn');
+        const sliderViewContainer = document.getElementById('slider-view-container');
+        const sideViewContainer = document.getElementById('side-view-container');
+        
+        const resetBtn = document.getElementById('reset-btn');
+        const downloadBtn = document.getElementById('download-btn');
+        const imageDimensionsEl = document.getElementById('image-dimensions');
+        const processingTimeEl = document.getElementById('processing-time');
+        
+        // Application State
+        let currentOriginalUrl = null;
+        let currentResultBlob = null;
+        let currentResultUrl = null;
+        let currentFileName = 'cutout';
+        let selectedBackdrop = 'transparent'; // 'transparent' or hex color string
+        let isDraggingSlider = false;
+        
+        /**
+         * Display an inline error/warning notification (replaces alert())
+         */
+        function showNotification(title, message) {
+            toastTitle.textContent = title;
+            toastMessage.textContent = message;
+            toastBanner.classList.remove('hidden');
+        }
+        
+        function hideNotification() {
+            toastBanner.classList.add('hidden');
+        }
+        
+        toastClose.addEventListener('click', hideNotification);
+        
+        /**
+         * Switch active UI screen ('upload' | 'loading' | 'result')
+         */
+        function setView(viewName) {
+            uploadSection.classList.add('hidden');
+            loadingSection.classList.add('hidden');
+            resultSection.classList.add('hidden');
+            resultSection.classList.remove('flex');
+            
+            if (viewName === 'upload') {
+                uploadSection.classList.remove('hidden');
+            } else if (viewName === 'loading') {
+                loadingSection.classList.remove('hidden');
+            } else if (viewName === 'result') {
+                resultSection.classList.remove('hidden');
+                resultSection.classList.add('flex');
+            }
+        }
+        
+        /**
+         * Clean up previous object URLs to prevent memory leaks
+         */
+        function revokePreviousUrls() {
+            if (currentOriginalUrl && currentOriginalUrl.startsWith('blob:')) {
+                URL.revokeObjectURL(currentOriginalUrl);
+            }
+            if (currentResultUrl && currentResultUrl.startsWith('blob:')) {
+                URL.revokeObjectURL(currentResultUrl);
+            }
+        }
+        
+        /**
+         * Core Background Removal Workflow
+         * @param {Blob|File|string} imageSource - File, Blob, or URL
+         * @param {string} baseName - Original file name without extension
+         */
+        async function processImage(imageSource, baseName = 'image') {
+            hideNotification();
+            revokePreviousUrls();
+            currentFileName = baseName;
+            
+            // Reset progress UI
+            progressBar.style.width = '10%';
+            progressPercent.textContent = '10%';
+            progressStage.textContent = 'Preparing image...';
+            loadingTitle.textContent = 'Removing Background...';
+            loadingSubtitle.textContent = 'Running neural segmentation locally via WebAssembly. First run downloads the AI model (~40MB).';
+            setView('loading');
+            
+            const startTime = performance.now();
+            
+            try {
+                // Create URL for original preview
+                if (imageSource instanceof Blob) {
+                    currentOriginalUrl = URL.createObjectURL(imageSource);
+                } else {
+                    currentOriginalUrl = imageSource;
+                }
+                
+                // Configure @imgly/background-removal with progress callback
+                const config = {
+                    progress: (key, current, total) => {
+                        if (total > 0) {
+                            const ratio = Math.min(1, Math.max(0, current / total));
+                            const pct = Math.round(ratio * 100);
+                            progressBar.style.width = `${Math.max(12, pct)}%`;
+                            progressPercent.textContent = `${pct}%`;
+                            
+                            if (key.includes('fetch')) {
+                                loadingTitle.textContent = 'Downloading AI Model...';
+                                progressStage.textContent = 'Caching ONNX weights in browser';
+                            } else if (key.includes('compute')) {
+                                loadingTitle.textContent = 'Isolating Subject...';
+                                progressStage.textContent = 'Running neural inference';
+                            }
+                        }
+                    }
+                };
+                
+                // Run client-side background removal
+                const resultBlob = await removeBackground(imageSource, config);
+                const elapsedSeconds = ((performance.now() - startTime) / 1000).toFixed(1);
+                
+                currentResultBlob = resultBlob;
+                currentResultUrl = URL.createObjectURL(resultBlob);
+                
+                // Populate image elements
+                originalImgSlider.src = currentOriginalUrl;
+                resultImgSlider.src = currentResultUrl;
+                originalImgSide.src = currentOriginalUrl;
+                resultImgSide.src = currentResultUrl;
+                
+                // Read dimensions once loaded
+                resultImgSlider.onload = () => {
+                    imageDimensionsEl.textContent = `${resultImgSlider.naturalWidth} × ${resultImgSlider.naturalHeight} px`;
+                };
+                processingTimeEl.textContent = `Done in ${elapsedSeconds}s`;
+                
+                // Reset slider position to 50%
+                updateSliderPosition(50);
+                
+                // Show result workspace
+                setView('result');
+                
+            } catch (err) {
+                console.error('Background removal failed:', err);
+                setView('upload');
+                showNotification(
+                    'Processing Failed',
+                    err?.message || 'Unable to process this image. Please try another PNG, JPG, or WebP file.'
+                );
+            }
+        }
+        
+        /**
+         * Handle File Selection Validation
+         */
+        function handleFile(file) {
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showNotification('Unsupported File', 'Please select a valid image file (PNG, JPG, or WebP).');
+                return;
+            }
+            const nameWithoutExt = file.name.replace(/\.[^/.]+$/, '') || 'cutout';
+            processImage(file, nameWithoutExt);
+        }
+        
+        // File Picker & Drag-and-Drop Events
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                fileInput.click();
+            }
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                handleFile(e.target.files[0]);
+                fileInput.value = ''; // Reset so same file can be re-selected
+            }
+        });
+        
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-indigo-500', 'bg-indigo-50/40', 'dark:bg-indigo-950/20');
+        });
+        
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/40', 'dark:bg-indigo-950/20');
+        });
+        
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/40', 'dark:bg-indigo-950/20');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+        
+        // Support Clipboard Image Paste (Ctrl+V / Cmd+V)
+        window.addEventListener('paste', (e) => {
+            if (!uploadSection.classList.contains('hidden')) {
+                const items = e.clipboardData?.items;
+                if (!items) return;
+                for (const item of items) {
+                    if (item.type.startsWith('image/')) {
+                        const file = item.getAsFile();
+                        if (file) {
+                            handleFile(file);
+                            break;
+                        }
+                    }
+                }
+            }
+        });
+        
+        // Sample Image Buttons
+        sampleBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const url = btn.getAttribute('data-sample');
+                const label = btn.textContent.trim().toLowerCase().replace(/\s+/g, '-');
+                if (url) {
+                    processImage(url, `sample-${label}`);
+                }
+            });
+        });
+        
+        /**
+         * Backdrop Color Swatches & Custom Picker
+         */
+        function applyBackdrop(colorValue, activeElement = null) {
+            selectedBackdrop = colorValue;
+            
+            // Update active ring indicator on swatches
+            bgSwatches.forEach(s => {
+                s.classList.remove('ring-2', 'ring-indigo-600', 'ring-offset-2', 'dark:ring-offset-slate-900');
+            });
+            customColorPicker.parentElement.classList.remove('ring-2', 'ring-indigo-600', 'ring-offset-2', 'dark:ring-offset-slate-900');
+            
+            if (activeElement) {
+                activeElement.classList.add('ring-2', 'ring-indigo-600', 'ring-offset-2', 'dark:ring-offset-slate-900');
+            }
+            
+            // Apply CSS background to preview containers
+            if (colorValue === 'transparent') {
+                processedBackdrop.style.backgroundColor = '';
+                processedBackdrop.classList.add('bg-checkerboard');
+                sideProcessedBackdrop.style.backgroundColor = '';
+                sideProcessedBackdrop.classList.add('bg-checkerboard');
+            } else {
+                processedBackdrop.classList.remove('bg-checkerboard');
+                processedBackdrop.style.backgroundColor = colorValue;
+                sideProcessedBackdrop.classList.remove('bg-checkerboard');
+                sideProcessedBackdrop.style.backgroundColor = colorValue;
+            }
+        }
+        
+        bgSwatches.forEach((swatch) => {
+            swatch.addEventListener('click', () => {
+                const bg = swatch.getAttribute('data-bg');
+                applyBackdrop(bg, swatch);
+            });
+        });
+        
+        customColorPicker.addEventListener('input', (e) => {
+            applyBackdrop(e.target.value, customColorPicker.parentElement);
+        });
+        
+        /**
+         * Interactive Before/After Split Slider
+         */
+        function updateSliderPosition(percentage) {
+            const clamped = Math.max(0, Math.min(100, percentage));
+            sliderDivider.style.left = `${clamped}%`;
+            originalOverlay.style.clipPath = `inset(0 ${100 - clamped}% 0 0)`;
+        }
+        
+        function handleSliderPointerMove(clientX) {
+            const rect = comparisonStage.getBoundingClientRect();
+            if (rect.width === 0) return;
+            const offsetX = clientX - rect.left;
+            const percentage = (offsetX / rect.width) * 100;
+            updateSliderPosition(percentage);
+        }
+        
+        // Mouse & Touch events for slider
+        comparisonStage.addEventListener('mousedown', (e) => {
+            isDraggingSlider = true;
+            handleSliderPointerMove(e.clientX);
+        });
+        
+        window.addEventListener('mousemove', (e) => {
+            if (!isDraggingSlider) return;
+            handleSliderPointerMove(e.clientX);
+        });
+        
+        window.addEventListener('mouseup', () => {
+            isDraggingSlider = false;
+        });
+        
+        comparisonStage.addEventListener('touchstart', (e) => {
+            isDraggingSlider = true;
+            if (e.touches[0]) {
+                handleSliderPointerMove(e.touches[0].clientX);
+            }
+        }, { passive: true });
+        
+        window.addEventListener('touchmove', (e) => {
+            if (!isDraggingSlider || !e.touches[0]) return;
+            handleSliderPointerMove(e.touches[0].clientX);
+        }, { passive: true });
+        
+        window.addEventListener('touchend', () => {
+            isDraggingSlider = false;
+        });
+        
+        /**
+         * View Mode Toggle (Split Slider vs Side-by-Side)
+         */
+        modeSliderBtn.addEventListener('click', () => {
+            sliderViewContainer.classList.remove('hidden');
+            sideViewContainer.classList.add('hidden');
+            sideViewContainer.classList.remove('grid');
+            
+            modeSliderBtn.classList.add('bg-white', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+            modeSliderBtn.classList.remove('text-slate-600', 'dark:text-slate-400');
+            
+            modeSideBtn.classList.remove('bg-white', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+            modeSideBtn.classList.add('text-slate-600', 'dark:text-slate-400');
+        });
+        
+        modeSideBtn.addEventListener('click', () => {
+            sliderViewContainer.classList.add('hidden');
+            sideViewContainer.classList.remove('hidden');
+            sideViewContainer.classList.add('grid');
+            
+            modeSideBtn.classList.add('bg-white', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+            modeSideBtn.classList.remove('text-slate-600', 'dark:text-slate-400');
+            
+            modeSliderBtn.classList.remove('bg-white', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+            modeSliderBtn.classList.add('text-slate-600', 'dark:text-slate-400');
+        });
+        
+        /**
+         * Reset to Upload Screen
+         */
+        resetBtn.addEventListener('click', () => {
+            revokePreviousUrls();
+            currentResultBlob = null;
+            applyBackdrop('transparent', bgSwatches[0]);
+            setView('upload');
+        });
+        
+        /**
+         * One-Click PNG Download (Composites selected solid background color if chosen)
+         */
+        downloadBtn.addEventListener('click', () => {
+            if (!currentResultBlob || !currentResultUrl) return;
+            
+            // If transparent backdrop is selected, download the exact raw PNG blob directly
+            if (selectedBackdrop === 'transparent') {
+                triggerDownload(currentResultUrl, `${currentFileName}-no-bg.png`);
+                return;
+            }
+            
+            // Otherwise, composite the cutout onto a canvas filled with the chosen solid color
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = img.naturalWidth;
+                canvas.height = img.naturalHeight;
+                const ctx = canvas.getContext('2d');
+                
+                // Fill solid background color
+                ctx.fillStyle = selectedBackdrop;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // Draw transparent cutout on top
+                ctx.drawImage(img, 0, 0);
+                
+                canvas.toBlob((compositedBlob) => {
+                    if (!compositedBlob) return;
+                    const url = URL.createObjectURL(compositedBlob);
+                    triggerDownload(url, `${currentFileName}-custom-bg.png`);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                }, 'image/png');
+            };
+            img.src = currentResultUrl;
+        });
+        
+        function triggerDownload(url, filename) {
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+    </script>
+</body>
+</html>
