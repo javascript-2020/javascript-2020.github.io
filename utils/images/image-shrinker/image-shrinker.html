@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StudioShrink — Client-Side Image Shrinker &amp; Optimizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter & JetBrains Mono Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        /* Crisp Light-Mode Studio Transparency Checkerboard */
+        .bg-checkerboard-light {
+            background-color: #f8fafc;
+            background-image:
+                linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+                linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+        
+        /* Light-Mode Range Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #e2e8f0;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #4f46e5;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35), 0 0 0 1px rgba(79, 70, 229, 0.2);
+            margin-top: -6px;
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+            background: #4338ca;
+        }
+        
+        input[type="range"]::-moz-range-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #e2e8f0;
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #4f46e5;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35);
+        }
+        
+        /* Synchronized Editor & Custom Scrollbar */
+        .studio-scroll::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .studio-scroll::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+        .studio-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+            border: 2px solid #f8fafc;
+        }
+        .studio-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        
+        /* Hide number input arrows */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+    <!-- Top Sticky Header -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+        <div class="max-w-[1480px] w-full mx-auto px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/25 shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-lg font-extrabold tracking-tight text-slate-900">StudioShrink</span>
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            100% Client-Side • Zero Uploads
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5">Browser Image Shrinker &amp; Size Reducer</p>
+                </div>
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Samples:</span>
+                <button type="button" data-sample="landscape" class="sample-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-600 border border-indigo-200 transition cursor-pointer">Sunset Landscape</button>
+                <button type="button" data-sample="ui-card" class="sample-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition cursor-pointer">UI Card Art</button>
+                <button type="button" data-sample="emblem" class="sample-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition cursor-pointer">Vector Emblem</button>
+                <span class="w-px h-4 bg-slate-200 mx-1"></span>
+                <button id="reset-btn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition cursor-pointer">Reset</button>
+            </div>
+        </div>
+    </header>
+    
+    <input type="file" id="file-input" accept="image/*" class="hidden" />
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+    
+    <!-- Main Studio Workspace -->
+    <main class="flex-1 max-w-[1480px] w-full mx-auto px-5 py-6 grid grid-cols-1 lg:grid-cols-[490px_minmax(0,1fr)] gap-6 items-start">
+        <!-- Left Column: Input, Dimensions, Compression & Export -->
+        <section class="flex flex-col gap-5 min-w-0">
+            <!-- Image Source Card -->
+            <div class="bg-white border border-slate-200 rounded-3xl shadow-sm p-5 flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-2">
+                    <h1 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Source Image</h1>
+                    <span id="source-badge" class="px-2.5 py-0.5 rounded-lg font-mono text-[11px] font-bold bg-indigo-50 text-indigo-600 border border-indigo-200">PNG</span>
+                </div>
+                
+                <div id="drop-zone" class="border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-2xl bg-slate-50 p-4 flex items-center justify-between gap-3 cursor-pointer transition">
+                    <div class="min-w-0">
+                        <div id="source-name" class="font-mono text-xs font-bold text-slate-900 truncate">sunset-landscape.png</div>
+                        <div id="source-info" class="text-xs text-slate-500 mt-0.5">Drop image, pick file, or press Ctrl/Cmd+V</div>
+                    </div>
+                    <button id="choose-file-btn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shrink-0 transition cursor-pointer">Choose File</button>
+                </div>
+            </div>
+            
+            <!-- Dimension Shrinking Card -->
+            <div class="bg-white border border-slate-200 rounded-3xl shadow-sm p-5 flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Dimension Shrinking</h2>
+                    <span id="dims-pill" class="px-2.5 py-0.5 rounded-lg font-mono text-[11px] font-bold bg-indigo-50 text-indigo-600 border border-indigo-200">100% • 960×640</span>
+                </div>
+                
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="scale-slider" class="text-[11px] font-bold text-slate-600">Scale Percentage</label>
+                        <span id="scale-label" class="px-2 py-0.5 rounded-md font-mono text-[11px] font-bold bg-indigo-50 text-indigo-600 border border-indigo-200">100%</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 mb-2">
+                        <button type="button" data-pct="100" class="pct-btn px-2.5 py-1 rounded-lg font-mono text-xs font-bold bg-indigo-50 text-indigo-600 border border-indigo-200 transition cursor-pointer">100%</button>
+                        <button type="button" data-pct="75" class="pct-btn px-2.5 py-1 rounded-lg font-mono text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition cursor-pointer">75%</button>
+                        <button type="button" data-pct="50" class="pct-btn px-2.5 py-1 rounded-lg font-mono text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition cursor-pointer">50%</button>
+                        <button type="button" data-pct="25" class="pct-btn px-2.5 py-1 rounded-lg font-mono text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition cursor-pointer">25%</button>
+                    </div>
+                    <input id="scale-slider" type="range" min="5" max="100" value="100" step="1" class="w-full" />
+                </div>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="max-w-input" class="block text-[11px] font-bold text-slate-600 mb-1">Max Width (px, 0 = Off)</label>
+                        <input id="max-w-input" type="number" min="0" max="8192" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none font-mono text-xs font-semibold text-slate-900" />
+                    </div>
+                    <div>
+                        <label for="max-h-input" class="block text-[11px] font-bold text-slate-600 mb-1">Max Height (px, 0 = Off)</label>
+                        <input id="max-h-input" type="number" min="0" max="8192" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none font-mono text-xs font-semibold text-slate-900" />
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-[1fr_auto_1fr] gap-2 items-end">
+                    <div>
+                        <label for="width-input" class="block text-[11px] font-bold text-slate-600 mb-1">Width (px)</label>
+                        <input id="width-input" type="number" min="1" max="8192" value="960" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none font-mono text-xs font-semibold text-slate-900" />
+                    </div>
+                    <button id="aspect-lock-btn" type="button" title="Toggle Aspect Ratio Lock" aria-pressed="true" class="h-[34px] w-9 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-200 flex items-center justify-center hover:bg-indigo-100 transition cursor-pointer">
+                        <svg id="lock-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                        </svg>
+                    </button>
+                    <div>
+                        <label for="height-input" class="block text-[11px] font-bold text-slate-600 mb-1">Height (px)</label>
+                        <input id="height-input" type="number" min="1" max="8192" value="640" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none font-mono text-xs font-semibold text-slate-900" />
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Format, Quality & Target KB Card -->
+            <div class="bg-white border border-slate-200 rounded-3xl shadow-sm p-5 flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Format &amp; Compression</h2>
+                    <div class="flex items-center gap-1.5">
+                        <span id="wasm-status-pill" class="px-2 py-0.5 rounded-lg font-mono text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">WASM Ready</span>
+                        <span id="mime-pill" class="px-2.5 py-0.5 rounded-lg font-mono text-[11px] font-bold bg-indigo-50 text-indigo-600 border border-indigo-200">image/webp</span>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-5 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
+                    <button type="button" data-fmt="auto" class="fmt-btn py-1.5 px-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer">Auto/Keep</button>
+                    <button type="button" data-fmt="webp" class="fmt-btn py-1.5 px-1.5 rounded-lg text-xs font-bold bg-white text-indigo-600 shadow-sm transition cursor-pointer">WebP</button>
+                    <button type="button" data-fmt="jpeg" class="fmt-btn py-1.5 px-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer">JPEG</button>
+                    <button type="button" data-fmt="png" class="fmt-btn py-1.5 px-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer">PNG</button>
+                    <button type="button" data-fmt="avif" class="fmt-btn py-1.5 px-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer">AVIF</button>
+                </div>
+                
+                <div id="quality-box">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="quality-slider" class="text-[11px] font-bold text-slate-600">Quality</label>
+                        <span id="quality-badge" class="px-2 py-0.5 rounded-md font-mono text-[11px] font-bold bg-indigo-50 text-indigo-600 border border-indigo-200">80%</span>
+                    </div>
+                    <input id="quality-slider" type="range" min="10" max="100" value="80" step="1" class="w-full" />
+                </div>
+                
+                <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                    <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer select-none">
+                        <input id="target-kb-toggle" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded cursor-pointer" />
+                        <span>Target Max Size (KB)</span>
+                    </label>
+                    <div class="flex items-center gap-1.5">
+                        <input id="target-kb-input" type="number" min="4" max="25000" value="160" disabled class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white disabled:bg-slate-100 disabled:text-slate-400 font-mono text-xs font-semibold text-slate-900" />
+                        <span class="font-mono text-xs text-slate-500">KB</span>
+                    </div>
+                </div>
+                
+                <div id="matte-row" class="hidden items-center justify-between gap-3 pt-1">
+                    <div>
+                        <div class="text-[11px] font-bold text-slate-700">JPEG Matte Color</div>
+                        <div class="text-[11px] text-slate-500">Replaces transparency in JPEG</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input id="matte-color-input" type="color" value="#ffffff" class="w-8 h-8 rounded-lg border border-slate-300 p-0.5 bg-white cursor-pointer" />
+                        <span id="matte-hex" class="font-mono text-xs font-bold text-slate-700">#FFFFFF</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Export & Clipboard Card -->
+            <div class="bg-white border border-slate-200 rounded-3xl shadow-sm p-5 flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Export &amp; Clipboard</h2>
+                    <span id="savings-pill" class="px-2.5 py-0.5 rounded-lg font-mono text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Ready</span>
+                </div>
+                
+                <div>
+                    <label for="filename-input" class="block text-[11px] font-bold text-slate-600 mb-1">Filename</label>
+                    <div class="flex items-center rounded-xl border border-slate-200 bg-slate-50 focus-within:bg-white focus-within:border-indigo-500 overflow-hidden">
+                        <input id="filename-input" type="text" value="sunset-landscape-shrunk" class="w-full px-3 py-2 bg-transparent font-mono text-xs font-semibold text-slate-900 focus:outline-none" />
+                        <span id="ext-badge" class="px-2.5 py-2 bg-slate-100 border-l border-slate-200 font-mono text-xs font-bold text-slate-500">.webp</span>
+                    </div>
+                </div>
+                
+                <button id="download-btn" type="button" class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-600 hover:brightness-105 text-white font-bold text-sm shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2 transition cursor-pointer">
+                    <span id="download-label">Download Shrunk Image</span>
+                </button>
+                
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="copy-img-btn" type="button" class="py-2.5 px-3.5 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 border border-slate-200 text-xs font-bold text-slate-800 transition cursor-pointer">Copy Image</button>
+                    <button id="copy-url-btn" type="button" class="py-2.5 px-3.5 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 border border-slate-200 text-xs font-bold text-slate-800 transition cursor-pointer">Copy Data URL</button>
+                </div>
+            </div>
+        </section>
+        
+        <!-- Right Column: Live Telemetry & Split Comparison Stage -->
+        <section class="flex flex-col gap-5 min-w-0">
+            <!-- Telemetry Bar -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Original</span>
+                    <span id="stat-orig-size" class="block mt-1 font-mono text-sm font-extrabold text-slate-900">—</span>
+                    <span id="stat-orig-dims" class="block mt-0.5 font-mono text-[11px] text-slate-500">—</span>
+                </div>
+                
+                <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Shrunk</span>
+                    <span id="stat-shrunk-size" class="block mt-1 font-mono text-sm font-extrabold text-slate-900">—</span>
+                    <span id="stat-shrunk-dims" class="block mt-0.5 font-mono text-[11px] text-slate-500">—</span>
+                </div>
+                
+                <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Saved</span>
+                    <span id="stat-saved-pct" class="block mt-1 font-mono text-sm font-extrabold text-emerald-600">—</span>
+                    <span id="stat-saved-bytes" class="block mt-0.5 font-mono text-[11px] text-slate-500">—</span>
+                </div>
+                
+                <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Quality Used</span>
+                    <span id="stat-quality-used" class="block mt-1 font-mono text-sm font-extrabold text-slate-900">—</span>
+                    <span id="stat-engine-used" class="block mt-0.5 font-mono text-[11px] text-slate-500">—</span>
+                </div>
+            </div>
+            
+            <!-- Before / After Comparison Stage -->
+            <div class="bg-white border border-slate-200 rounded-3xl shadow-sm p-5 flex flex-col gap-4">
+                <div class="flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Backdrop:</span>
+                        <button type="button" data-bg="checker" title="Checkerboard" class="bg-swatch w-7 h-7 rounded-lg border border-slate-300 bg-checkerboard-light ring-2 ring-indigo-500 ring-offset-2 cursor-pointer"></button>
+                        <button type="button" data-bg="#ffffff" title="White" class="bg-swatch w-7 h-7 rounded-lg border border-slate-300 bg-white cursor-pointer"></button>
+                        <button type="button" data-bg="#0f172a" title="Dark Slate" class="bg-swatch w-7 h-7 rounded-lg border border-slate-300 bg-slate-900 cursor-pointer"></button>
+                    </div>
+                    
+                    <div class="flex items-center gap-1.5">
+                        <div class="inline-flex items-center rounded-xl bg-slate-100 border border-slate-200 p-0.5">
+                            <button id="zoom-out" type="button" class="px-2 py-1 rounded-lg font-mono text-xs font-bold text-slate-700 hover:bg-white hover:text-indigo-600 transition cursor-pointer">−</button>
+                            <button id="zoom-100" type="button" class="px-2 py-1 rounded-lg font-mono text-xs font-bold text-slate-700 hover:bg-white hover:text-indigo-600 transition cursor-pointer">100%</button>
+                            <button id="zoom-in" type="button" class="px-2 py-1 rounded-lg font-mono text-xs font-bold text-slate-700 hover:bg-white hover:text-indigo-600 transition cursor-pointer">+</button>
+                        </div>
+                        <button id="zoom-fit" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 transition cursor-pointer">Fit</button>
+                    </div>
+                </div>
+                
+                <div id="compare-stage" class="relative w-full h-[430px] rounded-2xl border border-slate-200 bg-checkerboard-light studio-scroll overflow-auto flex items-center justify-center p-6 select-none">
+                    <div id="compare-box" class="relative origin-center transition-transform duration-100 rounded-xl overflow-hidden shadow-lg">
+                        <span class="absolute top-2.5 left-2.5 z-10 px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-slate-900/80 text-white pointer-events-none">BEFORE</span>
+                        <span class="absolute top-2.5 right-2.5 z-10 px-2 py-0.5 rounded-md font-mono text-[10px] font-bold bg-indigo-600/90 text-white pointer-events-none">AFTER</span>
+                        
+                        <img id="before-img" alt="Original Image" class="block max-w-none max-h-none pointer-events-none" />
+                        
+                        <div id="after-clip" class="absolute inset-y-0 left-0 overflow-hidden pointer-events-none" style="width:50%;">
+                            <img id="after-img" alt="Shrunk Image" class="block w-full h-full object-fill pointer-events-none" />
+                        </div>
+                        
+                        <div id="split-bar" class="absolute inset-y-0 left-1/2 w-0.5 bg-indigo-600 shadow-[0_0_0_1px_rgba(255,255,255,0.85)] z-20 cursor-ew-resize touch-none" title="Drag to compare Before & After">
+                            <div class="w-8 h-8 -ml-[15px] top-1/2 -translate-y-1/2 relative rounded-full bg-indigo-600 text-white border-2 border-white shadow-md flex items-center justify-center font-mono text-xs font-extrabold pointer-events-none">⇔</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-3">
+                    <label for="split-slider" class="text-[11px] font-bold text-slate-600 whitespace-nowrap">Split:</label>
+                    <input id="split-slider" type="range" min="0" max="100" value="50" step="1" class="flex-1" />
+                    <span id="split-label" class="px-2 py-0.5 rounded-md font-mono text-[11px] font-bold bg-indigo-50 text-indigo-600 border border-indigo-200">50%</span>
+                </div>
+                
+                <div id="status-bar" class="rounded-2xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-600">
+                    100% local processing via @jsquash WASM codecs (MozJPEG, OxiPNG, libwebp, libavif) with Canvas fallback. No files leave your browser.
+                </div>
+            </div>
+        </section>
+    </main>
+    
+    <footer class="border-t border-slate-200 bg-white py-4 px-5 text-center text-xs text-slate-500">
+        StudioShrink • 100% Client-Side Image Shrinker • Zero Server Uploads
+    </footer>
+    
+    <script type="module">
+        // =====================================================================
+        // 1. BUILT-IN OFFLINE PROCEDURAL SAMPLE GENERATORS
+        // =====================================================================
+        function makeSunsetLandscapeSample() {
+            return new Promise((resolve) => {
+                const c = document.createElement('canvas');
+                c.width = 960;
+                c.height = 640;
+                const ctx = c.getContext('2d');
+                
+                const sky = ctx.createLinearGradient(0, 0, 0, 430);
+                sky.addColorStop(0, '#1e1b4b');
+                sky.addColorStop(0.5, '#6d28d9');
+                sky.addColorStop(1, '#f59e0b');
+                ctx.fillStyle = sky;
+                ctx.fillRect(0, 0, 960, 430);
+                
+                const glow = ctx.createRadialGradient(690, 265, 12, 690, 265, 150);
+                glow.addColorStop(0, '#fef08a');
+                glow.addColorStop(0.5, 'rgba(251, 191, 36, 0.55)');
+                glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+                ctx.fillStyle = glow;
+                ctx.fillRect(500, 100, 380, 320);
+                
+                ctx.fillStyle = '#2e1065';
+                ctx.beginPath();
+                ctx.moveTo(0, 380);
+                ctx.lineTo(210, 250);
+                ctx.lineTo(450, 340);
+                ctx.lineTo(710, 235);
+                ctx.lineTo(960, 325);
+                ctx.lineTo(960, 430);
+                ctx.lineTo(0, 430);
+                ctx.closePath();
+                ctx.fill();
+                
+                const sea = ctx.createLinearGradient(0, 430, 0, 640);
+                sea.addColorStop(0, '#4f46e5');
+                sea.addColorStop(1, '#0f172a');
+                ctx.fillStyle = sea;
+                ctx.fillRect(0, 430, 960, 210);
+                
+                for (let y = 448; y < 620; y += 13) {
+                    const halfW = 22 + (y - 448) * 0.65;
+                    ctx.fillStyle = 'rgba(254, 240, 138, 0.25)';
+                    ctx.fillRect(690 - halfW, y, halfW * 2, 4);
+                }
+                
+                c.toBlob((blob) => resolve({ name: 'sunset-landscape.png', blob }), 'image/png');
+            });
+        }
+        
+        function makeUiCardSample() {
+            return new Promise((resolve) => {
+                const c = document.createElement('canvas');
+                c.width = 800;
+                c.height = 500;
+                const ctx = c.getContext('2d');
+                
+                ctx.fillStyle = '#eef2ff';
+                ctx.fillRect(0, 0, 800, 500);
+                
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.roundRect(64, 60, 672, 380, 28);
+                ctx.fill();
+                
+                const grad = ctx.createLinearGradient(104, 100, 290, 132);
+                grad.addColorStop(0, '#4f46e5');
+                grad.addColorStop(1, '#7c3aed');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.roundRect(104, 100, 186, 30, 15);
+                ctx.fill();
+                
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 12px Inter, sans-serif';
+                ctx.fillText('LOCAL COMPRESSION', 124, 119);
+                
+                ctx.fillStyle = '#0f172a';
+                ctx.font = '800 32px Inter, sans-serif';
+                ctx.fillText('Fast Browser Shrink', 104, 185);
+                
+                ctx.fillStyle = '#475569';
+                ctx.font = '500 17px Inter, sans-serif';
+                ctx.fillText('Resize dimensions, target KB size, and export cleanly.', 104, 220);
+                
+                const bars = [85, 130, 72, 160, 110];
+                bars.forEach((h, i) => {
+                    ctx.fillStyle = i === 3 ? '#4f46e5' : '#c7d2fe';
+                    ctx.beginPath();
+                    ctx.roundRect(104 + i * 116, 395 - h, 74, h, 10);
+                    ctx.fill();
+                });
+                
+                c.toBlob((blob) => resolve({ name: 'ui-card-art.png', blob }), 'image/png');
+            });
+        }
+        
+        function makeEmblemSample() {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" rx="120" fill="#eef2ff"/>
+  <circle cx="300" cy="300" r="195" fill="url(#g)"/>
+  <polygon points="300,155 432,372 168,372" fill="#ffffff"/>
+  <circle cx="300" cy="302" r="42" fill="#4f46e5"/>
+</svg>`;
+            return {
+                name: 'vector-emblem.svg',
+                blob: new Blob([svg], { type: 'image/svg+xml' })
+            };
+        }
+        
+        // =====================================================================
+        // 2. STATE, HELPERS & TOAST SYSTEM
+        // =====================================================================
+        const state = {
+            filename: 'sunset-landscape.png',
+            sourceMime: 'image/png',
+            sourceBytes: 0,
+            sourceWidth: 960,
+            sourceHeight: 640,
+            sourceImage: null,
+            sourceDataUrl: '',
+            
+            scalePct: 100,
+            maxW: 0,
+            maxH: 0,
+            targetW: 960,
+            targetH: 640,
+            lockAspect: true,
+            
+            format: 'webp',
+            quality: 0.80,
+            targetKbOn: false,
+            targetKb: 160,
+            jpegMatte: '#ffffff',
+            
+            outBlob: null,
+            outDataUrl: '',
+            outMime: 'image/webp',
+            outExt: 'webp',
+            qualityUsed: '80%',
+            engineUsed: 'libwebp WASM',
+            
+            zoom: 1,
+            splitPct: 50,
+            draggingSplit: false
+        };
+        
+        const codecCache = new Map();
+        let shrinkTimer = null;
+        
+        const $ = (id) => document.getElementById(id);
+        
+        function showToast(title, msg, isErr = false) {
+            const container = $('toast-container');
+            if (!container) return;
+            const box = document.createElement('div');
+            box.className = `pointer-events-auto rounded-2xl px-4 py-3 text-xs shadow-lg transition-all duration-200 ${
+                isErr
+                    ? 'bg-rose-50 text-rose-800 border border-rose-200'
+                    : 'bg-slate-900 text-white'
+            }`;
+            const titleEl = document.createElement('div');
+            titleEl.className = 'font-bold';
+            titleEl.textContent = title;
+            const msgEl = document.createElement('div');
+            msgEl.className = 'opacity-90 mt-0.5';
+            msgEl.textContent = msg;
+            box.appendChild(titleEl);
+            box.appendChild(msgEl);
+            container.appendChild(box);
+            setTimeout(() => {
+                box.classList.add('opacity-0', 'translate-y-1');
+                setTimeout(() => box.remove(), 200);
+            }, 2600);
+        }
+        
+        function formatSize(bytes) {
+            if (!bytes || bytes <= 0) return '0 B';
+            if (bytes < 1024) return `${bytes} B`;
+            const kb = bytes / 1024;
+            if (kb < 1024) return `${kb.toFixed(1)} KB`;
+            return `${(kb / 1024).toFixed(2)} MB`;
+        }
+        
+        function setStatus(msg, tone = 'normal') {
+            const el = $('status-bar');
+            if (!el) return;
+            el.textContent = msg;
+            el.className = `rounded-2xl px-3.5 py-2.5 text-xs border ${
+                tone === 'warn'
+                    ? 'bg-amber-50 border-amber-200 text-amber-800'
+                    : tone === 'error'
+                    ? 'bg-rose-50 border-rose-200 text-rose-800'
+                    : 'bg-slate-50 border-slate-200 text-slate-600'
+            }`;
+        }
+        
+        function copyText(text, title, msg) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            let copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch (_) {
+                copied = false;
+            }
+            document.body.removeChild(ta);
+            if (copied) {
+                showToast(title, msg);
+            } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text)
+                    .then(() => showToast(title, msg))
+                    .catch(() => showToast('Copy Failed', 'Clipboard permission denied.', true));
+            } else {
+                showToast('Copy Failed', 'Unable to copy to clipboard.', true);
+            }
+        }
+        
+        function blobToDataUrl(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ''));
+                reader.onerror = () => reject(new Error('Failed to read image data.'));
+                reader.readAsDataURL(blob);
+            });
+        }
+        
+        function resolveFormat() {
+            if (state.format === 'auto') {
+                const m = (state.sourceMime || 'image/png').toLowerCase();
+                if (m === 'image/jpeg' || m === 'image/jpg') return { mime: 'image/jpeg', ext: 'jpg', codec: 'jpeg' };
+                if (m === 'image/webp') return { mime: 'image/webp', ext: 'webp', codec: 'webp' };
+                if (m === 'image/avif') return { mime: 'image/avif', ext: 'avif', codec: 'avif' };
+                return { mime: 'image/png', ext: 'png', codec: 'oxipng' };
+            }
+            if (state.format === 'jpeg') return { mime: 'image/jpeg', ext: 'jpg', codec: 'jpeg' };
+            if (state.format === 'png') return { mime: 'image/png', ext: 'png', codec: 'oxipng' };
+            if (state.format === 'avif') return { mime: 'image/avif', ext: 'avif', codec: 'avif' };
+            return { mime: 'image/webp', ext: 'webp', codec: 'webp' };
+        }
+        
+        // =====================================================================
+        // 3. CANVAS RESIZING & @JSQUASH WASM CODEC ENGINE + FALLBACK
+        // =====================================================================
+        const CODEC_URLS = {
+            jpeg: 'https://esm.sh/@jsquash/jpeg@1.4.0',
+            oxipng: 'https://esm.sh/@jsquash/oxipng@1.2.0',
+            webp: 'https://esm.sh/@jsquash/webp@1.4.0',
+            avif: 'https://esm.sh/@jsquash/avif@1.3.0'
+        };
+        
+        const CODEC_LABELS = {
+            jpeg: 'MozJPEG WASM',
+            oxipng: 'OxiPNG WASM',
+            webp: 'libwebp WASM',
+            avif: 'libavif WASM'
+        };
+        
+        function setWasmBadge(label, tone = 'ready') {
+            const badge = $('wasm-status-pill');
+            if (!badge) return;
+            badge.textContent = label;
+            badge.className = `px-2 py-0.5 rounded-lg font-mono text-[10px] font-bold border ${
+                tone === 'ok'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : tone === 'warn'
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
+            }`;
+        }
+        
+        async function loadCodecModule(codecKey) {
+            if (codecCache.has(codecKey)) {
+                return codecCache.get(codecKey);
+            }
+            const url = CODEC_URLS[codecKey];
+            if (!url) throw new Error(`Unknown codec: ${codecKey}`);
+            setWasmBadge(`Loading ${CODEC_LABELS[codecKey]}...`, 'ready');
+            const mod = await import(/* @vite-ignore */ url);
+            codecCache.set(codecKey, mod);
+            setWasmBadge(`${CODEC_LABELS[codecKey]} Active`, 'ok');
+            return mod;
+        }
+        
+        function drawToCanvas(width, height, mime) {
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(width));
+            canvas.height = Math.max(1, Math.round(height));
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            
+            if (mime === 'image/jpeg') {
+                ctx.fillStyle = state.jpegMatte || '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            } else {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+            
+            if (state.sourceImage) {
+                ctx.drawImage(state.sourceImage, 0, 0, canvas.width, canvas.height);
+            }
+            return canvas;
+        }
+        
+        function canvasToBlob(canvas, mime, q) {
+            return new Promise((resolve) => {
+                canvas.toBlob((blob) => resolve(blob), mime, mime === 'image/png' ? undefined : q);
+            });
+        }
+        
+        function extractEncodedArrayBuffer(result) {
+            if (!result) return null;
+            if (result instanceof ArrayBuffer) return result;
+            if (ArrayBuffer.isView(result)) {
+                return result.buffer.slice(result.byteOffset, result.byteOffset + result.byteLength);
+            }
+            if (result.data && ArrayBuffer.isView(result.data)) {
+                return result.data.buffer.slice(result.data.byteOffset, result.data.byteOffset + result.data.byteLength);
+            }
+            return null;
+        }
+        
+        async function shrinkWithWasmOrCanvas(canvas, codecKey, mime, qualityFloat) {
+            const qPercent = Math.max(1, Math.min(100, Math.round(qualityFloat * 100)));
+            const ctx = canvas.getContext('2d');
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            
+            try {
+                const mod = await loadCodecModule(codecKey);
+                let rawEncoded = null;
+                
+                if (codecKey === 'jpeg' && typeof mod.encode === 'function') {
+                    rawEncoded = await mod.encode(imageData, { quality: qPercent });
+                } else if (codecKey === 'webp' && typeof mod.encode === 'function') {
+                    rawEncoded = await mod.encode(imageData, { quality: qPercent });
+                } else if (codecKey === 'avif' && typeof mod.encode === 'function') {
+                    rawEncoded = await mod.encode(imageData, { quality: qPercent, effort: 4 });
+                } else if (codecKey === 'oxipng') {
+                    if (typeof mod.optimise === 'function') {
+                        const rawPngBlob = await canvasToBlob(canvas, 'image/png', 1);
+                        const arrBuf = await rawPngBlob.arrayBuffer();
+                        rawEncoded = await mod.optimise(arrBuf, { level: 2 });
+                    } else if (typeof mod.encode === 'function') {
+                        rawEncoded = await mod.encode(imageData, { level: 2 });
+                    }
+                }
+                
+                const buffer = extractEncodedArrayBuffer(rawEncoded);
+                if (buffer && buffer.byteLength > 0) {
+                    return {
+                        blob: new Blob([buffer], { type: mime }),
+                        engine: CODEC_LABELS[codecKey] || 'WASM'
+                    };
+                }
+            } catch (err) {
+                setWasmBadge('Canvas Fallback', 'warn');
+                setStatus(
+                    `WASM codec (${CODEC_LABELS[codecKey] || codecKey}) unavailable (${err?.message || 'load error'}). Using Canvas fallback.`,
+                    'warn'
+                );
+            }
+            
+            const blob = await canvasToBlob(canvas, mime, qualityFloat);
+            return { blob, engine: 'Canvas Fallback' };
+        }
+        
+        function syncDimensions() {
+            const ratio = state.sourceWidth > 0 && state.sourceHeight > 0
+                ? state.sourceWidth / state.sourceHeight
+                : 1;
+                
+            let w = Math.max(1, Math.round(state.sourceWidth * (state.scalePct / 100)));
+            let h = state.lockAspect
+                ? Math.max(1, Math.round(w / ratio))
+                : Math.max(1, Math.round(state.sourceHeight * (state.scalePct / 100)));
+                
+            if (state.maxW > 0 && w > state.maxW) {
+                w = state.maxW;
+                if (state.lockAspect) h = Math.max(1, Math.round(w / ratio));
+            }
+            if (state.maxH > 0 && h > state.maxH) {
+                h = state.maxH;
+                if (state.lockAspect) w = Math.max(1, Math.round(h * ratio));
+            }
+            
+            state.targetW = Math.min(8192, Math.max(1, w));
+            state.targetH = Math.min(8192, Math.max(1, h));
+            
+            $('width-input').value = state.targetW;
+            $('height-input').value = state.targetH;
+            $('dims-pill').textContent = `${state.scalePct}% • ${state.targetW}×${state.targetH}`;
+        }
+        
+        async function runShrink() {
+            if (!state.sourceImage) return;
+            
+            const { mime, ext, codec } = resolveFormat();
+            $('mime-pill').textContent = mime;
+            $('ext-badge').textContent = `.${ext}`;
+            
+            const canvas = drawToCanvas(state.targetW, state.targetH, mime);
+            let finalBlob = null;
+            let engineLabel = CODEC_LABELS[codec] || 'WASM';
+            let qualityLabel = codec === 'oxipng' ? 'OxiPNG L2' : `${Math.round(state.quality * 100)}%`;
+            
+            if (state.targetKbOn && codec !== 'oxipng') {
+                const maxBytes = Math.max(1024, Math.round(state.targetKb * 1024));
+                let lo = 0.10;
+                let hi = 0.98;
+                let bestBlob = null;
+                let bestQ = lo;
+                let bestEngine = engineLabel;
+                
+                for (let i = 0; i < 7; i += 1) {
+                    const mid = Number(((lo + hi) / 2).toFixed(2));
+                    const res = await shrinkWithWasmOrCanvas(canvas, codec, mime, mid);
+                    if (!res.blob) break;
+                    if (res.blob.size <= maxBytes) {
+                        bestBlob = res.blob;
+                        bestQ = mid;
+                        bestEngine = res.engine;
+                        lo = mid + 0.01;
+                    } else {
+                        hi = mid - 0.01;
+                    }
+                    if (lo > hi) break;
+                }
+                
+                if (bestBlob) {
+                    finalBlob = bestBlob;
+                    engineLabel = bestEngine;
+                    qualityLabel = `${Math.round(bestQ * 100)}% (≤${state.targetKb}KB)`;
+                } else {
+                    const fallback = await shrinkWithWasmOrCanvas(canvas, codec, mime, 0.10);
+                    finalBlob = fallback.blob;
+                    engineLabel = fallback.engine;
+                    qualityLabel = `10% (min, >${state.targetKb}KB)`;
+                }
+            } else {
+                const res = await shrinkWithWasmOrCanvas(canvas, codec, mime, state.quality);
+                finalBlob = res.blob;
+                engineLabel = res.engine;
+                if (state.targetKbOn && codec === 'oxipng') {
+                    qualityLabel = 'OxiPNG (lossless)';
+                }
+            }
+            
+            if (!finalBlob) {
+                setStatus('Could not encode image in selected format.', 'error');
+                return;
+            }
+            
+            state.outBlob = finalBlob;
+            state.outDataUrl = await blobToDataUrl(finalBlob);
+            state.outMime = mime;
+            state.outExt = ext;
+            state.qualityUsed = qualityLabel;
+            state.engineUsed = engineLabel;
+            
+            if (engineLabel.includes('WASM')) {
+                setWasmBadge(`${engineLabel} Ready`, 'ok');
+            }
+            
+            $('download-label').textContent = `Download .${ext.toUpperCase()} (${formatSize(finalBlob.size)})`;
+            updateTelemetryAndStage();
+        }
+        
+        function scheduleShrink() {
+            clearTimeout(shrinkTimer);
+            shrinkTimer = setTimeout(runShrink, 85);
+        }
+        
+        function updateTelemetryAndStage() {
+            $('stat-orig-size').textContent = formatSize(state.sourceBytes);
+            $('stat-orig-dims').textContent = `${state.sourceWidth} × ${state.sourceHeight}`;
+            
+            const newSize = state.outBlob ? state.outBlob.size : 0;
+            $('stat-shrunk-size').textContent = formatSize(newSize);
+            $('stat-shrunk-dims').textContent = `${state.targetW} × ${state.targetH}`;
+            
+            if (state.sourceBytes > 0 && newSize > 0) {
+                const diff = state.sourceBytes - newSize;
+                const pct = ((diff / state.sourceBytes) * 100).toFixed(1);
+                if (diff >= 0) {
+                    $('stat-saved-pct').textContent = `-${pct}%`;
+                    $('stat-saved-pct').className = 'block mt-1 font-mono text-sm font-extrabold text-emerald-600';
+                    $('stat-saved-bytes').textContent = `Saved ${formatSize(diff)}`;
+                    $('savings-pill').textContent = `-${pct}% Smaller`;
+                    $('savings-pill').className = 'px-2.5 py-0.5 rounded-lg font-mono text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+                } else {
+                    $('stat-saved-pct').textContent = `+${Math.abs(Number(pct)).toFixed(1)}%`;
+                    $('stat-saved-pct').className = 'block mt-1 font-mono text-sm font-extrabold text-amber-600';
+                    $('stat-saved-bytes').textContent = `+${formatSize(Math.abs(diff))} larger`;
+                    $('savings-pill').textContent = 'Larger Output';
+                    $('savings-pill').className = 'px-2.5 py-0.5 rounded-lg font-mono text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200';
+                }
+            }
+            
+            $('stat-quality-used').textContent = state.qualityUsed;
+            $('stat-engine-used').textContent = `${state.outExt.toUpperCase()} • ${state.engineUsed}`;
+            
+            const box = $('compare-box');
+            box.style.width = `${state.targetW}px`;
+            box.style.height = `${state.targetH}px`;
+            
+            $('before-img').src = state.sourceDataUrl;
+            $('before-img').style.width = `${state.targetW}px`;
+            $('before-img').style.height = `${state.targetH}px`;
+            
+            $('after-img').src = state.outDataUrl;
+            $('after-img').style.width = `${state.targetW}px`;
+            $('after-img').style.height = `${state.targetH}px`;
+            
+            applyStageTransforms();
+        }
+        
+        // =====================================================================
+        // 4. STAGE SPLIT, ZOOM & BACKDROP CONTROLS
+        // =====================================================================
+        function applyStageTransforms() {
+            const p = Math.max(0, Math.min(100, state.splitPct));
+            $('after-clip').style.width = `${p}%`;
+            $('split-bar').style.left = `${p}%`;
+            $('split-slider').value = p;
+            $('split-label').textContent = `${p}%`;
+            
+            $('compare-box').style.transform = `scale(${state.zoom})`;
+            $('zoom-100').textContent = `${Math.round(state.zoom * 100)}%`;
+        }
+        
+        function fitToStage() {
+            const stage = $('compare-stage').getBoundingClientRect();
+            const availW = Math.max(120, stage.width - 48);
+            const availH = Math.max(120, stage.height - 48);
+            const ratio = Math.min(availW / Math.max(1, state.targetW), availH / Math.max(1, state.targetH), 1);
+            state.zoom = Math.max(0.15, Number(ratio.toFixed(2)));
+            applyStageTransforms();
+        }
+        
+        function setSplitFromClientX(clientX) {
+            const rect = $('compare-box').getBoundingClientRect();
+            if (!rect.width) return;
+            const pct = ((clientX - rect.left) / rect.width) * 100;
+            state.splitPct = Math.max(0, Math.min(100, Math.round(pct)));
+            applyStageTransforms();
+        }
+        
+        $('split-bar').addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            state.draggingSplit = true;
+        });
+        $('split-bar').addEventListener('touchstart', () => {
+            state.draggingSplit = true;
+        }, { passive: true });
+        window.addEventListener('mousemove', (e) => {
+            if (state.draggingSplit) setSplitFromClientX(e.clientX);
+        });
+        window.addEventListener('touchmove', (e) => {
+            if (state.draggingSplit && e.touches[0]) setSplitFromClientX(e.touches[0].clientX);
+        }, { passive: true });
+        window.addEventListener('mouseup', () => { state.draggingSplit = false; });
+        window.addEventListener('touchend', () => { state.draggingSplit = false; });
+        
+        $('split-slider').addEventListener('input', (e) => {
+            state.splitPct = parseInt(e.target.value, 10);
+            applyStageTransforms();
+        });
+        
+        $('zoom-out').addEventListener('click', () => {
+            state.zoom = Math.max(0.15, Number((state.zoom - 0.15).toFixed(2)));
+            applyStageTransforms();
+        });
+        $('zoom-in').addEventListener('click', () => {
+            state.zoom = Math.min(4, Number((state.zoom + 0.15).toFixed(2)));
+            applyStageTransforms();
+        });
+        $('zoom-100').addEventListener('click', () => {
+            state.zoom = 1;
+            applyStageTransforms();
+        });
+        $('zoom-fit').addEventListener('click', fitToStage);
+        
+        document.querySelectorAll('.bg-swatch').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.bg-swatch').forEach((b) => b.classList.remove('ring-2', 'ring-indigo-500', 'ring-offset-2'));
+                btn.classList.add('ring-2', 'ring-indigo-500', 'ring-offset-2');
+                const val = btn.getAttribute('data-bg');
+                const stage = $('compare-stage');
+                if (val === 'checker') {
+                    stage.style.backgroundColor = '';
+                    stage.classList.add('bg-checkerboard-light');
+                } else {
+                    stage.classList.remove('bg-checkerboard-light');
+                    stage.style.backgroundColor = val;
+                }
+            });
+        });
+        
+        // =====================================================================
+        // 5. IMAGE LOADING, CONTROLS & EXPORT HANDLERS
+        // =====================================================================
+        async function loadImageBlob(blob, name) {
+            if (!blob) return;
+            const dataUrl = await blobToDataUrl(blob);
+            const img = await new Promise((resolve, reject) => {
+                const el = new Image();
+                el.onload = () => resolve(el);
+                el.onerror = () => reject(new Error('Could not decode image.'));
+                el.src = dataUrl;
+            });
+            
+            state.filename = name || 'image';
+            state.sourceMime = blob.type || (dataUrl.match(/^data:([^;]+);/)?.[1] || 'image/png');
+            state.sourceBytes = blob.size;
+            state.sourceWidth = img.naturalWidth || img.width || 800;
+            state.sourceHeight = img.naturalHeight || img.height || 600;
+            state.sourceImage = img;
+            state.sourceDataUrl = dataUrl;
+            
+            $('source-name').textContent = state.filename;
+            $('source-badge').textContent = (state.sourceMime.split('/')[1] || 'IMG').toUpperCase().replace('SVG+XML', 'SVG');
+            $('source-info').textContent = `${state.sourceWidth} × ${state.sourceHeight} px • ${formatSize(blob.size)}`;
+            
+            const base = state.filename.replace(/\.[^/.]+$/, '') || 'image';
+            $('filename-input').value = `${base}-shrunk`;
+            
+            syncDimensions();
+            await runShrink();
+            fitToStage();
+            setStatus(`Loaded "${state.filename}" (${state.sourceWidth}×${state.sourceHeight}, ${formatSize(blob.size)}). Drag the split handle to compare.`);
+        }
+        
+        async function loadSample(key) {
+            document.querySelectorAll('.sample-btn').forEach((b) => {
+                const active = b.getAttribute('data-sample') === key;
+                b.className = `sample-btn px-3 py-1.5 rounded-xl text-xs transition cursor-pointer ${
+                    active
+                        ? 'font-bold bg-indigo-50 text-indigo-600 border border-indigo-200'
+                        : 'font-semibold bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600'
+                }`;
+            });
+            if (key === 'ui-card') {
+                const s = await makeUiCardSample();
+                await loadImageBlob(s.blob, s.name);
+            } else if (key === 'emblem') {
+                const s = makeEmblemSample();
+                await loadImageBlob(s.blob, s.name);
+            } else {
+                const s = await makeSunsetLandscapeSample();
+                await loadImageBlob(s.blob, s.name);
+            }
+        }
+        
+        document.querySelectorAll('.sample-btn').forEach((b) => {
+            b.addEventListener('click', () => loadSample(b.getAttribute('data-sample')));
+        });
+        
+        $('choose-file-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            $('file-input').click();
+        });
+        $('drop-zone').addEventListener('click', () => $('file-input').click());
+        
+        $('file-input').addEventListener('change', async (e) => {
+            const f = e.target.files?.[0];
+            if (f) {
+                await loadImageBlob(f, f.name);
+                showToast('Image Loaded', `"${f.name}" ready to shrink.`);
+                $('file-input').value = '';
+            }
+        });
+        
+        $('drop-zone').addEventListener('dragover', (e) => {
+            e.preventDefault();
+            $('drop-zone').classList.add('border-indigo-500', 'bg-indigo-50/50');
+        });
+        $('drop-zone').addEventListener('dragleave', () => {
+            $('drop-zone').classList.remove('border-indigo-500', 'bg-indigo-50/50');
+        });
+        $('drop-zone').addEventListener('drop', async (e) => {
+            e.preventDefault();
+            $('drop-zone').classList.remove('border-indigo-500', 'bg-indigo-50/50');
+            const f = e.dataTransfer?.files?.[0];
+            if (f && f.type.startsWith('image/')) {
+                await loadImageBlob(f, f.name);
+                showToast('Image Loaded', `"${f.name}" ready to shrink.`);
+            }
+        });
+        
+        window.addEventListener('paste', async (e) => {
+            const items = e.clipboardData?.items;
+            if (!items) return;
+            for (const item of items) {
+                if (item.type && item.type.startsWith('image/')) {
+                    const blob = item.getAsFile();
+                    if (blob) {
+                        const ext = item.type.split('/')[1]?.replace('svg+xml', 'svg') || 'png';
+                        await loadImageBlob(blob, `pasted-image.${ext}`);
+                        showToast('Pasted Image', 'Clipboard image loaded.');
+                        break;
+                    }
+                }
+            }
+        });
+        
+        function highlightPct(pct) {
+            document.querySelectorAll('.pct-btn').forEach((b) => {
+                const match = parseInt(b.getAttribute('data-pct'), 10) === pct;
+                b.className = `pct-btn px-2.5 py-1 rounded-lg font-mono text-xs transition cursor-pointer ${
+                    match
+                        ? 'font-bold bg-indigo-50 text-indigo-600 border border-indigo-200'
+                        : 'font-semibold bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600'
+                }`;
+            });
+        }
+        
+        document.querySelectorAll('.pct-btn').forEach((b) => {
+            b.addEventListener('click', () => {
+                const p = parseInt(b.getAttribute('data-pct'), 10);
+                state.scalePct = p;
+                $('scale-slider').value = p;
+                $('scale-label').textContent = `${p}%`;
+                highlightPct(p);
+                syncDimensions();
+                scheduleShrink();
+            });
+        });
+        
+        $('scale-slider').addEventListener('input', (e) => {
+            const p = parseInt(e.target.value, 10);
+            state.scalePct = p;
+            $('scale-label').textContent = `${p}%`;
+            highlightPct(p);
+            syncDimensions();
+            scheduleShrink();
+        });
+        
+        $('max-w-input').addEventListener('input', (e) => {
+            const v = parseInt(e.target.value, 10);
+            state.maxW = isNaN(v) || v < 0 ? 0 : Math.min(8192, v);
+            syncDimensions();
+            scheduleShrink();
+        });
+        
+        $('max-h-input').addEventListener('input', (e) => {
+            const v = parseInt(e.target.value, 10);
+            state.maxH = isNaN(v) || v < 0 ? 0 : Math.min(8192, v);
+            syncDimensions();
+            scheduleShrink();
+        });
+        
+        $('width-input').addEventListener('input', (e) => {
+            const w = parseInt(e.target.value, 10);
+            if (!w || w < 1) return;
+            state.targetW = Math.min(8192, w);
+            if (state.lockAspect && state.sourceWidth > 0 && state.sourceHeight > 0) {
+                state.targetH = Math.max(1, Math.round((state.targetW / state.sourceWidth) * state.sourceHeight));
+                $('height-input').value = state.targetH;
+            }
+            state.scalePct = Math.max(5, Math.min(100, Math.round((state.targetW / Math.max(1, state.sourceWidth)) * 100)));
+            $('scale-slider').value = state.scalePct;
+            $('scale-label').textContent = `${state.scalePct}%`;
+            highlightPct(-1);
+            $('dims-pill').textContent = `Custom • ${state.targetW}×${state.targetH}`;
+            scheduleShrink();
+        });
+        
+        $('height-input').addEventListener('input', (e) => {
+            const h = parseInt(e.target.value, 10);
+            if (!h || h < 1) return;
+            state.targetH = Math.min(8192, h);
+            if (state.lockAspect && state.sourceWidth > 0 && state.sourceHeight > 0) {
+                state.targetW = Math.max(1, Math.round((state.targetH / state.sourceHeight) * state.sourceWidth));
+                $('width-input').value = state.targetW;
+            }
+            $('dims-pill').textContent = `Custom • ${state.targetW}×${state.targetH}`;
+            scheduleShrink();
+        });
+        
+        $('aspect-lock-btn').addEventListener('click', () => {
+            state.lockAspect = !state.lockAspect;
+            const btn = $('aspect-lock-btn');
+            btn.setAttribute('aria-pressed', String(state.lockAspect));
+            btn.className = state.lockAspect
+                ? 'h-[34px] w-9 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-200 flex items-center justify-center hover:bg-indigo-100 transition cursor-pointer'
+                : 'h-[34px] w-9 rounded-xl bg-white text-slate-400 border border-slate-200 flex items-center justify-center hover:bg-slate-100 transition cursor-pointer';
+            if (state.lockAspect) {
+                syncDimensions();
+                scheduleShrink();
+            }
+        });
+        
+        function syncFormatUI() {
+            document.querySelectorAll('.fmt-btn').forEach((b) => {
+                const match = b.getAttribute('data-fmt') === state.format;
+                b.className = `fmt-btn py-1.5 px-1.5 rounded-lg text-xs transition cursor-pointer ${
+                    match
+                        ? 'font-bold bg-white text-indigo-600 shadow-sm'
+                        : 'font-semibold text-slate-600 hover:text-slate-900'
+                }`;
+            });
+            const { mime } = resolveFormat();
+            const isPng = mime === 'image/png';
+            $('quality-box').classList.toggle('opacity-45', isPng);
+            $('quality-slider').disabled = isPng;
+            $('matte-row').classList.toggle('hidden', mime !== 'image/jpeg');
+            $('matte-row').classList.toggle('flex', mime === 'image/jpeg');
+        }
+        
+        document.querySelectorAll('.fmt-btn').forEach((b) => {
+            b.addEventListener('click', () => {
+                state.format = b.getAttribute('data-fmt');
+                syncFormatUI();
+                scheduleShrink();
+            });
+        });
+        
+        $('quality-slider').addEventListener('input', (e) => {
+            const pct = parseInt(e.target.value, 10);
+            state.quality = pct / 100;
+            $('quality-badge').textContent = `${pct}%`;
+            scheduleShrink();
+        });
+        
+        $('target-kb-toggle').addEventListener('change', (e) => {
+            state.targetKbOn = e.target.checked;
+            $('target-kb-input').disabled = !state.targetKbOn;
+            scheduleShrink();
+        });
+        
+        $('target-kb-input').addEventListener('input', (e) => {
+            const kb = parseInt(e.target.value, 10);
+            if (!kb || kb < 1) return;
+            state.targetKb = Math.min(25000, kb);
+            scheduleShrink();
+        });
+        
+        $('matte-color-input').addEventListener('input', (e) => {
+            state.jpegMatte = e.target.value;
+            $('matte-hex').textContent = e.target.value.toUpperCase();
+            scheduleShrink();
+        });
+        
+        $('download-btn').addEventListener('click', () => {
+            if (!state.outBlob) return;
+            const raw = ($('filename-input').value || 'shrunk-image').trim().replace(/[^a-zA-Z0-9._-]/g, '-') || 'shrunk-image';
+            const ext = state.outExt;
+            const name = raw.toLowerCase().endsWith(`.${ext}`) ? raw : `${raw}.${ext}`;
+            const url = URL.createObjectURL(state.outBlob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = name;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1200);
+            showToast('Downloaded', `Saved ${name} (${formatSize(state.outBlob.size)})`);
+        });
+        
+        $('copy-img-btn').addEventListener('click', async () => {
+            if (!state.outBlob) return;
+            try {
+                let pngBlob = state.outBlob;
+                if (state.outMime !== 'image/png') {
+                    const c = drawToCanvas(state.targetW, state.targetH, 'image/png');
+                    pngBlob = await canvasToBlob(c, 'image/png', 1);
+                }
+                if (navigator.clipboard && typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+                    await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+                    showToast('Copied Image', 'Shrunk image copied to clipboard.');
+                } else {
+                    showToast('Unsupported', 'Clipboard image copy is not supported here.', true);
+                }
+            } catch (err) {
+                showToast('Copy Failed', err?.message || 'Could not copy image.', true);
+            }
+        });
+        
+        $('copy-url-btn').addEventListener('click', () => {
+            if (!state.outDataUrl) return;
+            copyText(state.outDataUrl, 'Copied Data URL', `Copied ${state.outExt.toUpperCase()} Data URL.`);
+        });
+        
+        $('reset-btn').addEventListener('click', async () => {
+            state.scalePct = 100;
+            state.maxW = 0;
+            state.maxH = 0;
+            state.lockAspect = true;
+            state.format = 'webp';
+            state.quality = 0.80;
+            state.targetKbOn = false;
+            state.targetKb = 160;
+            state.jpegMatte = '#ffffff';
+            state.splitPct = 50;
+            
+            $('scale-slider').value = 100;
+            $('scale-label').textContent = '100%';
+            highlightPct(100);
+            $('max-w-input').value = 0;
+            $('max-h-input').value = 0;
+            $('quality-slider').value = 80;
+            $('quality-badge').textContent = '80%';
+            $('target-kb-toggle').checked = false;
+            $('target-kb-input').disabled = true;
+            $('target-kb-input').value = 160;
+            $('matte-color-input').value = '#ffffff';
+            $('matte-hex').textContent = '#FFFFFF';
+            
+            syncFormatUI();
+            syncDimensions();
+            await runShrink();
+            fitToStage();
+            showToast('Reset', 'All shrink settings restored.');
+        });
+        
+        // =====================================================================
+        // 6. BOOTSTRAP
+        // =====================================================================
+        syncFormatUI();
+        loadSample('landscape');
+    </script>
+</body>
+</html>
