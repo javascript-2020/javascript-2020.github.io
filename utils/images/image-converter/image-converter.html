@@ -1,0 +1,2194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudioShift — Light Mode Client-Side Image Converter</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- UTIF.js for TIFF decoding/encoding with resilient fallback -->
+    <script src="https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.min.js"></script>
+    <!-- JSZip for Batch ZIP Export with sequential download fallback -->
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+    <!-- Inter & JetBrains Mono Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        /* Crisp Light-Mode Studio Transparency Checkerboard */
+        .bg-checkerboard-light {
+            background-color: #f8fafc;
+            background-image:
+                linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+                linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+            background-size: 18px 18px;
+            background-position: 0 0, 0 9px, 9px -9px, -9px 0px;
+        }
+        
+        /* Light-Mode Range Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #e2e8f0;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #4f46e5;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35), 0 0 0 1px rgba(79, 70, 229, 0.2);
+            margin-top: -6px;
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+            background: #4338ca;
+        }
+        
+        input[type="range"]::-moz-range-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #e2e8f0;
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #4f46e5;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35);
+        }
+        
+        /* Custom thin scrollbar for batch queue */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 9999px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col font-sans selection:bg-indigo-600 selection:text-white antialiased">
+
+    <!-- Top Navigation Bar -->
+    <header class="border-b border-slate-200/90 bg-white/90 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 min-h-16 py-2 flex flex-wrap items-center justify-between gap-3">
+            <!-- Left: Brand & Privacy Badge -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+                    <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                </div>
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <span class="font-bold text-lg tracking-tight text-slate-900">StudioShift</span>
+                    <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600"></i>
+                        100% Local • No Uploads
+                    </span>
+                </div>
+            </div>
+            
+            <!-- Right: Quick Sample Image Buttons -->
+            <div id="header-samples" class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <span class="hidden xl:inline text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">Samples:</span>
+            </div>
+        </div>
+    </header>
+    
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
+    
+        <!-- Notification / Warning Toast Banner (Replaces alert()) -->
+        <div id="toast-banner" class="hidden w-full p-4 rounded-2xl border flex items-start justify-between gap-3 shadow-sm transition-all">
+            <div class="flex items-start gap-3">
+                <div id="toast-icon-wrap" class="mt-0.5 shrink-0"></div>
+                <div>
+                    <h4 class="font-semibold text-sm" id="toast-title">Notice</h4>
+                    <p class="text-xs sm:text-sm mt-0.5 leading-relaxed" id="toast-message"></p>
+                </div>
+            </div>
+            <button id="toast-close" type="button" class="p-1.5 rounded-lg hover:bg-black/5 transition-colors shrink-0" aria-label="Dismiss notification">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+        
+        <!-- Upload Dropzone Card -->
+        <section id="upload-section" class="w-full">
+            <div id="drop-zone" tabindex="0" role="button" aria-label="Upload images by clicking or dragging and dropping"
+                 class="group relative border-2 border-dashed border-slate-300 hover:border-indigo-500 bg-white rounded-3xl p-7 sm:p-10 text-center cursor-pointer transition-all duration-200 shadow-sm hover:shadow-xl hover:shadow-indigo-500/10 focus:outline-none focus:ring-4 focus:ring-indigo-500/20">
+                 
+                <input type="file" id="file-input" multiple accept="image/*,.tif,.tiff,.ico,.svg,.avif,.webp,.bmp,.gif,.png,.jpg,.jpeg" class="hidden">
+                
+                <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center group-hover:scale-110 transition-transform duration-200">
+                    <i data-lucide="layers" class="w-7 h-7"></i>
+                </div>
+                
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mb-1.5">
+                    Convert Image Formats Locally
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-600 max-w-2xl mx-auto mb-4">
+                    Drop one or multiple images here, <span class="text-indigo-600 font-semibold underline decoration-indigo-300 underline-offset-4">browse files</span>, or paste (<kbd class="px-1.5 py-0.5 text-[11px] font-mono font-semibold bg-slate-100 border border-slate-200 rounded text-slate-700">Ctrl+V</kbd>).
+                </p>
+                
+                <div class="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-mono text-slate-500 mb-5">
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/80">PNG</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/80">JPG</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/80">WebP</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/80">GIF</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/80">AVIF</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/80">BMP</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/80">ICO</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/80">TIFF</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/80">SVG</span>
+                </div>
+                
+                <span class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md shadow-indigo-600/20 transition-colors">
+                    <i data-lucide="folder-open" class="w-4 h-4"></i>
+                    Choose Images
+                </span>
+            </div>
+        </section>
+        
+        <!-- Main Studio Grid: Left Controls & Batch Queue (7 cols) + Right Live Inspector (5 cols) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+            <!-- LEFT COLUMN: Conversion Settings + Batch Queue -->
+            <div class="lg:col-span-7 flex flex-col gap-6">
+            
+                <!-- Conversion Settings Card -->
+                <div class="bg-white border border-slate-200/90 rounded-3xl p-5 sm:p-6 shadow-sm">
+                    <div class="flex items-center justify-between gap-2 mb-4">
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-600"></i>
+                            Conversion Settings
+                        </h2>
+                        <button id="reconvert-all-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-colors">
+                            <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                            Convert All
+                        </button>
+                    </div>
+                    
+                    <!-- Target Format Selector Grid -->
+                    <div class="mb-5">
+                        <label class="block text-xs font-semibold text-slate-600 mb-2.5">Target Output Format</label>
+                        <div id="format-cards-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <!-- Populated cleanly via JS -->
+                        </div>
+                        
+                        <!-- Format Technical Note Bar -->
+                        <div id="format-note-box" class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 flex items-start gap-2.5">
+                            <i data-lucide="info" class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5"></i>
+                            <div id="format-note-text" class="leading-relaxed"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Dynamic Format-Specific Options -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-100">
+                    
+                        <!-- Quality Slider (Shown for JPEG & WebP) -->
+                        <div id="opt-quality-wrap" class="bg-slate-50/80 border border-slate-200/70 rounded-2xl p-3.5">
+                            <div class="flex items-center justify-between mb-2">
+                                <label for="quality-slider" class="text-xs font-semibold text-slate-700">Compression Quality</label>
+                                <span id="quality-label" class="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md">90%</span>
+                            </div>
+                            <input type="range" id="quality-slider" min="10" max="100" value="90" step="1" class="w-full">
+                            <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+                                <span>10% (Smaller)</span>
+                                <span>100% (Max)</span>
+                            </div>
+                        </div>
+                        
+                        <!-- GIF Palette Colors (Shown for GIF) -->
+                        <div id="opt-gif-wrap" class="hidden bg-slate-50/80 border border-slate-200/70 rounded-2xl p-3.5">
+                            <div class="flex items-center justify-between mb-2">
+                                <label for="gif-colors-select" class="text-xs font-semibold text-slate-700">GIF Palette Colors</label>
+                                <span class="text-[11px] font-mono text-slate-500">Quantized</span>
+                            </div>
+                            <select id="gif-colors-select" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="256" selected>256 Colors (Best quality)</option>
+                                <option value="128">128 Colors</option>
+                                <option value="64">64 Colors</option>
+                                <option value="32">32 Colors (Compact)</option>
+                                <option value="16">16 Colors (Retro)</option>
+                            </select>
+                            <label class="mt-2.5 flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                                <input type="checkbox" id="gif-alpha-check" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                <span>Preserve binary transparency (alpha &lt; 128)</span>
+                            </label>
+                        </div>
+                        
+                        <!-- ICO Sizes Selector (Shown for ICO) -->
+                        <div id="opt-ico-wrap" class="hidden sm:col-span-2 bg-slate-50/80 border border-slate-200/70 rounded-2xl p-3.5">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold text-slate-700">Embedded ICO Sizes</span>
+                                <span class="text-[11px] text-slate-500">PNG-in-ICO container</span>
+                            </div>
+                            <div id="ico-sizes-container" class="flex flex-wrap gap-2">
+                                <!-- Populated via JS: 16, 32, 48, 64, 128, 256 -->
+                            </div>
+                        </div>
+                        
+                        <!-- Background / Matte Fill Option -->
+                        <div id="opt-backdrop-wrap" class="bg-slate-50/80 border border-slate-200/70 rounded-2xl p-3.5">
+                            <label for="backdrop-select" class="block text-xs font-semibold text-slate-700 mb-2">
+                                Alpha / Matte Fill
+                            </label>
+                            <div class="flex items-center gap-2">
+                                <select id="backdrop-select" class="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                    <option value="transparent">Transparent (if supported)</option>
+                                    <option value="#ffffff" selected>Solid White (#FFFFFF)</option>
+                                    <option value="#0f172a">Solid Dark (#0F172A)</option>
+                                    <option value="#000000">Pure Black (#000000)</option>
+                                    <option value="custom">Custom Color...</option>
+                                </select>
+                                <input type="color" id="custom-matte-color" value="#4f46e5" title="Choose custom matte color"
+                                       class="w-9 h-9 rounded-xl border border-slate-200 cursor-pointer bg-white p-0.5 shrink-0">
+                            </div>
+                            <p id="backdrop-hint" class="text-[11px] text-slate-500 mt-1.5">
+                                Used when flattening transparency or on non-alpha formats.
+                            </p>
+                        </div>
+                        
+                        <!-- Max Dimension / Resize Cap -->
+                        <div class="bg-slate-50/80 border border-slate-200/70 rounded-2xl p-3.5">
+                            <label for="max-dim-select" class="block text-xs font-semibold text-slate-700 mb-2">
+                                Max Dimension Cap
+                            </label>
+                            <select id="max-dim-select" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="0" selected>Original (No cap)</option>
+                                <option value="3840">4K Max (3840px)</option>
+                                <option value="2048">2048px Max</option>
+                                <option value="1920">Full HD Max (1920px)</option>
+                                <option value="1280">HD Max (1280px)</option>
+                                <option value="800">Compact Max (800px)</option>
+                            </select>
+                            <p class="text-[11px] text-slate-500 mt-1.5">
+                                Scales down large TIFF/RAW renders while preserving aspect ratio.
+                            </p>
+                        </div>
+                        
+                    </div>
+                </div>
+                
+                <!-- Batch Queue Card -->
+                <div class="bg-white border border-slate-200/90 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div class="flex items-center gap-2.5">
+                            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                                <i data-lucide="list-checks" class="w-4 h-4 text-violet-600"></i>
+                                Batch Queue
+                            </h2>
+                            <span id="queue-count-badge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                                0 items
+                            </span>
+                        </div>
+                        
+                        <div class="flex items-center gap-2">
+                            <button id="clear-queue-btn" type="button" disabled
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:pointer-events-none text-slate-700 transition-colors">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                Clear
+                            </button>
+                            
+                            <button id="download-zip-btn" type="button" disabled
+                                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 disabled:opacity-40 disabled:pointer-events-none text-white shadow-sm shadow-indigo-600/20 transition-all">
+                                <i data-lucide="archive" class="w-3.5 h-3.5"></i>
+                                <span id="download-zip-text">Download All (.ZIP)</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Queue List Container -->
+                    <div id="queue-list" class="flex flex-col gap-2.5 max-h-[460px] overflow-y-auto custom-scrollbar pr-1">
+                        <!-- Empty State -->
+                        <div id="queue-empty-state" class="py-10 px-4 text-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/60">
+                            <p class="text-sm font-medium text-slate-600">No images in the conversion queue yet.</p>
+                            <p class="text-xs text-slate-400 mt-1">Upload files above or click one of the sample buttons in the header.</p>
+                        </div>
+                    </div>
+                </div>
+                
+            </div>
+            
+            <!-- RIGHT COLUMN: Live Preview & Telemetry Inspector (5 cols on lg) -->
+            <div class="lg:col-span-5 flex flex-col gap-5 lg:sticky lg:top-24">
+            
+                <div class="bg-white border border-slate-200/90 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col gap-4">
+                    <!-- Inspector Header & View Controls -->
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                            <i data-lucide="eye" class="w-4 h-4 text-indigo-600"></i>
+                            Live Preview Inspector
+                        </h2>
+                        
+                        <div class="flex items-center gap-1.5">
+                            <button id="toggle-checker-btn" type="button" title="Toggle Checkerboard Background"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 transition-colors">
+                                <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+                                <span>Grid</span>
+                            </button>
+                            
+                            <button id="toggle-compare-btn" type="button" title="Toggle Side-by-Side Comparison"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors">
+                                <i data-lucide="columns-2" class="w-3.5 h-3.5"></i>
+                                <span id="compare-btn-label">Compare</span>
+                            </button>
+                            
+                            <button id="toggle-fit-btn" type="button" title="Toggle Fit / 100% Scale"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors">
+                                <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                                <span id="fit-btn-label">Fit</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Single Preview Stage -->
+                    <div id="single-preview-stage" class="relative w-full h-[300px] sm:h-[340px] rounded-2xl border border-slate-200 bg-checkerboard-light overflow-auto flex items-center justify-center p-4">
+                        <div id="preview-empty-msg" class="text-center text-xs text-slate-400">
+                            Select or convert an image to inspect output
+                        </div>
+                        <img id="preview-output-img" src="" alt="Converted output preview" class="hidden max-w-full max-h-full object-contain rounded-lg shadow-sm transition-all">
+                    </div>
+                    
+                    <!-- Side-by-Side Comparison Stage (Hidden until Compare toggled) -->
+                    <div id="compare-preview-stage" class="hidden grid-cols-2 gap-3">
+                        <div class="flex flex-col">
+                            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Original</span>
+                            <div class="h-[240px] rounded-xl border border-slate-200 bg-checkerboard-light flex items-center justify-center p-2 overflow-hidden">
+                                <img id="compare-orig-img" src="" alt="Original preview" class="max-w-full max-h-full object-contain rounded">
+                            </div>
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 mb-1.5">Converted</span>
+                            <div class="h-[240px] rounded-xl border border-slate-200 bg-checkerboard-light flex items-center justify-center p-2 overflow-hidden">
+                                <img id="compare-conv-img" src="" alt="Converted preview" class="max-w-full max-h-full object-contain rounded">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Telemetry Grid -->
+                    <div class="grid grid-cols-2 gap-2.5 text-xs">
+                        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                            <div class="text-[11px] font-medium text-slate-400">Original</div>
+                            <div id="insp-orig-info" class="font-mono font-semibold text-slate-800 mt-0.5">—</div>
+                        </div>
+                        <div class="p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200/80">
+                            <div class="text-[11px] font-medium text-indigo-500">Converted</div>
+                            <div id="insp-conv-info" class="font-mono font-semibold text-indigo-900 mt-0.5">—</div>
+                        </div>
+                        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                            <div class="text-[11px] font-medium text-slate-400">Size Delta</div>
+                            <div id="insp-delta-info" class="font-mono font-semibold text-slate-800 mt-0.5">—</div>
+                        </div>
+                        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                            <div class="text-[11px] font-medium text-slate-400">Target Format</div>
+                            <div id="insp-format-info" class="font-mono font-semibold text-slate-800 mt-0.5">—</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Selected Item Download Button -->
+                    <button id="inspector-download-btn" type="button" disabled
+                            class="w-full py-3 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span id="inspector-download-label">Download Selected Image</span>
+                    </button>
+                </div>
+                
+            </div>
+            
+        </section>
+        
+    </main>
+    
+    <!-- Footer -->
+    <footer class="border-t border-slate-200/80 bg-white/70 py-5 text-center text-xs text-slate-500">
+        StudioShift • Client-Side Multi-Format Image Converter • All processing runs locally in your browser
+    </footer>
+    
+    <!-- Application Script -->
+    <script>
+        lucide.createIcons();
+        
+        // =====================================================================
+        // 1. FORMAT METADATA & CONFIGURATION
+        // =====================================================================
+        const FORMAT_CONFIGS = {
+            png: {
+                id: 'png',
+                label: 'PNG',
+                ext: 'png',
+                mime: 'image/png',
+                lossy: false,
+                alpha: true,
+                badge: 'Lossless • Alpha',
+                note: '<strong>PNG (.png):</strong> Lossless compression with full alpha transparency support. Ideal for UI graphics, logos, and sharp crisp edges.'
+            },
+            jpeg: {
+                id: 'jpeg',
+                label: 'JPEG',
+                ext: 'jpg',
+                mime: 'image/jpeg',
+                lossy: true,
+                alpha: false,
+                badge: 'Lossy • Photos',
+                note: '<strong>JPEG (.jpg):</strong> Lossy photographic compression with adjustable quality. Does not support transparency—alpha pixels are flattened onto your chosen matte color.'
+            },
+            webp: {
+                id: 'webp',
+                label: 'WebP',
+                ext: 'webp',
+                mime: 'image/webp',
+                lossy: true,
+                alpha: true,
+                badge: 'Modern • Alpha',
+                note: '<strong>WebP (.webp):</strong> Modern web format offering strong compression in both lossy and lossless modes while preserving full transparency.'
+            },
+            bmp: {
+                id: 'bmp',
+                label: 'BMP',
+                ext: 'bmp',
+                mime: 'image/bmp',
+                lossy: false,
+                alpha: false,
+                badge: '24-bit Uncompressed',
+                note: '<strong>BMP (.bmp):</strong> Uncompressed 24-bit Windows bitmap encoded directly in JavaScript. Flattens transparency onto your matte fill color.'
+            },
+            ico: {
+                id: 'ico',
+                label: 'ICO',
+                ext: 'ico',
+                mime: 'image/x-icon',
+                lossy: false,
+                alpha: true,
+                badge: 'Multi-Size Icon',
+                note: '<strong>ICO (.ico):</strong> Windows/browser icon container bundling your selected square sizes (16px–256px) as crisp embedded PNGs with transparency.'
+            },
+            tiff: {
+                id: 'tiff',
+                label: 'TIFF',
+                ext: 'tiff',
+                mime: 'image/tiff',
+                lossy: false,
+                alpha: true,
+                badge: 'Print / Archival',
+                note: '<strong>TIFF (.tiff):</strong> Baseline uncompressed TIFF container encoded via UTIF.js (with a pure-JS uncompressed TIFF fallback if offline/CDN is blocked).'
+            },
+            gif: {
+                id: 'gif',
+                label: 'GIF',
+                ext: 'gif',
+                mime: 'image/gif',
+                lossy: true,
+                alpha: true,
+                badge: '≤256 Colors',
+                note: '<strong>GIF (.gif):</strong> Pure-JS LZW & median-cut quantized GIF encoder supporting up to 256 palette colors and optional 1-bit transparency.'
+            },
+            avif: {
+                id: 'avif',
+                label: 'AVIF',
+                ext: 'avif',
+                mime: 'image/avif',
+                lossy: true,
+                alpha: true,
+                badge: 'Next-Gen • Check',
+                note: '<strong>AVIF (.avif):</strong> Next-generation AV1-based image format. Browser canvas encoding support varies—if unsupported by your browser, we will warn you rather than silently mislabeling.'
+            }
+        };
+        
+        const ICO_SIZES = [16, 32, 48, 64, 128, 256];
+        
+        // =====================================================================
+        // 2. APPLICATION STATE & DOM REFERENCES
+        // =====================================================================
+        const state = {
+            targetFormat: 'png',
+            quality: 0.90,
+            gifColors: 256,
+            gifTransparent: true,
+            icoSizes: [16, 32, 48, 256],
+            backdropMode: '#ffffff',   // 'transparent' | '#ffffff' | '#0f172a' | '#000000' | 'custom'
+            customMatteColor: '#4f46e5',
+            maxDimension: 0,
+            items: [],               // Batch queue items
+            selectedId: null,
+            checkerboard: true,
+            compareMode: false,
+            fitMode: true
+        };
+        
+        const toastBanner = document.getElementById('toast-banner');
+        const toastIconWrap = document.getElementById('toast-icon-wrap');
+        const toastTitle = document.getElementById('toast-title');
+        const toastMessage = document.getElementById('toast-message');
+        const toastClose = document.getElementById('toast-close');
+        
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const headerSamples = document.getElementById('header-samples');
+        
+        const formatCardsGrid = document.getElementById('format-cards-grid');
+        const formatNoteText = document.getElementById('format-note-text');
+        const optQualityWrap = document.getElementById('opt-quality-wrap');
+        const optGifWrap = document.getElementById('opt-gif-wrap');
+        const optIcoWrap = document.getElementById('opt-ico-wrap');
+        const icoSizesContainer = document.getElementById('ico-sizes-container');
+        
+        const qualitySlider = document.getElementById('quality-slider');
+        const qualityLabel = document.getElementById('quality-label');
+        const gifColorsSelect = document.getElementById('gif-colors-select');
+        const gifAlphaCheck = document.getElementById('gif-alpha-check');
+        
+        const backdropSelect = document.getElementById('backdrop-select');
+        const customMatteColor = document.getElementById('custom-matte-color');
+        const backdropHint = document.getElementById('backdrop-hint');
+        const maxDimSelect = document.getElementById('max-dim-select');
+        
+        const reconvertAllBtn = document.getElementById('reconvert-all-btn');
+        const clearQueueBtn = document.getElementById('clear-queue-btn');
+        const downloadZipBtn = document.getElementById('download-zip-btn');
+        const downloadZipText = document.getElementById('download-zip-text');
+        const queueCountBadge = document.getElementById('queue-count-badge');
+        const queueList = document.getElementById('queue-list');
+        const queueEmptyState = document.getElementById('queue-empty-state');
+        
+        const toggleCheckerBtn = document.getElementById('toggle-checker-btn');
+        const toggleCompareBtn = document.getElementById('toggle-compare-btn');
+        const compareBtnLabel = document.getElementById('compare-btn-label');
+        const toggleFitBtn = document.getElementById('toggle-fit-btn');
+        const fitBtnLabel = document.getElementById('fit-btn-label');
+        
+        const singlePreviewStage = document.getElementById('single-preview-stage');
+        const comparePreviewStage = document.getElementById('compare-preview-stage');
+        const previewEmptyMsg = document.getElementById('preview-empty-msg');
+        const previewOutputImg = document.getElementById('preview-output-img');
+        const compareOrigImg = document.getElementById('compare-orig-img');
+        const compareConvImg = document.getElementById('compare-conv-img');
+        
+        const inspOrigInfo = document.getElementById('insp-orig-info');
+        const inspConvInfo = document.getElementById('insp-conv-info');
+        const inspDeltaInfo = document.getElementById('insp-delta-info');
+        const inspFormatInfo = document.getElementById('insp-format-info');
+        const inspectorDownloadBtn = document.getElementById('inspector-download-btn');
+        const inspectorDownloadLabel = document.getElementById('inspector-download-label');
+        
+        // =====================================================================
+        // 3. TOAST & UTILITY HELPERS
+        // =====================================================================
+        function showToast(type, title, message) {
+            toastBanner.className = 'w-full p-4 rounded-2xl border flex items-start justify-between gap-3 shadow-sm transition-all';
+            if (type === 'error') {
+                toastBanner.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-900');
+                toastIconWrap.innerHTML = '<i data-lucide="alert-circle" class="w-5 h-5 text-rose-600"></i>';
+            } else if (type === 'warning') {
+                toastBanner.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-950');
+                toastIconWrap.innerHTML = '<i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600"></i>';
+            } else {
+                toastBanner.classList.add('bg-indigo-50', 'border-indigo-200', 'text-indigo-950');
+                toastIconWrap.innerHTML = '<i data-lucide="info" class="w-5 h-5 text-indigo-600"></i>';
+            }
+            toastTitle.textContent = title;
+            toastMessage.textContent = message;
+            toastBanner.classList.remove('hidden');
+            lucide.createIcons();
+        }
+        
+        function hideToast() {
+            toastBanner.classList.add('hidden');
+        }
+        
+        toastClose.addEventListener('click', hideToast);
+        
+        function formatBytes(bytes) {
+            if (typeof bytes !== 'number' || isNaN(bytes) || bytes < 0) return '—';
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(i > 1 ? 2 : 1)) + ' ' + sizes[i];
+        }
+        
+        function detectInputFormatLabel(file) {
+            const name = (file.name || '').toLowerCase();
+            const type = (file.type || '').toLowerCase();
+            if (name.endsWith('.tiff') || name.endsWith('.tif') || type.includes('tiff')) return 'TIFF';
+            if (name.endsWith('.ico') || type.includes('icon')) return 'ICO';
+            if (name.endsWith('.svg') || type.includes('svg')) return 'SVG';
+            if (name.endsWith('.avif') || type.includes('avif')) return 'AVIF';
+            if (name.endsWith('.webp') || type.includes('webp')) return 'WebP';
+            if (name.endsWith('.gif') || type.includes('gif')) return 'GIF';
+            if (name.endsWith('.bmp') || type.includes('bmp')) return 'BMP';
+            if (name.endsWith('.png') || type.includes('png')) return 'PNG';
+            if (name.endsWith('.jpg') || name.endsWith('.jpeg') || type.includes('jpeg')) return 'JPEG';
+            return type.split('/')[1]?.toUpperCase() || 'IMG';
+        }
+        
+        function getMatteHex() {
+            if (state.backdropMode === 'custom') return state.customMatteColor;
+            if (state.backdropMode === 'transparent') return null;
+            return state.backdropMode;
+        }
+        
+        function computeScaledDimensions(srcW, srcH, maxDim) {
+            if (!maxDim || maxDim <= 0 || (srcW <= maxDim && srcH <= maxDim)) {
+                return { width: Math.max(1, srcW), height: Math.max(1, srcH) };
+            }
+            if (srcW >= srcH) {
+                return {
+                    width: maxDim,
+                    height: Math.max(1, Math.round((srcH / srcW) * maxDim))
+                };
+            } else {
+                return {
+                    width: Math.max(1, Math.round((srcW / srcH) * maxDim)),
+                    height: maxDim
+                };
+            }
+        }
+        
+        // =====================================================================
+        // 4. BUILT-IN PROCEDURAL SAMPLE GENERATORS (OFFLINE & ZERO CORS)
+        // =====================================================================
+        function createSampleFiles() {
+            const samples = [];
+            
+            // Sample 1: Vector-style Geometric Badge with Transparency
+            const badgeCanvas = document.createElement('canvas');
+            badgeCanvas.width = 640;
+            badgeCanvas.height = 640;
+            const bCtx = badgeCanvas.getContext('2d');
+            bCtx.clearRect(0, 0, 640, 640);
+            
+            // Outer Hexagonal / Rounded Badge Ring
+            const gradBadge = bCtx.createLinearGradient(80, 80, 560, 560);
+            gradBadge.addColorStop(0, '#4f46e5');
+            gradBadge.addColorStop(0.5, '#7c3aed');
+            gradBadge.addColorStop(1, '#ec4899');
+            bCtx.fillStyle = gradBadge;
+            bCtx.beginPath();
+            bCtx.arc(320, 320, 240, 0, Math.PI * 2);
+            bCtx.fill();
+            
+            // Inner Crisp White Emblem Ring
+            bCtx.strokeStyle = 'rgba(255,255,255,0.9)';
+            bCtx.lineWidth = 10;
+            bCtx.beginPath();
+            bCtx.arc(320, 320, 195, 0, Math.PI * 2);
+            bCtx.stroke();
+            
+            // Geometric Diamond & Star Accent
+            bCtx.fillStyle = '#fef08a';
+            bCtx.beginPath();
+            bCtx.moveTo(320, 155);
+            bCtx.lineTo(445, 320);
+            bCtx.lineTo(320, 485);
+            bCtx.lineTo(195, 320);
+            bCtx.closePath();
+            bCtx.fill();
+            
+            bCtx.fillStyle = '#1e1b4b';
+            bCtx.beginPath();
+            bCtx.arc(320, 320, 58, 0, Math.PI * 2);
+            bCtx.fill();
+            
+            samples.push({
+                id: 'badge',
+                label: 'Geometric Badge (Alpha)',
+                icon: 'hexagon',
+                buildFile: () => new Promise((resolve) => {
+                    badgeCanvas.toBlob((blob) => {
+                        resolve(new File([blob], 'geometric-badge.png', { type: 'image/png' }));
+                    }, 'image/png');
+                })
+            });
+            
+            // Sample 2: Portrait Sunset Scene
+            const sunsetCanvas = document.createElement('canvas');
+            sunsetCanvas.width = 960;
+            sunsetCanvas.height = 640;
+            const sCtx = sunsetCanvas.getContext('2d');
+            const skyGrad = sCtx.createLinearGradient(0, 0, 0, 420);
+            skyGrad.addColorStop(0, '#1e1b4b');
+            skyGrad.addColorStop(0.45, '#be185d');
+            skyGrad.addColorStop(0.8, '#fb923c');
+            skyGrad.addColorStop(1, '#fde047');
+            sCtx.fillStyle = skyGrad;
+            sCtx.fillRect(0, 0, 960, 420);
+            
+            // Setting Sun
+            sCtx.fillStyle = '#fffbeb';
+            sCtx.beginPath();
+            sCtx.arc(480, 360, 82, 0, Math.PI * 2);
+            sCtx.fill();
+            
+            // Mountain Range Silhouette
+            sCtx.fillStyle = '#1e293b';
+            sCtx.beginPath();
+            sCtx.moveTo(0, 420);
+            sCtx.lineTo(210, 250);
+            sCtx.lineTo(410, 380);
+            sCtx.lineTo(660, 220);
+            sCtx.lineTo(960, 420);
+            sCtx.closePath();
+            sCtx.fill();
+            
+            // Horizon Water & Reflections
+            const waterGrad = sCtx.createLinearGradient(0, 420, 0, 640);
+            waterGrad.addColorStop(0, '#f97316');
+            waterGrad.addColorStop(0.35, '#312e81');
+            waterGrad.addColorStop(1, '#0f172a');
+            sCtx.fillStyle = waterGrad;
+            sCtx.fillRect(0, 420, 960, 220);
+            
+            for (let y = 435; y < 620; y += 16) {
+                const span = Math.max(12, 140 - (y - 435) * 0.45);
+                sCtx.fillStyle = 'rgba(254, 240, 138, 0.35)';
+                sCtx.fillRect(480 - span / 2, y, span, 4);
+            }
+            
+            samples.push({
+                id: 'sunset',
+                label: 'Sunset Scene',
+                icon: 'sunset',
+                buildFile: () => new Promise((resolve) => {
+                    sunsetCanvas.toBlob((blob) => {
+                        resolve(new File([blob], 'portrait-sunset.png', { type: 'image/png' }));
+                    }, 'image/png');
+                })
+            });
+            
+            // Sample 3: Technical Grid Chart
+            const chartCanvas = document.createElement('canvas');
+            chartCanvas.width = 800;
+            chartCanvas.height = 600;
+            const cCtx = chartCanvas.getContext('2d');
+            cCtx.fillStyle = '#ffffff';
+            cCtx.fillRect(0, 0, 800, 600);
+            
+            cCtx.strokeStyle = '#e2e8f0';
+            cCtx.lineWidth = 1;
+            for (let x = 60; x <= 740; x += 40) {
+                cCtx.beginPath(); cCtx.moveTo(x, 60); cCtx.lineTo(x, 520); cCtx.stroke();
+            }
+            for (let y = 60; y <= 520; y += 40) {
+                cCtx.beginPath(); cCtx.moveTo(60, y); cCtx.lineTo(740, y); cCtx.stroke();
+            }
+            
+            // Axes
+            cCtx.strokeStyle = '#0f172a';
+            cCtx.lineWidth = 2.5;
+            cCtx.beginPath();
+            cCtx.moveTo(80, 80);
+            cCtx.lineTo(80, 500);
+            cCtx.lineTo(720, 500);
+            cCtx.stroke();
+            
+            // Bar Series
+            const bars = [180, 290, 230, 360, 310, 410];
+            bars.forEach((val, idx) => {
+                const bx = 125 + idx * 98;
+                const bh = val * 0.75;
+                cCtx.fillStyle = idx % 2 === 0 ? '#4f46e5' : '#0ea5e9';
+                cCtx.fillRect(bx, 500 - bh, 52, bh);
+            });
+            
+            // Trend Line
+            cCtx.strokeStyle = '#f43f5e';
+            cCtx.lineWidth = 4;
+            cCtx.beginPath();
+            bars.forEach((val, idx) => {
+                const px = 151 + idx * 98;
+                const py = 470 - val * 0.75;
+                if (idx === 0) cCtx.moveTo(px, py);
+                else cCtx.lineTo(px, py);
+            });
+            cCtx.stroke();
+            
+            samples.push({
+                id: 'chart',
+                label: 'Technical Grid Chart',
+                icon: 'bar-chart-2',
+                buildFile: () => new Promise((resolve) => {
+                    chartCanvas.toBlob((blob) => {
+                        resolve(new File([blob], 'technical-grid-chart.png', { type: 'image/png' }));
+                    }, 'image/png');
+                })
+            });
+            
+            samples.forEach((s) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 border border-slate-200/80 text-slate-700 transition-colors';
+                btn.innerHTML = `<i data-lucide="${s.icon}" class="w-3.5 h-3.5 text-indigo-600"></i><span>${s.label}</span>`;
+                btn.addEventListener('click', async () => {
+                    const f = await s.buildFile();
+                    addFilesToQueue([f]);
+                });
+                headerSamples.appendChild(btn);
+            });
+            
+            lucide.createIcons();
+        }
+        
+        // =====================================================================
+        // 5. INPUT DECODING (INCLUDING TIFF VIA UTIF.js + FALLBACK & SVG/ICO)
+        // =====================================================================
+        function isTiffFile(file) {
+            const name = (file.name || '').toLowerCase();
+            const type = (file.type || '').toLowerCase();
+            return name.endsWith('.tiff') || name.endsWith('.tif') || type.includes('tiff');
+        }
+        
+        /**
+         * Decode an input File into an HTMLCanvasElement so downstream encoders have clean RGBA pixels
+         */
+        async function decodeFileToCanvas(file) {
+            if (isTiffFile(file)) {
+                return await decodeTiffFile(file);
+            }
+            
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    const w = img.naturalWidth || img.width || 512;
+                    const h = img.naturalHeight || img.height || 512;
+                    const c = document.createElement('canvas');
+                    c.width = w;
+                    c.height = h;
+                    const cCtx = c.getContext('2d');
+                    cCtx.drawImage(img, 0, 0, w, h);
+                    URL.revokeObjectURL(url);
+                    resolve(c);
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    // Fallback: try createImageBitmap if available
+                    if (typeof createImageBitmap === 'function') {
+                        createImageBitmap(file)
+                            .then((bmp) => {
+                                const c = document.createElement('canvas');
+                                c.width = bmp.width;
+                                c.height = bmp.height;
+                                c.getContext('2d').drawImage(bmp, 0, 0);
+                                bmp.close();
+                                resolve(c);
+                            })
+                            .catch(() => reject(new Error(`Unable to decode "${file.name}". Format may not be supported by this browser.`)));
+                    } else {
+                        reject(new Error(`Unable to decode "${file.name}".`));
+                    }
+                };
+                img.src = url;
+            });
+        }
+        
+        /**
+         * Decode TIFF via UTIF.js when available, with a graceful error if CDN/UTIF is unavailable
+         */
+        async function decodeTiffFile(file) {
+            if (typeof window.UTIF === 'undefined') {
+                throw new Error('TIFF decoder (UTIF.js) is unavailable in this environment. Try PNG, JPG, WebP, or GIF.');
+            }
+            const buffer = await file.arrayBuffer();
+            const ifds = window.UTIF.decode(buffer);
+            if (!ifds || !ifds.length) {
+                throw new Error('Invalid or empty TIFF structure.');
+            }
+            window.UTIF.decodeImage(buffer, ifds[0]);
+            const rgba = window.UTIF.toRGBA8(ifds[0]);
+            const w = ifds[0].width;
+            const h = ifds[0].height;
+            const c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            const cCtx = c.getContext('2d');
+            const imgData = cCtx.createImageData(w, h);
+            imgData.data.set(rgba);
+            cCtx.putImageData(imgData, 0, 0);
+            return c;
+        }
+        
+        /**
+         * Render a source canvas to a target-sized canvas with optional matte background flattening
+         */
+        function renderTargetCanvas(sourceCanvas, width, height, matteHex) {
+            const c = document.createElement('canvas');
+            c.width = width;
+            c.height = height;
+            const cCtx = c.getContext('2d');
+            cCtx.imageSmoothingEnabled = true;
+            cCtx.imageSmoothingQuality = 'high';
+            
+            if (matteHex) {
+                cCtx.fillStyle = matteHex;
+                cCtx.fillRect(0, 0, width, height);
+            } else {
+                cCtx.clearRect(0, 0, width, height);
+            }
+            
+            cCtx.drawImage(sourceCanvas, 0, 0, width, height);
+            return c;
+        }
+        
+        // =====================================================================
+        // 6. PURE-JS & BROWSER ENCODERS (BMP, ICO, TIFF, GIF, AVIF, CANVAS)
+        // =====================================================================
+        
+        /**
+         * Pure JS 24-bit Windows BMP Encoder (flattens alpha onto matteHex or white)
+         */
+        function encodeBMP(canvas, matteHex) {
+            const flatCanvas = renderTargetCanvas(canvas, canvas.width, canvas.height, matteHex || '#ffffff');
+            const w = flatCanvas.width;
+            const h = flatCanvas.height;
+            const rgba = flatCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+            
+            const rowStride = Math.floor((24 * w + 31) / 32) * 4;
+            const pixelDataSize = rowStride * h;
+            const headerSize = 14 + 40;
+            const fileSize = headerSize + pixelDataSize;
+            
+            const buf = new ArrayBuffer(fileSize);
+            const view = new DataView(buf);
+            const bytes = new Uint8Array(buf);
+            
+            // BITMAPFILEHEADER (14 bytes)
+            bytes[0] = 0x42; // 'B'
+            bytes[1] = 0x4D; // 'M'
+            view.setUint32(2, fileSize, true);
+            view.setUint16(6, 0, true);
+            view.setUint16(8, 0, true);
+            view.setUint32(10, headerSize, true);
+            
+            // BITMAPINFOHEADER (40 bytes)
+            view.setUint32(14, 40, true);
+            view.setInt32(18, w, true);
+            view.setInt32(22, h, true); // Bottom-up positive height
+            view.setUint16(26, 1, true); // Planes
+            view.setUint16(28, 24, true); // 24-bit BGR
+            view.setUint32(30, 0, true); // BI_RGB (uncompressed)
+            view.setUint32(34, pixelDataSize, true);
+            view.setInt32(38, 2835, true); // ~72 DPI in px/meter
+            view.setInt32(42, 2835, true);
+            view.setUint32(46, 0, true);
+            view.setUint32(50, 0, true);
+            
+            // Pixel array (bottom row to top row, B, G, R)
+            for (let y = 0; y < h; y++) {
+                const srcY = h - 1 - y;
+                const dstRowOffset = headerSize + y * rowStride;
+                for (let x = 0; x < w; x++) {
+                    const srcIdx = (srcY * w + x) * 4;
+                    const dstIdx = dstRowOffset + x * 3;
+                    bytes[dstIdx] = rgba[srcIdx + 2];     // B
+                    bytes[dstIdx + 1] = rgba[srcIdx + 1]; // G
+                    bytes[dstIdx + 2] = rgba[srcIdx];     // R
+                }
+            }
+            
+            return new Blob([buf], { type: 'image/bmp' });
+        }
+        
+        /**
+         * Multi-size ICO Encoder embedding resized PNG images inside a standard ICO header
+         */
+        async function encodeICO(sourceCanvas, selectedSizes, matteHex) {
+            const sizesToUse = (selectedSizes && selectedSizes.length ? selectedSizes : [32])
+                .map((s) => Math.max(16, Math.min(256, Number(s))))
+                .sort((a, b) => a - b);
+                
+            const entries = [];
+            for (const sz of sizesToUse) {
+                const sqCanvas = document.createElement('canvas');
+                sqCanvas.width = sz;
+                sqCanvas.height = sz;
+                const sCtx = sqCanvas.getContext('2d');
+                sCtx.imageSmoothingEnabled = true;
+                sCtx.imageSmoothingQuality = 'high';
+                
+                if (matteHex) {
+                    sCtx.fillStyle = matteHex;
+                    sCtx.fillRect(0, 0, sz, sz);
+                } else {
+                    sCtx.clearRect(0, 0, sz, sz);
+                }
+                
+                // Preserve aspect ratio centered in square icon box
+                const ratio = Math.min(sz / sourceCanvas.width, sz / sourceCanvas.height);
+                const dw = Math.max(1, Math.round(sourceCanvas.width * ratio));
+                const dh = Math.max(1, Math.round(sourceCanvas.height * ratio));
+                const dx = Math.round((sz - dw) / 2);
+                const dy = Math.round((sz - dh) / 2);
+                sCtx.drawImage(sourceCanvas, dx, dy, dw, dh);
+                
+                const pngBlob = await new Promise((res) => sqCanvas.toBlob(res, 'image/png'));
+                const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+                entries.push({ size: sz, data: pngBytes });
+            }
+            
+            const count = entries.length;
+            const headerLen = 6 + count * 16;
+            let totalLen = headerLen;
+            for (const e of entries) totalLen += e.data.length;
+            
+            const buf = new ArrayBuffer(totalLen);
+            const view = new DataView(buf);
+            const out = new Uint8Array(buf);
+            
+            // ICONDIR header
+            view.setUint16(0, 0, true);     // Reserved
+            view.setUint16(2, 1, true);     // Type: 1 = ICO
+            view.setUint16(4, count, true); // Number of images
+            
+            let dataOffset = headerLen;
+            for (let i = 0; i < count; i++) {
+                const e = entries[i];
+                const entryBase = 6 + i * 16;
+                out[entryBase] = e.size === 256 ? 0 : e.size;     // Width (0 means 256)
+                out[entryBase + 1] = e.size === 256 ? 0 : e.size; // Height (0 means 256)
+                out[entryBase + 2] = 0; // Color palette count
+                out[entryBase + 3] = 0; // Reserved
+                view.setUint16(entryBase + 4, 1, true); // Color planes
+                view.setUint16(entryBase + 6, 32, true); // Bits per pixel
+                view.setUint32(entryBase + 8, e.data.length, true); // Image byte size
+                view.setUint32(entryBase + 12, dataOffset, true); // Offset from start of file
+                
+                out.set(e.data, dataOffset);
+                dataOffset += e.data.length;
+            }
+            
+            return new Blob([buf], { type: 'image/x-icon' });
+        }
+        
+        /**
+         * TIFF Encoder using UTIF.js when available, with pure-JS uncompressed TIFF fallback
+         */
+        function encodeTIFF(canvas, matteHex) {
+            const target = renderTargetCanvas(canvas, canvas.width, canvas.height, matteHex);
+            const w = target.width;
+            const h = target.height;
+            const rgba = target.getContext('2d').getImageData(0, 0, w, h).data;
+            
+            if (typeof window.UTIF !== 'undefined' && typeof window.UTIF.encodeImage === 'function') {
+                const encoded = window.UTIF.encodeImage(rgba.buffer, w, h);
+                return new Blob([encoded], { type: 'image/tiff' });
+            }
+            
+            // Pure-JS Uncompressed Baseline RGB TIFF Fallback
+            const pixelBytes = w * h * 3;
+            const ifdEntries = 10;
+            const ifdOffset = 8;
+            const ifdSize = 2 + ifdEntries * 12 + 4;
+            const extraDataOffset = ifdOffset + ifdSize;
+            const bpsOffset = extraDataOffset;
+            const resOffset = bpsOffset + 6;
+            const stripOffset = resOffset + 16;
+            const totalSize = stripOffset + pixelBytes;
+            
+            const buf = new ArrayBuffer(totalSize);
+            const view = new DataView(buf);
+            const out = new Uint8Array(buf);
+            
+            // Little-endian TIFF header ('II', magic 42, IFD offset)
+            out[0] = 0x49; out[1] = 0x49;
+            view.setUint16(2, 42, true);
+            view.setUint32(4, ifdOffset, true);
+            
+            let p = ifdOffset;
+            view.setUint16(p, ifdEntries, true);
+            p += 2;
+            
+            const writeTag = (tag, type, count, valueOrOffset) => {
+                view.setUint16(p, tag, true);
+                view.setUint16(p + 2, type, true);
+                view.setUint32(p + 4, count, true);
+                view.setUint32(p + 8, valueOrOffset, true);
+                p += 12;
+            };
+            
+            writeTag(256, 4, 1, w);               // ImageWidth
+            writeTag(257, 4, 1, h);               // ImageLength
+            writeTag(258, 3, 3, bpsOffset);       // BitsPerSample (8,8,8)
+            writeTag(259, 3, 1, 1);               // Compression (1 = Uncompressed)
+            writeTag(262, 3, 1, 2);               // PhotometricInterpretation (2 = RGB)
+            writeTag(273, 4, 1, stripOffset);     // StripOffsets
+            writeTag(277, 3, 1, 3);               // SamplesPerPixel
+            writeTag(278, 4, 1, h);               // RowsPerStrip
+            writeTag(279, 4, 1, pixelBytes);      // StripByteCounts
+            writeTag(282, 5, 1, resOffset);        // XResolution
+            
+            view.setUint32(p, 0, true); // Next IFD offset = 0
+            
+            // BitsPerSample values (8, 8, 8)
+            view.setUint16(bpsOffset, 8, true);
+            view.setUint16(bpsOffset + 2, 8, true);
+            view.setUint16(bpsOffset + 4, 8, true);
+            
+            // XResolution rational (72 / 1)
+            view.setUint32(resOffset, 72, true);
+            view.setUint32(resOffset + 4, 1, true);
+            view.setUint32(resOffset + 8, 72, true);
+            view.setUint32(resOffset + 12, 1, true);
+            
+            // RGB pixel bytes
+            let dst = stripOffset;
+            for (let i = 0; i < rgba.length; i += 4) {
+                out[dst++] = rgba[i];
+                out[dst++] = rgba[i + 1];
+                out[dst++] = rgba[i + 2];
+            }
+            
+            return new Blob([buf], { type: 'image/tiff' });
+        }
+        
+        /**
+         * Pure-JS Quantized GIF89a Encoder with Median-Cut Palette & LZW Compression
+         */
+        function encodeGIF(canvas, options = {}) {
+            const maxColors = Math.max(4, Math.min(256, Number(options.colors) || 256));
+            const preserveAlpha = options.preserveAlpha !== false;
+            const matteHex = options.matteHex || '#ffffff';
+            
+            const workCanvas = renderTargetCanvas(canvas, canvas.width, canvas.height, preserveAlpha ? null : matteHex);
+            const w = workCanvas.width;
+            const h = workCanvas.height;
+            const rgba = workCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+            const pixelCount = w * h;
+            
+            const transparentIndex = preserveAlpha ? maxColors : -1;
+            const paletteCapacity = preserveAlpha ? Math.max(2, maxColors) : maxColors;
+            
+            // Collect opaque pixels for median-cut quantization
+            const opaquePixels = [];
+            const isTransparentMask = new Uint8Array(pixelCount);
+            
+            for (let i = 0, p = 0; i < rgba.length; i += 4, p++) {
+                if (preserveAlpha && rgba[i + 3] < 128) {
+                    isTransparentMask[p] = 1;
+                } else {
+                    opaquePixels.push([rgba[i], rgba[i + 1], rgba[i + 2]]);
+                }
+            }
+            
+            function medianCut(pixels, targetCount) {
+                if (!pixels.length) {
+                    return [[255, 255, 255]];
+                }
+                let buckets = [pixels.slice()];
+                
+                while (buckets.length < targetCount) {
+                    // Find bucket with largest color channel range
+                    let bestIdx = -1;
+                    let bestRange = -1;
+                    let bestChannel = 0;
+                    
+                    for (let b = 0; b < buckets.length; b++) {
+                        const box = buckets[b];
+                        if (box.length <= 1) continue;
+                        for (let ch = 0; ch < 3; ch++) {
+                            let minV = 255;
+                            let maxV = 0;
+                            for (let k = 0; k < box.length; k++) {
+                                const v = box[k][ch];
+                                if (v < minV) minV = v;
+                                if (v > maxV) maxV = v;
+                            }
+                            const range = maxV - minV;
+                            if (range > bestRange) {
+                                bestRange = range;
+                                bestIdx = b;
+                                bestChannel = ch;
+                            }
+                        }
+                    }
+                    
+                    if (bestIdx === -1 || bestRange === 0) break;
+                    
+                    const targetBox = buckets[bestIdx];
+                    targetBox.sort((a, b) => a[bestChannel] - b[bestChannel]);
+                    const mid = Math.floor(targetBox.length / 2);
+                    const left = targetBox.slice(0, mid);
+                    const right = targetBox.slice(mid);
+                    buckets.splice(bestIdx, 1, left, right);
+                }
+                
+                return buckets.map((box) => {
+                    let rSum = 0, gSum = 0, bSum = 0;
+                    for (let k = 0; k < box.length; k++) {
+                        rSum += box[k][0];
+                        gSum += box[k][1];
+                        bSum += box[k][2];
+                    }
+                    const len = Math.max(1, box.length);
+                    return [
+                        Math.round(rSum / len),
+                        Math.round(gSum / len),
+                        Math.round(bSum / len)
+                    ];
+                });
+            }
+            
+            const palette = medianCut(opaquePixels, paletteCapacity);
+            const colorCache = new Map();
+            
+            function findNearestColorIndex(r, g, b) {
+                const key = (r << 16) | (g << 8) | b;
+                if (colorCache.has(key)) return colorCache.get(key);
+                
+                let bestIdx = 0;
+                let bestDist = Infinity;
+                for (let i = 0; i < palette.length; i++) {
+                    const pr = palette[i][0];
+                    const pg = palette[i][1];
+                    const pb = palette[i][2];
+                    const dr = r - pr;
+                    const dg = g - pg;
+                    const db = b - pb;
+                    const dist = dr * dr * 2 + dg * dg * 4 + db * db * 3;
+                    if (dist < bestDist) {
+                        bestDist = dist;
+                        bestIdx = i;
+                        if (dist === 0) break;
+                    }
+                }
+                colorCache.set(key, bestIdx);
+                return bestIdx;
+            }
+            
+            // Map every pixel to palette index
+            const indexedPixels = new Uint8Array(pixelCount);
+            for (let p = 0, i = 0; p < pixelCount; p++, i += 4) {
+                if (isTransparentMask[p]) {
+                    indexedPixels[p] = transparentIndex;
+                } else {
+                    indexedPixels[p] = findNearestColorIndex(rgba[i], rgba[i + 1], rgba[i + 2]);
+                }
+            }
+            
+            // Determine global color table size (power of 2, >= 2, <= 256)
+            const totalEntriesNeeded = preserveAlpha
+                ? Math.max(palette.length, transparentIndex + 1)
+                : Math.max(2, palette.length);
+            let tableBits = 1;
+            while ((1 << tableBits) < totalEntriesNeeded && tableBits < 8) {
+                tableBits++;
+            }
+            const tableSize = 1 << tableBits;
+            
+            // LZW Compression
+            function lzwEncode(indices, minCodeSize) {
+                const clearCode = 1 << minCodeSize;
+                const eoiCode = clearCode + 1;
+                
+                let codeSize = minCodeSize + 1;
+                let nextCode = eoiCode + 1;
+                const maxCode = 4096;
+                
+                let dictionary = new Map();
+                const resetDict = () => {
+                    dictionary = new Map();
+                    for (let i = 0; i < clearCode; i++) {
+                        dictionary.set(String(i), i);
+                    }
+                    codeSize = minCodeSize + 1;
+                    nextCode = eoiCode + 1;
+                };
+                
+                const outBytes = [];
+                let bitBuf = 0;
+                let bitCount = 0;
+                
+                const writeBits = (code, bits) => {
+                    bitBuf |= (code << bitCount);
+                    bitCount += bits;
+                    while (bitCount >= 8) {
+                        outBytes.push(bitBuf & 0xff);
+                        bitBuf >>>= 8;
+                        bitCount -= 8;
+                    }
+                };
+                
+                resetDict();
+                writeBits(clearCode, codeSize);
+                
+                let prefix = String(indices[0]);
+                for (let i = 1; i < indices.length; i++) {
+                    const k = String(indices[i]);
+                    const combined = prefix + ',' + k;
+                    if (dictionary.has(combined)) {
+                        prefix = combined;
+                    } else {
+                        writeBits(dictionary.get(prefix), codeSize);
+                        if (nextCode < maxCode) {
+                            dictionary.set(combined, nextCode++);
+                            if (nextCode > (1 << codeSize) && codeSize < 12) {
+                                codeSize++;
+                            }
+                        } else {
+                            writeBits(clearCode, codeSize);
+                            resetDict();
+                        }
+                        prefix = k;
+                    }
+                }
+                
+                writeBits(dictionary.get(prefix), codeSize);
+                writeBits(eoiCode, codeSize);
+                
+                if (bitCount > 0) {
+                    outBytes.push(bitBuf & 0xff);
+                }
+                
+                // Pack into GIF sub-blocks (max 255 bytes each)
+                const subBlocks = [];
+                for (let offset = 0; offset < outBytes.length; offset += 255) {
+                    const chunkLen = Math.min(255, outBytes.length - offset);
+                    subBlocks.push(chunkLen);
+                    for (let j = 0; j < chunkLen; j++) {
+                        subBlocks.push(outBytes[offset + j]);
+                    }
+                }
+                subBlocks.push(0); // Block terminator
+                return subBlocks;
+            }
+            
+            const minCodeSize = Math.max(2, tableBits);
+            const lzwSubBlocks = lzwEncode(indexedPixels, minCodeSize);
+            
+            const gifBytes = [];
+            // Header: GIF89a
+            const sig = 'GIF89a';
+            for (let i = 0; i < sig.length; i++) gifBytes.push(sig.charCodeAt(i));
+            
+            // Logical Screen Descriptor
+            gifBytes.push(w & 0xff, (w >> 8) & 0xff);
+            gifBytes.push(h & 0xff, (h >> 8) & 0xff);
+            const packedLSD = 0x80 | ((tableBits - 1) << 4) | (tableBits - 1); // Global color table flag = 1
+            gifBytes.push(packedLSD);
+            gifBytes.push(0); // Background color index
+            gifBytes.push(0); // Pixel aspect ratio
+            
+            // Global Color Table
+            for (let i = 0; i < tableSize; i++) {
+                if (i < palette.length) {
+                    gifBytes.push(palette[i][0], palette[i][1], palette[i][2]);
+                } else {
+                    gifBytes.push(0, 0, 0);
+                }
+            }
+            
+            // Graphic Control Extension (for transparency)
+            if (preserveAlpha && transparentIndex < tableSize) {
+                gifBytes.push(0x21, 0xF9, 0x04, 0x01, 0x00, 0x00, transparentIndex, 0x00);
+            }
+            
+            // Image Descriptor
+            gifBytes.push(0x2C);
+            gifBytes.push(0x00, 0x00, 0x00, 0x00); // Left, Top
+            gifBytes.push(w & 0xff, (w >> 8) & 0xff);
+            gifBytes.push(h & 0xff, (h >> 8) & 0xff);
+            gifBytes.push(0x00); // No local color table
+            
+            // LZW Minimum Code Size + Sub-blocks
+            gifBytes.push(minCodeSize);
+            for (let i = 0; i < lzwSubBlocks.length; i++) {
+                gifBytes.push(lzwSubBlocks[i]);
+            }
+            
+            // GIF Trailer
+            gifBytes.push(0x3B);
+            
+            return new Blob([new Uint8Array(gifBytes)], { type: 'image/gif' });
+        }
+        
+        /**
+         * AVIF Encoder: Attempts native browser canvas encoding to image/avif and verifies the returned MIME type
+         */
+        async function encodeAVIF(canvas, quality, matteHex) {
+            const target = renderTargetCanvas(canvas, canvas.width, canvas.height, matteHex);
+            const blob = await new Promise((resolve) => {
+                target.toBlob((b) => resolve(b), 'image/avif', quality);
+            });
+            
+            if (!blob || !blob.type || !blob.type.toLowerCase().includes('avif')) {
+                throw new Error('Your browser does not natively support encoding AVIF via Canvas.toBlob("image/avif").');
+            }
+            return blob;
+        }
+        
+        /**
+         * Master Format Dispatcher
+         */
+        async function encodeCanvasToTarget(sourceCanvas, item) {
+            const scaled = computeScaledDimensions(sourceCanvas.width, sourceCanvas.height, state.maxDimension);
+            const workingCanvas = renderTargetCanvas(
+                sourceCanvas,
+                scaled.width,
+                scaled.height,
+                state.targetFormat === 'png' || state.targetFormat === 'webp' || state.targetFormat === 'ico' || state.targetFormat === 'tiff'
+                    ? getMatteHex()
+                    : getMatteHex()
+            );
+            
+            const fmt = state.targetFormat;
+            const matteHex = getMatteHex();
+            
+            if (fmt === 'bmp') {
+                return {
+                    blob: encodeBMP(workingCanvas, matteHex),
+                    width: scaled.width,
+                    height: scaled.height,
+                    ext: 'bmp',
+                    mime: 'image/bmp',
+                    warning: null
+                };
+            }
+            
+            if (fmt === 'ico') {
+                const icoBlob = await encodeICO(workingCanvas, state.icoSizes, matteHex);
+                return {
+                    blob: icoBlob,
+                    width: scaled.width,
+                    height: scaled.height,
+                    ext: 'ico',
+                    mime: 'image/x-icon',
+                    warning: null
+                };
+            }
+            
+            if (fmt === 'tiff') {
+                const usedUtif = typeof window.UTIF !== 'undefined' && typeof window.UTIF.encodeImage === 'function';
+                const tiffBlob = encodeTIFF(workingCanvas, matteHex);
+                return {
+                    blob: tiffBlob,
+                    width: scaled.width,
+                    height: scaled.height,
+                    ext: 'tiff',
+                    mime: 'image/tiff',
+                    warning: usedUtif ? null : 'UTIF.js CDN was unavailable; encoded using pure-JS uncompressed RGB TIFF fallback.'
+                };
+            }
+            
+            if (fmt === 'gif') {
+                const gifBlob = encodeGIF(workingCanvas, {
+                    colors: state.gifColors,
+                    preserveAlpha: state.gifTransparent && state.backdropMode === 'transparent',
+                    matteHex: matteHex || '#ffffff'
+                });
+                return {
+                    blob: gifBlob,
+                    width: scaled.width,
+                    height: scaled.height,
+                    ext: 'gif',
+                    mime: 'image/gif',
+                    warning: null
+                };
+            }
+            
+            if (fmt === 'avif') {
+                try {
+                    const avifBlob = await encodeAVIF(workingCanvas, state.quality, matteHex);
+                    return {
+                        blob: avifBlob,
+                        width: scaled.width,
+                        height: scaled.height,
+                        ext: 'avif',
+                        mime: 'image/avif',
+                        warning: null
+                    };
+                } catch (avifErr) {
+                    // Do not silently mislabel a PNG/WebP as .avif—surface clear warning and fall back to WebP
+                    const fallbackBlob = await new Promise((resolve) => {
+                        workingCanvas.toBlob((b) => resolve(b), 'image/webp', state.quality);
+                    });
+                    return {
+                        blob: fallbackBlob,
+                        width: scaled.width,
+                        height: scaled.height,
+                        ext: 'webp',
+                        mime: 'image/webp',
+                        warning: `${avifErr.message} Exported as WebP (.webp) instead so the file extension matches its true format.`
+                    };
+                }
+            }
+            
+            // Standard HTML5 Canvas formats: png, jpeg, webp
+            const cfg = FORMAT_CONFIGS[fmt] || FORMAT_CONFIGS.png;
+            const blob = await new Promise((resolve, reject) => {
+                workingCanvas.toBlob(
+                    (b) => (b ? resolve(b) : reject(new Error(`Failed to encode ${cfg.label}.`))),
+                    cfg.mime,
+                    cfg.lossy ? state.quality : undefined
+                );
+            });
+            
+            return {
+                blob,
+                width: scaled.width,
+                height: scaled.height,
+                ext: cfg.ext,
+                mime: cfg.mime,
+                warning: null
+            };
+        }
+        
+        // =====================================================================
+        // 7. BATCH QUEUE MANAGEMENT & CONVERSION WORKFLOW
+        // =====================================================================
+        async function addFilesToQueue(fileList) {
+            hideToast();
+            const files = Array.from(fileList || []);
+            if (!files.length) return;
+            
+            for (const file of files) {
+                const baseName = (file.name || 'image').replace(/\.[^/.]+$/, '');
+                const origUrl = URL.createObjectURL(file);
+                const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+                
+                const item = {
+                    id,
+                    file,
+                    baseName,
+                    inputFormat: detectInputFormatLabel(file),
+                    origUrl,
+                    origSize: file.size,
+                    origWidth: 0,
+                    origHeight: 0,
+                    sourceCanvas: null,
+                    status: 'converting', // 'ready' | 'converting' | 'done' | 'error'
+                    errorMsg: '',
+                    warningMsg: '',
+                    convBlob: null,
+                    convUrl: null,
+                    convSize: 0,
+                    convWidth: 0,
+                    convHeight: 0,
+                    convExt: FORMAT_CONFIGS[state.targetFormat].ext,
+                    convMime: FORMAT_CONFIGS[state.targetFormat].mime
+                };
+                
+                state.items.unshift(item);
+                if (!state.selectedId) {
+                    state.selectedId = item.id;
+                }
+                
+                renderQueueUI();
+                updateInspectorUI();
+                
+                try {
+                    const decodedCanvas = await decodeFileToCanvas(file);
+                    item.sourceCanvas = decodedCanvas;
+                    item.origWidth = decodedCanvas.width;
+                    item.origHeight = decodedCanvas.height;
+                    await convertSingleItem(item);
+                } catch (err) {
+                    item.status = 'error';
+                    item.errorMsg = err?.message || 'Could not decode image.';
+                    showToast('Decode Warning', `${file.name}: ${item.errorMsg}`);
+                }
+                
+                renderQueueUI();
+                updateInspectorUI();
+            }
+        }
+        
+        async function convertSingleItem(item) {
+            if (!item.sourceCanvas) return;
+            item.status = 'converting';
+            item.errorMsg = '';
+            item.warningMsg = '';
+            renderQueueUI();
+            
+            try {
+                const res = await encodeCanvasToTarget(item.sourceCanvas, item);
+                if (item.convUrl) {
+                    URL.revokeObjectURL(item.convUrl);
+                }
+                item.convBlob = res.blob;
+                item.convUrl = URL.createObjectURL(res.blob);
+                item.convSize = res.blob.size;
+                item.convWidth = res.width;
+                item.convHeight = res.height;
+                item.convExt = res.ext;
+                item.convMime = res.mime;
+                item.status = 'done';
+                
+                if (res.warning) {
+                    item.warningMsg = res.warning;
+                    showToast('Format Notice', `${item.file.name}: ${res.warning}`);
+                }
+            } catch (err) {
+                item.status = 'error';
+                item.errorMsg = err?.message || 'Conversion failed.';
+                showToast('Conversion Error', `${item.file.name}: ${item.errorMsg}`);
+            }
+        }
+        
+        async function convertAllItems() {
+            if (!state.items.length) return;
+            reconvertAllBtn.disabled = true;
+            for (const item of state.items) {
+                if (!item.sourceCanvas) {
+                    try {
+                        item.sourceCanvas = await decodeFileToCanvas(item.file);
+                        item.origWidth = item.sourceCanvas.width;
+                        item.origHeight = item.sourceCanvas.height;
+                    } catch (e) {
+                        item.status = 'error';
+                        item.errorMsg = e?.message || 'Decode error';
+                        continue;
+                    }
+                }
+                await convertSingleItem(item);
+                renderQueueUI();
+                if (item.id === state.selectedId) {
+                    updateInspectorUI();
+                }
+            }
+            reconvertAllBtn.disabled = false;
+            renderQueueUI();
+            updateInspectorUI();
+        }
+        
+        function triggerItemDownload(item) {
+            if (!item || !item.convUrl) return;
+            const a = document.createElement('a');
+            a.href = item.convUrl;
+            a.download = `${item.baseName}.${item.convExt}`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+        
+        async function downloadAllAsZip() {
+            const readyItems = state.items.filter((it) => it.status === 'done' && it.convBlob);
+            if (!readyItems.length) return;
+            
+            if (typeof window.JSZip !== 'undefined') {
+                downloadZipBtn.disabled = true;
+                downloadZipText.textContent = 'Building ZIP...';
+                try {
+                    const zip = new window.JSZip();
+                    const usedNames = new Map();
+                    
+                    for (const it of readyItems) {
+                        let outName = `${it.baseName}.${it.convExt}`;
+                        const count = usedNames.get(outName) || 0;
+                        usedNames.set(outName, count + 1);
+                        if (count > 0) {
+                            outName = `${it.baseName}-${count + 1}.${it.convExt}`;
+                        }
+                        zip.file(outName, it.convBlob);
+                    }
+                    
+                    const zipBlob = await zip.generateAsync({ type: 'blob' });
+                    const url = URL.createObjectURL(zipBlob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `studioshift-${state.targetFormat}-batch.zip`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(url), 1500);
+                } catch (err) {
+                    showToast('ZIP Error', 'Could not package ZIP archive; falling back to individual downloads.');
+                    for (const it of readyItems) {
+                        triggerItemDownload(it);
+                        await new Promise((r) => setTimeout(r, 180));
+                    }
+                } finally {
+                    downloadZipBtn.disabled = false;
+                    downloadZipText.textContent = `Download All (.ZIP)`;
+                }
+            } else {
+                // Sequential download fallback when JSZip is unavailable
+                showToast('Sequential Download', 'JSZip is unavailable; downloading converted files sequentially.');
+                for (const it of readyItems) {
+                    triggerItemDownload(it);
+                    await new Promise((r) => setTimeout(r, 200));
+                }
+            }
+        }
+        
+        // =====================================================================
+        // 8. UI RENDERING (FORMAT CARDS, QUEUE LIST & INSPECTOR)
+        // =====================================================================
+        function buildFormatCards() {
+            formatCardsGrid.innerHTML = '';
+            Object.values(FORMAT_CONFIGS).forEach((cfg) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.format = cfg.id;
+                btn.className = 'fmt-card text-left p-3 rounded-2xl border transition-all flex flex-col justify-between gap-1';
+                btn.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-sm">${cfg.label}</span>
+                        <span class="text-[10px] font-mono opacity-75">.${cfg.ext}</span>
+                    </div>
+                    <span class="text-[11px] font-medium opacity-80">${cfg.badge}</span>
+                `;
+                btn.addEventListener('click', () => {
+                    state.targetFormat = cfg.id;
+                    updateFormatControlsUI();
+                    convertAllItems();
+                });
+                formatCardsGrid.appendChild(btn);
+            });
+            updateFormatControlsUI();
+        }
+        
+        function buildIcoSizeChips() {
+            icoSizesContainer.innerHTML = '';
+            ICO_SIZES.forEach((sz) => {
+                const active = state.icoSizes.includes(sz);
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = `px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border transition-colors ${
+                    active
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'
+                }`;
+                chip.textContent = `${sz}×${sz}`;
+                chip.addEventListener('click', () => {
+                    if (state.icoSizes.includes(sz)) {
+                        if (state.icoSizes.length > 1) {
+                            state.icoSizes = state.icoSizes.filter((x) => x !== sz);
+                        }
+                    } else {
+                        state.icoSizes.push(sz);
+                    }
+                    buildIcoSizeChips();
+                    if (state.targetFormat === 'ico') convertAllItems();
+                });
+                icoSizesContainer.appendChild(chip);
+            });
+        }
+        
+        function updateFormatControlsUI() {
+            const cfg = FORMAT_CONFIGS[state.targetFormat];
+            
+            // Highlight selected format card
+            document.querySelectorAll('.fmt-card').forEach((card) => {
+                const isSelected = card.dataset.format === state.targetFormat;
+                if (isSelected) {
+                    card.className = 'fmt-card text-left p-3 rounded-2xl border-2 border-indigo-600 bg-indigo-50/80 text-indigo-950 shadow-sm transition-all flex flex-col justify-between gap-1';
+                } else {
+                    card.className = 'fmt-card text-left p-3 rounded-2xl border border-slate-200 hover:border-indigo-300 bg-white text-slate-700 transition-all flex flex-col justify-between gap-1';
+                }
+            });
+            
+            formatNoteText.innerHTML = cfg.note;
+            
+            // Toggle relevant controls
+            optQualityWrap.classList.toggle('hidden', !cfg.lossy || state.targetFormat === 'gif');
+            optGifWrap.classList.toggle('hidden', state.targetFormat !== 'gif');
+            optIcoWrap.classList.toggle('hidden', state.targetFormat !== 'ico');
+            
+            // Update backdrop hint based on alpha support
+            if (!cfg.alpha) {
+                backdropHint.textContent = `${cfg.label} does not support transparency—alpha will be flattened to your matte color.`;
+            } else {
+                backdropHint.textContent = `Choose transparent (when supported) or flatten onto a solid matte color.`;
+            }
+            
+            if (state.targetFormat === 'avif') {
+                showToast('Browser Support Note', 'AVIF encoding depends on your browser engine. If your browser cannot encode AVIF directly, StudioShift will notify you and export WebP instead.');
+            }
+        }
+        
+        function renderQueueUI() {
+            queueCountBadge.textContent = `${state.items.length} ${state.items.length === 1 ? 'item' : 'items'}`;
+            clearQueueBtn.disabled = state.items.length === 0;
+            
+            const doneCount = state.items.filter((i) => i.status === 'done' && i.convBlob).length;
+            downloadZipBtn.disabled = doneCount === 0;
+            downloadZipText.textContent = doneCount > 0 ? `Download All (${doneCount} ZIP)` : 'Download All (.ZIP)';
+            
+            if (!state.items.length) {
+                queueList.innerHTML = '';
+                queueList.appendChild(queueEmptyState);
+                queueEmptyState.classList.remove('hidden');
+                return;
+            }
+            
+            queueEmptyState.classList.add('hidden');
+            queueList.innerHTML = '';
+            
+            state.items.forEach((item) => {
+                const isSelected = item.id === state.selectedId;
+                const row = document.createElement('div');
+                row.className = `p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                    isSelected
+                        ? 'bg-indigo-50/70 border-indigo-400 shadow-sm'
+                        : 'bg-slate-50/70 hover:bg-white border-slate-200/80'
+                }`;
+                
+                row.addEventListener('click', () => {
+                    state.selectedId = item.id;
+                    renderQueueUI();
+                    updateInspectorUI();
+                });
+                
+                // Thumbnail + Metadata
+                const leftWrap = document.createElement('div');
+                leftWrap.className = 'flex items-center gap-3 min-w-0';
+                
+                const thumb = document.createElement('img');
+                thumb.src = item.convUrl || item.origUrl;
+                thumb.alt = item.baseName;
+                thumb.className = 'w-11 h-11 rounded-xl object-cover border border-slate-200 bg-checkerboard-light shrink-0';
+                
+                const meta = document.createElement('div');
+                meta.className = 'min-w-0';
+                
+                const dimsText = item.origWidth ? `${item.origWidth}×${item.origHeight}` : 'Loading...';
+                const convDimsText = item.convWidth ? ` → ${item.convWidth}×${item.convHeight}` : '';
+                
+                let deltaBadge = '';
+                if (item.status === 'done' && item.origSize > 0) {
+                    const diffPct = Math.round(((item.convSize - item.origSize) / item.origSize) * 100);
+                    if (diffPct <= 0) {
+                        deltaBadge = `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-emerald-100 text-emerald-800">${diffPct}%</span>`;
+                    } else {
+                        deltaBadge = `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-amber-100 text-amber-800">+${diffPct}%</span>`;
+                    }
+                }
+                
+                let statusPill = '';
+                if (item.status === 'converting') {
+                    statusPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-700 animate-pulse">Converting</span>`;
+                } else if (item.status === 'done') {
+                    statusPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Done</span>`;
+                } else if (item.status === 'error') {
+                    statusPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-700">Error</span>`;
+                } else {
+                    statusPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 text-slate-700">Ready</span>`;
+                }
+                
+                meta.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="font-semibold text-xs sm:text-sm text-slate-900 truncate">${item.baseName}.${item.convExt}</span>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-slate-200/80 text-slate-700 shrink-0">${item.inputFormat}</span>
+                        ${statusPill}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-slate-500 mt-1">
+                        <span>${dimsText}${convDimsText}</span>
+                        <span>•</span>
+                        <span>${formatBytes(item.origSize)}</span>
+                        ${item.status === 'done' ? `<span>→ <strong class="text-indigo-700">${formatBytes(item.convSize)}</strong></span>` : ''}
+                        ${deltaBadge}
+                    </div>
+                `;
+                
+                leftWrap.appendChild(thumb);
+                leftWrap.appendChild(meta);
+                
+                // Action Buttons (Download + Remove)
+                const actions = document.createElement('div');
+                actions.className = 'flex items-center gap-1.5 shrink-0';
+                
+                const dlBtn = document.createElement('button');
+                dlBtn.type = 'button';
+                dlBtn.disabled = item.status !== 'done' || !item.convUrl;
+                dlBtn.title = 'Download converted image';
+                dlBtn.className = 'p-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-35 disabled:pointer-events-none text-white transition-colors';
+                dlBtn.innerHTML = '<i data-lucide="download" class="w-4 h-4"></i>';
+                dlBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    triggerItemDownload(item);
+                });
+                
+                const rmBtn = document.createElement('button');
+                rmBtn.type = 'button';
+                rmBtn.title = 'Remove from queue';
+                rmBtn.className = 'p-2 rounded-xl bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 transition-colors';
+                rmBtn.innerHTML = '<i data-lucide="x" class="w-4 h-4"></i>';
+                rmBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    removeQueueItem(item.id);
+                });
+                
+                actions.appendChild(dlBtn);
+                actions.appendChild(rmBtn);
+                
+                row.appendChild(leftWrap);
+                row.appendChild(actions);
+                queueList.appendChild(row);
+            });
+            
+            lucide.createIcons();
+        }
+        
+        function removeQueueItem(id) {
+            const idx = state.items.findIndex((i) => i.id === id);
+            if (idx === -1) return;
+            const [removed] = state.items.splice(idx, 1);
+            if (removed.origUrl) URL.revokeObjectURL(removed.origUrl);
+            if (removed.convUrl) URL.revokeObjectURL(removed.convUrl);
+            
+            if (state.selectedId === id) {
+                state.selectedId = state.items[0]?.id || null;
+            }
+            renderQueueUI();
+            updateInspectorUI();
+        }
+        
+        function updateInspectorUI() {
+            const item = state.items.find((i) => i.id === state.selectedId) || state.items[0] || null;
+            
+            // Checkerboard styling
+            const applyStageBg = (el) => {
+                if (state.checkerboard) {
+                    el.classList.add('bg-checkerboard-light');
+                    el.style.backgroundColor = '';
+                } else {
+                    el.classList.remove('bg-checkerboard-light');
+                    el.style.backgroundColor = '#ffffff';
+                }
+            };
+            applyStageBg(singlePreviewStage);
+            applyStageBg(compareOrigImg.parentElement);
+            applyStageBg(compareConvImg.parentElement);
+            
+            // Fit vs 100% scale toggle
+            if (state.fitMode) {
+                previewOutputImg.className = 'max-w-full max-h-full object-contain rounded-lg shadow-sm';
+                fitBtnLabel.textContent = 'Fit';
+            } else {
+                previewOutputImg.className = 'max-w-none max-h-none rounded-lg shadow-sm';
+                fitBtnLabel.textContent = '100%';
+            }
+            
+            if (!item || item.status !== 'done' || !item.convUrl) {
+                previewEmptyMsg.classList.remove('hidden');
+                previewOutputImg.classList.add('hidden');
+                compareOrigImg.removeAttribute('src');
+                compareConvImg.removeAttribute('src');
+                
+                inspOrigInfo.textContent = item ? `${item.origWidth || '?'}×${item.origHeight || '?'} • ${formatBytes(item.origSize)}` : '—';
+                inspConvInfo.textContent = item?.status === 'converting' ? 'Converting...' : '—';
+                inspDeltaInfo.textContent = '—';
+                inspFormatInfo.textContent = `${FORMAT_CONFIGS[state.targetFormat].label} (.${FORMAT_CONFIGS[state.targetFormat].ext})`;
+                inspectorDownloadBtn.disabled = true;
+                inspectorDownloadLabel.textContent = 'Download Selected Image';
+                return;
+            }
+            
+            previewEmptyMsg.classList.add('hidden');
+            previewOutputImg.classList.remove('hidden');
+            previewOutputImg.src = item.convUrl;
+            
+            compareOrigImg.src = item.origUrl;
+            compareConvImg.src = item.convUrl;
+            
+            inspOrigInfo.textContent = `${item.origWidth}×${item.origHeight} • ${formatBytes(item.origSize)}`;
+            inspConvInfo.textContent = `${item.convWidth}×${item.convHeight} • ${formatBytes(item.convSize)}`;
+            
+            if (item.origSize > 0) {
+                const diffPct = Math.round(((item.convSize - item.origSize) / item.origSize) * 100);
+                inspDeltaInfo.textContent = `${diffPct > 0 ? '+' : ''}${diffPct}% (${diffPct <= 0 ? 'Saved' : 'Larger'})`;
+            } else {
+                inspDeltaInfo.textContent = '—';
+            }
+            
+            inspFormatInfo.textContent = `${item.convExt.toUpperCase()} (${item.convMime})`;
+            inspectorDownloadBtn.disabled = false;
+            inspectorDownloadLabel.textContent = `Download ${item.baseName}.${item.convExt}`;
+        }
+        
+        // =====================================================================
+        // 9. EVENT LISTENERS (UPLOAD, PASTE, CONTROLS & INSPECTOR)
+        // =====================================================================
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                fileInput.click();
+            }
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files.length) {
+                addFilesToQueue(e.target.files);
+                fileInput.value = '';
+            }
+        });
+        
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-indigo-500', 'bg-indigo-50/40');
+        });
+        
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/40');
+        });
+        
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/40');
+            if (e.dataTransfer.files && e.dataTransfer.files.length) {
+                addFilesToQueue(e.dataTransfer.files);
+            }
+        });
+        
+        window.addEventListener('paste', (e) => {
+            const items = e.clipboardData?.items;
+            if (!items) return;
+            const pastedFiles = [];
+            for (const item of items) {
+                if (item.kind === 'file' && item.type.startsWith('image/')) {
+                    const f = item.getAsFile();
+                    if (f) pastedFiles.push(f);
+                }
+            }
+            if (pastedFiles.length) {
+                addFilesToQueue(pastedFiles);
+            }
+        });
+        
+        qualitySlider.addEventListener('input', () => {
+            const val = parseInt(qualitySlider.value, 10);
+            state.quality = val / 100;
+            qualityLabel.textContent = `${val}%`;
+        });
+        
+        qualitySlider.addEventListener('change', () => {
+            convertAllItems();
+        });
+        
+        gifColorsSelect.addEventListener('change', () => {
+            state.gifColors = parseInt(gifColorsSelect.value, 10);
+            convertAllItems();
+        });
+        
+        gifAlphaCheck.addEventListener('change', () => {
+            state.gifTransparent = gifAlphaCheck.checked;
+            convertAllItems();
+        });
+        
+        backdropSelect.addEventListener('change', () => {
+            state.backdropMode = backdropSelect.value;
+            convertAllItems();
+        });
+        
+        customMatteColor.addEventListener('input', () => {
+            state.customMatteColor = customMatteColor.value;
+            if (backdropSelect.value !== 'custom') {
+                backdropSelect.value = 'custom';
+            }
+            state.backdropMode = 'custom';
+        });
+        
+        customMatteColor.addEventListener('change', () => {
+            state.customMatteColor = customMatteColor.value;
+            state.backdropMode = 'custom';
+            convertAllItems();
+        });
+        
+        maxDimSelect.addEventListener('change', () => {
+            state.maxDimension = parseInt(maxDimSelect.value, 10);
+            convertAllItems();
+        });
+        
+        reconvertAllBtn.addEventListener('click', () => {
+            convertAllItems();
+        });
+        
+        clearQueueBtn.addEventListener('click', () => {
+            state.items.forEach((it) => {
+                if (it.origUrl) URL.revokeObjectURL(it.origUrl);
+                if (it.convUrl) URL.revokeObjectURL(it.convUrl);
+            });
+            state.items = [];
+            state.selectedId = null;
+            renderQueueUI();
+            updateInspectorUI();
+        });
+        
+        downloadZipBtn.addEventListener('click', () => {
+            downloadAllAsZip();
+        });
+        
+        toggleCheckerBtn.addEventListener('click', () => {
+            state.checkerboard = !state.checkerboard;
+            toggleCheckerBtn.className = state.checkerboard
+                ? 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 transition-colors'
+                : 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 transition-colors';
+            updateInspectorUI();
+        });
+        
+        toggleCompareBtn.addEventListener('click', () => {
+            state.compareMode = !state.compareMode;
+            if (state.compareMode) {
+                singlePreviewStage.classList.add('hidden');
+                comparePreviewStage.classList.remove('hidden');
+                comparePreviewStage.classList.add('grid');
+                toggleCompareBtn.classList.add('bg-indigo-50', 'text-indigo-700', 'border-indigo-200');
+                toggleCompareBtn.classList.remove('bg-slate-100', 'text-slate-700');
+            } else {
+                singlePreviewStage.classList.remove('hidden');
+                comparePreviewStage.classList.add('hidden');
+                comparePreviewStage.classList.remove('grid');
+                toggleCompareBtn.classList.remove('bg-indigo-50', 'text-indigo-700', 'border-indigo-200');
+                toggleCompareBtn.classList.add('bg-slate-100', 'text-slate-700');
+            }
+            updateInspectorUI();
+        });
+        
+        toggleFitBtn.addEventListener('click', () => {
+            state.fitMode = !state.fitMode;
+            updateInspectorUI();
+        });
+        
+        inspectorDownloadBtn.addEventListener('click', () => {
+            const item = state.items.find((i) => i.id === state.selectedId) || state.items[0];
+            if (item) triggerItemDownload(item);
+        });
+        
+        // Initialize UI components & offline samples
+        buildFormatCards();
+        buildIcoSizeChips();
+        createSampleFiles();
+        updateInspectorUI();
+    </script>
+</body>
+</html>
