@@ -1,0 +1,1577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name=description content='Crop, flip, rotate, and straighten images online in your browser. Use aspect ratio presets, rule-of-thirds grids, and instant export with no server uploads.'>
+        
+    <title>Image Crop, Flip & Rotate Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Inter & JetBrains Mono Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        /* Airy Light-Mode Studio Transparency Checkerboard */
+        .bg-checkerboard-light {
+            background-color: #f8fafc;
+            background-image:
+                linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+                linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+            background-size: 18px 18px;
+            background-position: 0 0, 0 9px, 9px -9px, -9px 0px;
+        }
+        
+        /* Crisp Light-Mode Range Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #e2e8f0;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #4f46e5;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35), 0 0 0 1px rgba(79, 70, 229, 0.2);
+            margin-top: -6px;
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+            background: #4338ca;
+        }
+        
+        input[type="range"]::-moz-range-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #e2e8f0;
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #4f46e5;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35);
+        }
+        
+        /* Prevent accidental text selection while dragging crop handles */
+        .no-select {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col font-sans selection:bg-indigo-600 selection:text-white antialiased">
+
+    <!-- Top Studio Header -->
+    <header class="border-b border-slate-200/90 bg-white/85 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
+                    <i data-lucide="crop" class="w-5 h-5"></i>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <span class="font-bold text-lg tracking-tight text-slate-900">Image Crop, Flip & Rotate Studio</span>
+                    <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80">
+                        Crop, Flip & Rotate
+                    </span>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-3 text-xs text-slate-600">
+                <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100/90 border border-slate-200/80">
+                    <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
+                    <span class="hidden md:inline font-medium">100% Local HTML5 Canvas • Zero Uploads</span>
+                    <span class="md:hidden font-medium">Local & Private</span>
+                </div>
+            </div>
+        </div>
+    </header>
+    
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 flex flex-col items-center justify-center">
+    
+        <!-- Inline Toast Notification Banner (Replaces alert()) -->
+        <div id="toast-banner" class="hidden w-full max-w-2xl mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 flex items-start justify-between gap-3 shadow-sm">
+            <div class="flex items-start gap-3">
+                <i data-lucide="alert-circle" class="w-5 h-5 text-rose-600 shrink-0 mt-0.5"></i>
+                <div>
+                    <h4 class="font-semibold text-sm" id="toast-title">Notice</h4>
+                    <p class="text-xs sm:text-sm text-rose-700 mt-0.5" id="toast-message">Something went wrong.</p>
+                </div>
+            </div>
+            <button id="toast-close" type="button" class="p-1.5 rounded-lg hover:bg-rose-200/60 text-rose-700 transition-colors" aria-label="Dismiss notification">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+        
+        <!-- VIEW 1: Upload & Sample Generator Zone -->
+        <section id="upload-section" class="w-full max-w-2xl transition-all duration-300">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 mb-3">
+                    Precision Crop, Flip & Rotate
+                </h1>
+                <p class="text-slate-600 text-sm sm:text-base max-w-lg mx-auto">
+                    Interactive rule-of-thirds framing, fine-degree straightening, mirroring, and instant lossless export—running 100% locally in your browser.
+                </p>
+            </div>
+            
+            <!-- Drag and Drop Box -->
+            <div id="drop-zone" tabindex="0" role="button" aria-label="Upload an image by clicking or dragging and dropping"
+                 class="group relative border-2 border-dashed border-slate-300 hover:border-indigo-500 bg-white rounded-3xl p-8 sm:p-14 text-center cursor-pointer transition-all duration-200 shadow-sm hover:shadow-xl hover:shadow-indigo-500/10 focus:outline-none focus:ring-4 focus:ring-indigo-500/20">
+                 
+                <input type="file" id="file-input" accept="image/png, image/jpeg, image/webp, image/gif, image/bmp" class="hidden">
+                
+                <div class="w-16 h-16 mx-auto mb-5 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center group-hover:scale-110 transition-transform duration-200">
+                    <i data-lucide="upload-cloud" class="w-8 h-8"></i>
+                </div>
+                
+                <h2 class="text-lg sm:text-xl font-semibold text-slate-900 mb-2">
+                    Drop your image here, or <span class="text-indigo-600 underline decoration-indigo-300 underline-offset-4">browse files</span>
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-500 mb-6">
+                    Supports PNG, JPG, WebP, GIF • Paste anytime with <kbd class="px-1.5 py-0.5 text-xs font-mono font-semibold bg-slate-100 border border-slate-200 rounded text-slate-700">Ctrl+V</kbd>
+                </p>
+                
+                <span class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm shadow-md shadow-indigo-600/20 transition-colors">
+                    <i data-lucide="image-plus" class="w-4 h-4"></i>
+                    Select Image
+                </span>
+            </div>
+            
+            <!-- Offline Built-In Canvas Sample Generators -->
+            <div class="mt-8 text-center">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
+                    Or try immediately with a built-in high-res studio sample
+                </p>
+                <div id="sample-gallery" class="flex flex-wrap items-center justify-center gap-3">
+                    <!-- Populated via JS with local canvas thumbnails so zero network/CORS is needed -->
+                </div>
+            </div>
+        </section>
+        
+        <!-- VIEW 2: Studio Crop, Flip & Rotate Workspace -->
+        <section id="editor-section" class="hidden w-full grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+            <!-- LEFT COLUMN: Interactive Visual Crop Stage (8 cols on lg) -->
+            <div class="lg:col-span-8 flex flex-col gap-4">
+            
+                <!-- Top Telemetry & Action Bar -->
+                <div class="bg-white border border-slate-200/90 rounded-2xl p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <button id="new-image-btn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200/80 text-slate-700 font-medium text-xs sm:text-sm transition-colors">
+                            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                            New Image
+                        </button>
+                        
+                        <button id="reset-all-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-medium text-xs sm:text-sm transition-colors">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-indigo-600"></i>
+                            Reset All
+                        </button>
+                    </div>
+                    
+                    <!-- Live Output Dimensions & File Size Badges -->
+                    <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+                        <div class="px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200/80 text-slate-600 flex items-center gap-1.5" title="Source Image Dimensions">
+                            <span class="font-sans font-semibold text-[11px] uppercase tracking-wider text-slate-400">Src:</span>
+                            <span id="src-dims-badge">0×0</span>
+                        </div>
+                        
+                        <i data-lucide="arrow-right" class="w-3.5 h-3.5 text-slate-400 hidden sm:block"></i>
+                        
+                        <div class="px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 font-semibold flex items-center gap-2" title="Cropped Export Resolution & Estimated Size">
+                            <span class="font-sans font-semibold text-[11px] uppercase tracking-wider text-indigo-500">Crop:</span>
+                            <span id="crop-dims-badge">0 × 0 px</span>
+                            <span class="opacity-40">•</span>
+                            <span id="est-size-badge" class="text-emerald-700">~0 KB</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Interactive Canvas Viewport -->
+                <div class="bg-white border border-slate-200/90 rounded-3xl p-4 sm:p-6 shadow-sm flex flex-col items-center">
+                    <div id="stage-wrapper" class="relative w-full h-[380px] sm:h-[520px] rounded-2xl overflow-hidden border border-slate-200 bg-checkerboard-light flex items-center justify-center touch-none no-select">
+                        <canvas id="studio-canvas" class="block w-full h-full"></canvas>
+                        
+                        <!-- Subtle Helper Pill -->
+                        <div class="absolute bottom-3 left-3 pointer-events-none flex items-center gap-2">
+                            <span id="transform-status-pill" class="px-2.5 py-1 rounded-lg bg-white/90 backdrop-blur-md border border-slate-200/90 shadow-sm text-slate-700 text-[11px] font-mono font-medium">
+                                0° • No Flip
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="w-full flex flex-wrap items-center justify-between gap-2 mt-3 px-1 text-xs text-slate-500">
+                        <span>Drag corners or edges to resize • Drag inside frame to pan</span>
+                        <span class="font-mono text-[11px] font-medium text-slate-600" id="aspect-status-label">Aspect: Freeform</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- RIGHT COLUMN: Transform, Aspect & Export Controls (4 cols on lg) -->
+            <div class="lg:col-span-4 flex flex-col gap-5">
+            
+                <!-- Card 1: Rotate, Straighten & Flip -->
+                <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-xs uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                            <i data-lucide="compass" class="w-4 h-4 text-indigo-600"></i>
+                            Rotate & Flip
+                        </h3>
+                        <button id="reset-transform-btn" type="button" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 transition-colors">
+                            Reset Angle
+                        </button>
+                    </div>
+                    
+                    <!-- 4 Quick Action Buttons: Rotate -90, Rotate +90, Flip H, Flip V -->
+                    <div class="grid grid-cols-4 gap-2 mb-5">
+                        <button id="rotate-left-btn" type="button" title="Rotate 90° Counter-Clockwise"
+                                class="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-slate-50 hover:bg-slate-100 active:scale-95 border border-slate-200/90 hover:border-indigo-300 text-slate-700 transition-all">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4 text-indigo-600"></i>
+                            <span class="text-[11px] font-semibold">-90°</span>
+                        </button>
+                        
+                        <button id="rotate-right-btn" type="button" title="Rotate 90° Clockwise"
+                                class="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-slate-50 hover:bg-slate-100 active:scale-95 border border-slate-200/90 hover:border-indigo-300 text-slate-700 transition-all">
+                            <i data-lucide="rotate-cw" class="w-4 h-4 text-indigo-600"></i>
+                            <span class="text-[11px] font-semibold">+90°</span>
+                        </button>
+                        
+                        <button id="flip-h-btn" type="button" title="Flip Horizontal (Mirror)" aria-pressed="false"
+                                class="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-slate-50 hover:bg-slate-100 active:scale-95 border border-slate-200/90 hover:border-indigo-300 text-slate-700 transition-all">
+                            <i data-lucide="flip-horizontal-2" class="w-4 h-4 text-violet-600"></i>
+                            <span class="text-[11px] font-semibold">Flip H</span>
+                        </button>
+                        
+                        <button id="flip-v-btn" type="button" title="Flip Vertical" aria-pressed="false"
+                                class="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-slate-50 hover:bg-slate-100 active:scale-95 border border-slate-200/90 hover:border-indigo-300 text-slate-700 transition-all">
+                            <i data-lucide="flip-vertical-2" class="w-4 h-4 text-violet-600"></i>
+                            <span class="text-[11px] font-semibold">Flip V</span>
+                        </button>
+                    </div>
+                    
+                    <!-- Fine-Tune Straighten Slider (-45° to +45°) -->
+                    <div class="pt-4 border-t border-slate-100">
+                        <div class="flex items-center justify-between mb-2">
+                            <label for="straighten-slider" class="text-xs font-medium text-slate-600">Straighten Angle</label>
+                            <span id="straighten-value-badge" class="font-mono text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md">0.0°</span>
+                        </div>
+                        <input type="range" id="straighten-slider" min="-45" max="45" value="0" step="0.5" class="w-full">
+                        <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+                            <span>-45°</span>
+                            <span>0°</span>
+                            <span>+45°</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Card 2: Aspect Ratio Presets -->
+                <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-3.5">
+                        <h3 class="font-bold text-xs uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                            <i data-lucide="ratio" class="w-4 h-4 text-violet-600"></i>
+                            Aspect Ratio
+                        </h3>
+                        <button id="maximize-crop-btn" type="button" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 transition-colors">
+                            Fit Full Image
+                        </button>
+                    </div>
+                    
+                    <div class="grid grid-cols-4 gap-2" id="aspect-presets-grid">
+                        <button type="button" data-aspect="free" class="aspect-btn py-2 px-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white border border-indigo-600 shadow-sm transition-all">
+                            Free
+                        </button>
+                        <button type="button" data-aspect="original" class="aspect-btn py-2 px-2 rounded-xl text-xs font-medium bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-all">
+                            Original
+                        </button>
+                        <button type="button" data-aspect="1:1" class="aspect-btn py-2 px-2 rounded-xl text-xs font-mono font-medium bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-all">
+                            1:1
+                        </button>
+                        <button type="button" data-aspect="4:5" class="aspect-btn py-2 px-2 rounded-xl text-xs font-mono font-medium bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-all">
+                            4:5
+                        </button>
+                        <button type="button" data-aspect="16:9" class="aspect-btn py-2 px-2 rounded-xl text-xs font-mono font-medium bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-all">
+                            16:9
+                        </button>
+                        <button type="button" data-aspect="9:16" class="aspect-btn py-2 px-2 rounded-xl text-xs font-mono font-medium bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-all">
+                            9:16
+                        </button>
+                        <button type="button" data-aspect="4:3" class="aspect-btn py-2 px-2 rounded-xl text-xs font-mono font-medium bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-all">
+                            4:3
+                        </button>
+                        <button type="button" data-aspect="3:2" class="aspect-btn py-2 px-2 rounded-xl text-xs font-mono font-medium bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-all">
+                            3:2
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Card 3: Output Format, Quality & Export -->
+                <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm">
+                    <h3 class="font-bold text-xs uppercase tracking-wider text-slate-800 mb-4 flex items-center gap-2">
+                        <i data-lucide="download" class="w-4 h-4 text-emerald-600"></i>
+                        Output & Export
+                    </h3>
+                    
+                    <!-- Format Selector -->
+                    <div class="mb-4">
+                        <label class="block text-xs font-medium text-slate-600 mb-2">File Format</label>
+                        <div class="grid grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+                            <button type="button" data-format="original" class="format-btn py-1.5 rounded-lg text-xs font-semibold bg-white text-indigo-700 shadow-sm transition-all">
+                                Original
+                            </button>
+                            <button type="button" data-format="image/png" class="format-btn py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all">
+                                PNG
+                            </button>
+                            <button type="button" data-format="image/jpeg" class="format-btn py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all">
+                                JPEG
+                            </button>
+                            <button type="button" data-format="image/webp" class="format-btn py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all">
+                                WebP
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Compression Quality Slider -->
+                    <div id="quality-control-group" class="mb-5">
+                        <div class="flex items-center justify-between mb-2">
+                            <label for="quality-slider" class="text-xs font-medium text-slate-600">Export Quality</label>
+                            <span id="quality-percent-label" class="font-mono text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">92%</span>
+                        </div>
+                        <input type="range" id="quality-slider" min="10" max="100" value="92" step="1" class="w-full">
+                    </div>
+                    
+                    <!-- Primary Download CTA -->
+                    <button id="download-btn" type="button" class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-indigo-600/20 flex items-center justify-center gap-2.5 transition-all">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span id="download-btn-text">Download Cropped Image</span>
+                    </button>
+                </div>
+                
+            </div>
+        </section>
+        
+    </main>
+    
+    <!-- Studio Footer -->
+    <footer class="border-t border-slate-200/80 bg-white/60 py-5 text-center text-xs text-slate-500">
+        StudioFrame • Client-Side Crop, Flip & Rotate Engine • Zero server uploads
+    </footer>
+    
+    <!-- Application Logic -->
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+        
+        // DOM References
+        const uploadSection = document.getElementById('upload-section');
+        const editorSection = document.getElementById('editor-section');
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const sampleGallery = document.getElementById('sample-gallery');
+        
+        const toastBanner = document.getElementById('toast-banner');
+        const toastTitle = document.getElementById('toast-title');
+        const toastMessage = document.getElementById('toast-message');
+        const toastClose = document.getElementById('toast-close');
+        
+        const stageWrapper = document.getElementById('stage-wrapper');
+        const studioCanvas = document.getElementById('studio-canvas');
+        const ctx = studioCanvas.getContext('2d');
+        
+        const srcDimsBadge = document.getElementById('src-dims-badge');
+        const cropDimsBadge = document.getElementById('crop-dims-badge');
+        const estSizeBadge = document.getElementById('est-size-badge');
+        const transformStatusPill = document.getElementById('transform-status-pill');
+        const aspectStatusLabel = document.getElementById('aspect-status-label');
+        
+        const newImageBtn = document.getElementById('new-image-btn');
+        const resetAllBtn = document.getElementById('reset-all-btn');
+        const resetTransformBtn = document.getElementById('reset-transform-btn');
+        const maximizeCropBtn = document.getElementById('maximize-crop-btn');
+        
+        const rotateLeftBtn = document.getElementById('rotate-left-btn');
+        const rotateRightBtn = document.getElementById('rotate-right-btn');
+        const flipHBtn = document.getElementById('flip-h-btn');
+        const flipVBtn = document.getElementById('flip-v-btn');
+        const straightenSlider = document.getElementById('straighten-slider');
+        const straightenValueBadge = document.getElementById('straighten-value-badge');
+        
+        const aspectBtns = document.querySelectorAll('.aspect-btn');
+        const formatBtns = document.querySelectorAll('.format-btn');
+        const qualityControlGroup = document.getElementById('quality-control-group');
+        const qualitySlider = document.getElementById('quality-slider');
+        const qualityPercentLabel = document.getElementById('quality-percent-label');
+        const downloadBtn = document.getElementById('download-btn');
+        const downloadBtnText = document.getElementById('download-btn-text');
+        
+        // Application State
+        const state = {
+            sourceImage: null,       // Loaded HTMLImageElement / HTMLCanvasElement
+            fileName: 'framed-image',
+            originalMime: 'image/png',
+            origWidth: 0,
+            origHeight: 0,
+            
+            // Geometric Transforms
+            baseRotation: 0,         // Multiples of 90: 0, 90, 180, 270
+            straightenAngle: 0,      // -45 to +45 degrees
+            flipH: false,
+            flipV: false,
+            
+            // Normalized Crop Box in Transformed Bounding Space [0..1]
+            crop: { x: 0, y: 0, w: 1, h: 1 },
+            aspectMode: 'free',      // 'free' | 'original' | '1:1' | '4:5' | '16:9' | '9:16' | '4:3' | '3:2'
+            aspectRatio: null,       // Numeric width / height or null for freeform
+            
+            // Export settings
+            outputFormat: 'original',
+            quality: 0.92,
+            
+            // Viewport layout cache (in CSS pixels)
+            viewport: {
+                canvasW: 0,
+                canvasH: 0,
+                imgX: 0,
+                imgY: 0,
+                imgW: 0,
+                imgH: 0,
+                transformedW: 0,
+                transformedH: 0
+            },
+            
+            // Pointer Interaction State
+            drag: {
+                active: false,
+                handle: null,        // 'move' | 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
+                startX: 0,
+                startY: 0,
+                startCrop: null
+            }
+        };
+        
+        let sizeEstimateTimer = null;
+        
+        /**
+         * Inline Notification Helpers (Replaces alert())
+         */
+        function showNotification(title, message) {
+            toastTitle.textContent = title;
+            toastMessage.textContent = message;
+            toastBanner.classList.remove('hidden');
+        }
+        
+        function hideNotification() {
+            toastBanner.classList.add('hidden');
+        }
+        
+        toastClose.addEventListener('click', hideNotification);
+        
+        /**
+         * Format byte size into readable KB / MB
+         */
+        function formatBytes(bytes) {
+            if (!bytes || bytes <= 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(i > 1 ? 2 : 1)) + ' ' + sizes[i];
+        }
+        
+        /**
+         * Generate 3 Offline High-Res Light-Mode Sample Images via Offscreen Canvas
+         * Guarantees zero network/CORS dependencies and instant offline loading
+         */
+        function buildBuiltInSamples() {
+            const specs = [
+                {
+                    id: 'architectural-geometry',
+                    label: 'Architectural Geometry (1200×1200)',
+                    w: 1200,
+                    h: 1200,
+                    draw: (c, w, h) => {
+                        // Crisp alabaster/warm gallery background
+                        c.fillStyle = '#f8fafc';
+                        c.fillRect(0, 0, w, h);
+                        
+                        // Subtle architectural blueprint grid
+                        c.strokeStyle = 'rgba(15, 23, 42, 0.06)';
+                        c.lineWidth = 2;
+                        const step = 100;
+                        for (let x = step; x < w; x += step) {
+                            c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke();
+                        }
+                        for (let y = step; y < h; y += step) {
+                            c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke();
+                        }
+                        
+                        // Indigo & Violet Bauhaus Circle
+                        const grad1 = c.createLinearGradient(180, 180, 920, 920);
+                        grad1.addColorStop(0, '#4f46e5');
+                        grad1.addColorStop(1, '#7c3aed');
+                        c.fillStyle = grad1;
+                        c.beginPath();
+                        c.arc(w * 0.45, h * 0.48, 330, 0, Math.PI * 2);
+                        c.fill();
+                        
+                        // Warm Amber Sun Accent
+                        c.fillStyle = '#f59e0b';
+                        c.beginPath();
+                        c.arc(w * 0.70, h * 0.32, 145, 0, Math.PI * 2);
+                        c.fill();
+                        
+                        // Emerald Architectural Block
+                        c.fillStyle = '#10b981';
+                        c.fillRect(w * 0.20, h * 0.63, 460, 180);
+                        
+                        // Crisp Dark Slate Reference Line
+                        c.strokeStyle = '#0f172a';
+                        c.lineWidth = 8;
+                        c.beginPath();
+                        c.moveTo(180, 980);
+                        c.lineTo(1020, 980);
+                        c.stroke();
+                    }
+                },
+                {
+                    id: 'botanical-gradient',
+                    label: 'Botanical Gradient (1600×1066)',
+                    w: 1600,
+                    h: 1066,
+                    draw: (c, w, h) => {
+                        // Airy pastel morning sky
+                        const bg = c.createLinearGradient(0, 0, w, h);
+                        bg.addColorStop(0, '#ecfdf5');
+                        bg.addColorStop(0.5, '#eff6ff');
+                        bg.addColorStop(1, '#f5f3ff');
+                        c.fillStyle = bg;
+                        c.fillRect(0, 0, w, h);
+                        
+                        // Soft Organic Botanical Shapes
+                        const leaf1 = c.createLinearGradient(200, 150, 900, 900);
+                        leaf1.addColorStop(0, '#34d399');
+                        leaf1.addColorStop(1, '#059669');
+                        c.fillStyle = leaf1;
+                        c.beginPath();
+                        c.ellipse(w * 0.38, h * 0.52, 340, 190, -Math.PI / 5, 0, Math.PI * 2);
+                        c.fill();
+                        
+                        const leaf2 = c.createLinearGradient(600, 200, 1300, 850);
+                        leaf2.addColorStop(0, '#818cf8');
+                        leaf2.addColorStop(1, '#4f46e5');
+                        c.fillStyle = leaf2;
+                        c.globalAlpha = 0.85;
+                        c.beginPath();
+                        c.ellipse(w * 0.62, h * 0.48, 320, 180, Math.PI / 4, 0, Math.PI * 2);
+                        c.fill();
+                        c.globalAlpha = 1.0;
+                        
+                        // Minimalist Golden Dew Drop
+                        c.fillStyle = '#fbbf24';
+                        c.beginPath();
+                        c.arc(w * 0.5, h * 0.34, 72, 0, Math.PI * 2);
+                        c.fill();
+                    }
+                },
+                {
+                    id: 'sunset-horizon',
+                    label: 'Sunset Horizon (1500×1000)',
+                    w: 1500,
+                    h: 1000,
+                    draw: (c, w, h) => {
+                        // Slightly tilted horizon (-6 deg) so user can test Straighten slider
+                        c.save();
+                        c.translate(w / 2, h / 2);
+                        c.rotate((-6 * Math.PI) / 180);
+                        c.translate(-w * 0.65, -h * 0.65);
+                        
+                        const bigW = w * 1.3;
+                        const bigH = h * 1.3;
+                        
+                        const sky = c.createLinearGradient(0, 0, 0, bigH * 0.55);
+                        sky.addColorStop(0, '#e0e7ff');
+                        sky.addColorStop(0.55, '#fed7aa');
+                        sky.addColorStop(1, '#fda4af');
+                        c.fillStyle = sky;
+                        c.fillRect(0, 0, bigW, bigH * 0.55);
+                        
+                        // Warm Sun Disc
+                        c.fillStyle = '#f97316';
+                        c.beginPath();
+                        c.arc(bigW * 0.5, bigH * 0.51, 135, 0, Math.PI * 2);
+                        c.fill();
+                        
+                        // Calm Coastal Sea
+                        const sea = c.createLinearGradient(0, bigH * 0.55, 0, bigH);
+                        sea.addColorStop(0, '#38bdf8');
+                        sea.addColorStop(0.45, '#0284c7');
+                        sea.addColorStop(1, '#1e3a8a');
+                        c.fillStyle = sea;
+                        c.fillRect(0, bigH * 0.55, bigW, bigH * 0.45);
+                        
+                        // Crisp Horizon Line
+                        c.fillStyle = 'rgba(255,255,255,0.85)';
+                        c.fillRect(0, bigH * 0.55 - 2, bigW, 4);
+                        c.restore();
+                    }
+                }
+            ];
+            
+            specs.forEach((item) => {
+                // Generate thumbnail preview
+                const thumb = document.createElement('canvas');
+                thumb.width = 72;
+                thumb.height = 72;
+                const tCtx = thumb.getContext('2d');
+                item.draw(tCtx, 72, 72);
+                
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'group flex items-center gap-2.5 p-1.5 pr-4 rounded-full bg-white border border-slate-200 hover:border-indigo-400 shadow-sm hover:shadow transition-all';
+                
+                const imgThumb = document.createElement('img');
+                imgThumb.src = thumb.toDataURL('image/png');
+                imgThumb.alt = item.label;
+                imgThumb.className = 'w-8 h-8 rounded-full object-cover border border-slate-200';
+                
+                const span = document.createElement('span');
+                span.className = 'text-xs font-medium text-slate-700 group-hover:text-indigo-600 transition-colors';
+                span.textContent = item.label;
+                
+                btn.appendChild(imgThumb);
+                btn.appendChild(span);
+                
+                btn.addEventListener('click', () => {
+                    const fullCanvas = document.createElement('canvas');
+                    fullCanvas.width = item.w;
+                    fullCanvas.height = item.h;
+                    const fCtx = fullCanvas.getContext('2d');
+                    item.draw(fCtx, item.w, item.h);
+                    loadImageElement(fullCanvas, item.id, 'image/png', item.w, item.h);
+                });
+                
+                sampleGallery.appendChild(btn);
+            });
+        }
+        
+        /**
+         * Load an image source (HTMLImageElement or HTMLCanvasElement) into the studio
+         */
+        function loadImageElement(source, name = 'image', mime = 'image/png', width = 0, height = 0) {
+            hideNotification();
+            state.sourceImage = source;
+            state.fileName = name;
+            state.originalMime = mime;
+            state.origWidth = width || source.naturalWidth || source.width;
+            state.origHeight = height || source.naturalHeight || source.height;
+            
+            srcDimsBadge.textContent = `${state.origWidth}×${state.origHeight}`;
+            
+            // Reset transforms & crop
+            resetAllTransforms(false);
+            
+            // Switch views
+            uploadSection.classList.add('hidden');
+            editorSection.classList.remove('hidden');
+            editorSection.classList.add('grid');
+            
+            updateQualityVisibility();
+            renderViewport();
+            scheduleSizeEstimate();
+        }
+        
+        /**
+         * Handle uploaded File object
+         */
+        function handleFile(file) {
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showNotification('Unsupported File', 'Please upload a valid image file (PNG, JPG, WebP, or GIF).');
+                return;
+            }
+            const cleanName = file.name.replace(/\.[^/.]+$/, '') || 'cropped-image';
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    loadImageElement(img, cleanName, file.type, img.naturalWidth, img.naturalHeight);
+                };
+                img.onerror = () => {
+                    showNotification('Image Error', 'Unable to decode the selected image file.');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+        
+        /**
+         * Total rotation in radians
+         */
+        function getTotalRotationRad() {
+            return ((state.baseRotation + state.straightenAngle) * Math.PI) / 180;
+        }
+        
+        /**
+         * Compute the axis-aligned bounding box dimensions of the rotated source image
+         */
+        function getTransformedBounds() {
+            const rad = getTotalRotationRad();
+            const cos = Math.abs(Math.cos(rad));
+            const sin = Math.abs(Math.sin(rad));
+            const w = state.origWidth * cos + state.origHeight * sin;
+            const h = state.origWidth * sin + state.origHeight * cos;
+            return {
+                width: Math.max(1, Math.round(w)),
+                height: Math.max(1, Math.round(h))
+            };
+        }
+        
+        /**
+         * Resolve effective output MIME type
+         */
+        function getEffectiveMime() {
+            if (state.outputFormat === 'original') {
+                if (['image/png', 'image/jpeg', 'image/webp'].includes(state.originalMime)) {
+                    return state.originalMime;
+                }
+                return 'image/png';
+            }
+            return state.outputFormat;
+        }
+        
+        function getExtensionForMime(mime) {
+            if (mime === 'image/jpeg') return 'jpg';
+            if (mime === 'image/webp') return 'webp';
+            return 'png';
+        }
+        
+        /**
+         * Compute numeric aspect ratio (width / height) for the current preset
+         */
+        function resolvePresetRatio(mode) {
+            if (mode === 'free') return null;
+            if (mode === 'original') {
+                const bounds = getTransformedBounds();
+                return bounds.width / bounds.height;
+            }
+            const [rw, rh] = mode.split(':').map(Number);
+            if (rw && rh) return rw / rh;
+            return null;
+        }
+        
+        /**
+         * Fit a centered crop box of a given aspect ratio inside normalized [0..1] image space
+         */
+        function applyAspectRatioToCrop(ratio) {
+            const bounds = getTransformedBounds();
+            if (!ratio) return;
+            
+            const normRatio = ratio * (bounds.height / bounds.width);
+            
+            let newW = 1;
+            let newH = 1;
+            
+            if (normRatio > 1) {
+                newW = 1;
+                newH = 1 / normRatio;
+            } else {
+                newH = 1;
+                newW = normRatio;
+            }
+            
+            state.crop = {
+                x: (1 - newW) / 2,
+                y: (1 - newH) / 2,
+                w: newW,
+                h: newH
+            };
+        }
+        
+        /**
+         * Reset all geometric transforms and crop box
+         */
+        function resetAllTransforms(shouldRender = true) {
+            state.baseRotation = 0;
+            state.straightenAngle = 0;
+            state.flipH = false;
+            state.flipV = false;
+            state.aspectMode = 'free';
+            state.aspectRatio = null;
+            state.crop = { x: 0, y: 0, w: 1, h: 1 };
+            
+            straightenSlider.value = 0;
+            straightenValueBadge.textContent = '0.0°';
+            updateFlipButtonsUI();
+            updateAspectButtonsUI();
+            
+            if (shouldRender) {
+                renderViewport();
+                scheduleSizeEstimate();
+            }
+        }
+        
+        /**
+         * Render the transformed image + light-mode outer mask + interactive rule-of-thirds crop frame
+         */
+        function renderViewport() {
+            if (!state.sourceImage) return;
+            
+            const dpr = window.devicePixelRatio || 1;
+            const rect = stageWrapper.getBoundingClientRect();
+            const cssW = Math.max(200, rect.width);
+            const cssH = Math.max(200, rect.height);
+            
+            if (studioCanvas.width !== Math.round(cssW * dpr) || studioCanvas.height !== Math.round(cssH * dpr)) {
+                studioCanvas.width = Math.round(cssW * dpr);
+                studioCanvas.height = Math.round(cssH * dpr);
+            }
+            
+            ctx.save();
+            ctx.scale(dpr, dpr);
+            ctx.clearRect(0, 0, cssW, cssH);
+            
+            // Compute transformed full image dimensions
+            const bounds = getTransformedBounds();
+            const padding = 36; // Comfortable margin around the image for corner handles
+            const availW = Math.max(80, cssW - padding * 2);
+            const availH = Math.max(80, cssH - padding * 2);
+            
+            const fitScale = Math.min(availW / bounds.width, availH / bounds.height);
+            const dispW = bounds.width * fitScale;
+            const dispH = bounds.height * fitScale;
+            const dispX = (cssW - dispW) / 2;
+            const dispY = (cssH - dispH) / 2;
+            
+            // Cache viewport geometry for pointer hit-testing
+            state.viewport = {
+                canvasW: cssW,
+                canvasH: cssH,
+                imgX: dispX,
+                imgY: dispY,
+                imgW: dispW,
+                imgH: dispH,
+                transformedW: bounds.width,
+                transformedH: bounds.height
+            };
+            
+            // 1. Draw the rotated & flipped source image centered in dispX..dispW
+            ctx.save();
+            ctx.translate(dispX + dispW / 2, dispY + dispH / 2);
+            ctx.rotate(getTotalRotationRad());
+            ctx.scale(state.flipH ? -1 : 1, state.flipV ? -1 : 1);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(
+                state.sourceImage,
+                (-state.origWidth * fitScale) / 2,
+                (-state.origHeight * fitScale) / 2,
+                state.origWidth * fitScale,
+                state.origHeight * fitScale
+            );
+            ctx.restore();
+            
+            // Subtle bounding border around transformed image canvas
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.14)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(dispX, dispY, dispW, dispH);
+            
+            // 2. Compute Crop Box in Viewport CSS Pixels
+            const cx = dispX + state.crop.x * dispW;
+            const cy = dispY + state.crop.y * dispH;
+            const cw = state.crop.w * dispW;
+            const ch = state.crop.h * dispH;
+            
+            // 3. Soft Light-Mode Dimmed Mask outside the crop rectangle
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+            // Top bar
+            ctx.fillRect(0, 0, cssW, cy);
+            // Bottom bar
+            ctx.fillRect(0, cy + ch, cssW, cssH - (cy + ch));
+            // Left bar
+            ctx.fillRect(0, cy, cx, ch);
+            // Right bar
+            ctx.fillRect(cx + cw, cy, cssW - (cx + cw), ch);
+            
+            // 4. Dual-Tone Rule-of-Thirds Grid Lines (visible over both light and dark photos)
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+            ctx.beginPath();
+            ctx.moveTo(cx + cw / 3, cy);
+            ctx.lineTo(cx + cw / 3, cy + ch);
+            ctx.moveTo(cx + (2 * cw) / 3, cy);
+            ctx.lineTo(cx + (2 * cw) / 3, cy + ch);
+            ctx.moveTo(cx, cy + ch / 3);
+            ctx.lineTo(cx + cw, cy + ch / 3);
+            ctx.moveTo(cx, cy + (2 * ch) / 3);
+            ctx.lineTo(cx + cw, cy + (2 * ch) / 3);
+            ctx.stroke();
+            
+            // 5. Crisp Crop Frame Border (Dark outer contrast hairline + White inner border)
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(cx, cy, cw, ch);
+            
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.75;
+            ctx.strokeRect(cx, cy, cw, ch);
+            
+            // 6. Indigo Corner L-Brackets & Edge Handles
+            const bracketLen = Math.min(18, cw * 0.28, ch * 0.28);
+            ctx.strokeStyle = '#4f46e5';
+            ctx.lineWidth = 3.75;
+            ctx.lineCap = 'round';
+            
+            // Top-Left L
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + bracketLen);
+            ctx.lineTo(cx, cy);
+            ctx.lineTo(cx + bracketLen, cy);
+            ctx.stroke();
+            
+            // Top-Right L
+            ctx.beginPath();
+            ctx.moveTo(cx + cw - bracketLen, cy);
+            ctx.lineTo(cx + cw, cy);
+            ctx.lineTo(cx + cw, cy + bracketLen);
+            ctx.stroke();
+            
+            // Bottom-Right L
+            ctx.beginPath();
+            ctx.moveTo(cx + cw, cy + ch - bracketLen);
+            ctx.lineTo(cx + cw, cy + ch);
+            ctx.lineTo(cx + cw - bracketLen, cy + ch);
+            ctx.stroke();
+            
+            // Bottom-Left L
+            ctx.beginPath();
+            ctx.moveTo(cx + bracketLen, cy + ch);
+            ctx.lineTo(cx, cy + ch);
+            ctx.lineTo(cx, cy + ch - bracketLen);
+            ctx.stroke();
+            
+            // 4 Edge Center Pills with subtle outline for contrast
+            const pillThickness = 4.5;
+            const pillLength = Math.min(22, cw * 0.25, ch * 0.25);
+            
+            if (pillLength > 6) {
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#4f46e5';
+                ctx.lineWidth = 1.5;
+                
+                const drawPill = (px, py, pw, ph) => {
+                    ctx.fillRect(px, py, pw, ph);
+                    ctx.strokeRect(px, py, pw, ph);
+                };
+                
+                // Top edge pill
+                drawPill(cx + cw / 2 - pillLength / 2, cy - pillThickness / 2, pillLength, pillThickness);
+                // Bottom edge pill
+                drawPill(cx + cw / 2 - pillLength / 2, cy + ch - pillThickness / 2, pillLength, pillThickness);
+                // Left edge pill
+                drawPill(cx - pillThickness / 2, cy + ch / 2 - pillLength / 2, pillThickness, pillLength);
+                // Right edge pill
+                drawPill(cx + cw - pillThickness / 2, cy + ch / 2 - pillLength / 2, pillThickness, pillLength);
+            }
+            
+            ctx.restore();
+            
+            // Update Telemetry Readouts
+            const outW = Math.max(1, Math.round(state.crop.w * bounds.width));
+            const outH = Math.max(1, Math.round(state.crop.h * bounds.height));
+            cropDimsBadge.textContent = `${outW} × ${outH} px`;
+            downloadBtnText.textContent = `Download ${getExtensionForMime(getEffectiveMime()).toUpperCase()} (${outW}×${outH})`;
+            
+            const totalDeg = ((state.baseRotation + state.straightenAngle) % 360).toFixed(1).replace(/\.0$/, '');
+            const flipLabels = [];
+            if (state.flipH) flipLabels.push('Flip H');
+            if (state.flipV) flipLabels.push('Flip V');
+            transformStatusPill.textContent = `${totalDeg}° • ${flipLabels.length ? flipLabels.join(' + ') : 'No Flip'}`;
+        }
+        
+        /**
+         * Render final cropped, flipped, and rotated output onto an offscreen canvas
+         */
+        function buildCroppedExportCanvas() {
+            const bounds = getTransformedBounds();
+            const outW = Math.max(1, Math.round(state.crop.w * bounds.width));
+            const outH = Math.max(1, Math.round(state.crop.h * bounds.height));
+            
+            const cropOffsetX = state.crop.x * bounds.width;
+            const cropOffsetY = state.crop.y * bounds.height;
+            
+            const exportCanvas = document.createElement('canvas');
+            exportCanvas.width = outW;
+            exportCanvas.height = outH;
+            const eCtx = exportCanvas.getContext('2d');
+            
+            const mime = getEffectiveMime();
+            if (mime === 'image/jpeg') {
+                eCtx.fillStyle = '#ffffff';
+                eCtx.fillRect(0, 0, outW, outH);
+            }
+            
+            eCtx.save();
+            eCtx.translate(bounds.width / 2 - cropOffsetX, bounds.height / 2 - cropOffsetY);
+            eCtx.rotate(getTotalRotationRad());
+            eCtx.scale(state.flipH ? -1 : 1, state.flipV ? -1 : 1);
+            eCtx.imageSmoothingEnabled = true;
+            eCtx.imageSmoothingQuality = 'high';
+            eCtx.drawImage(
+                state.sourceImage,
+                -state.origWidth / 2,
+                -state.origHeight / 2,
+                state.origWidth,
+                state.origHeight
+            );
+            eCtx.restore();
+            
+            return exportCanvas;
+        }
+        
+        /**
+         * Debounced live file size estimator
+         */
+        function scheduleSizeEstimate() {
+            if (!state.sourceImage) return;
+            clearTimeout(sizeEstimateTimer);
+            sizeEstimateTimer = setTimeout(() => {
+                const canvas = buildCroppedExportCanvas();
+                const mime = getEffectiveMime();
+                canvas.toBlob((blob) => {
+                    if (blob) {
+                        estSizeBadge.textContent = `~${formatBytes(blob.size)}`;
+                    }
+                }, mime, state.quality);
+            }, 140);
+        }
+        
+        /**
+         * Pointer Hit-Testing for Crop Frame Handles & Interior
+         */
+        function getPointerCanvasCoords(clientX, clientY) {
+            const rect = studioCanvas.getBoundingClientRect();
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+        
+        function hitTestCropHandles(px, py) {
+            const { imgX, imgY, imgW, imgH } = state.viewport;
+            const cx = imgX + state.crop.x * imgW;
+            const cy = imgY + state.crop.y * imgH;
+            const cw = state.crop.w * imgW;
+            const ch = state.crop.h * imgH;
+            
+            const r = 18; // Generous touch/mouse hit radius in px
+            
+            const nearLeft = Math.abs(px - cx) <= r;
+            const nearRight = Math.abs(px - (cx + cw)) <= r;
+            const nearTop = Math.abs(py - cy) <= r;
+            const nearBottom = Math.abs(py - (cy + ch)) <= r;
+            
+            const withinX = px >= cx - r && px <= cx + cw + r;
+            const withinY = py >= cy - r && py <= cy + ch + r;
+            
+            if (nearTop && nearLeft) return 'nw';
+            if (nearTop && nearRight) return 'ne';
+            if (nearBottom && nearRight) return 'se';
+            if (nearBottom && nearLeft) return 'sw';
+            
+            if (nearTop && withinX) return 'n';
+            if (nearBottom && withinX) return 's';
+            if (nearLeft && withinY) return 'w';
+            if (nearRight && withinY) return 'e';
+            
+            if (px >= cx && px <= cx + cw && py >= cy && py <= cy + ch) {
+                return 'move';
+            }
+            
+            return null;
+        }
+        
+        function getCursorForHandle(handle) {
+            const map = {
+                nw: 'nwse-resize',
+                se: 'nwse-resize',
+                ne: 'nesw-resize',
+                sw: 'nesw-resize',
+                n: 'ns-resize',
+                s: 'ns-resize',
+                e: 'ew-resize',
+                w: 'ew-resize',
+                move: 'move'
+            };
+            return map[handle] || 'default';
+        }
+        
+        function handlePointerDown(clientX, clientY) {
+            if (!state.sourceImage) return;
+            const pt = getPointerCanvasCoords(clientX, clientY);
+            const handle = hitTestCropHandles(pt.x, pt.y);
+            if (!handle) return;
+            
+            state.drag = {
+                active: true,
+                handle,
+                startX: pt.x,
+                startY: pt.y,
+                startCrop: { ...state.crop }
+            };
+        }
+        
+        function handlePointerMove(clientX, clientY) {
+            if (!state.sourceImage) return;
+            const pt = getPointerCanvasCoords(clientX, clientY);
+            
+            // Update cursor hover feedback when not actively dragging
+            if (!state.drag.active) {
+                const hoverHandle = hitTestCropHandles(pt.x, pt.y);
+                studioCanvas.style.cursor = getCursorForHandle(hoverHandle);
+                return;
+            }
+            
+            const { imgW, imgH, transformedW, transformedH } = state.viewport;
+            if (imgW <= 0 || imgH <= 0) return;
+            
+            const dx = (pt.x - state.drag.startX) / imgW;
+            const dy = (pt.y - state.drag.startY) / imgH;
+            const sc = state.drag.startCrop;
+            const hnd = state.drag.handle;
+            
+            const minW = Math.min(0.15, 24 / imgW);
+            const minH = Math.min(0.15, 24 / imgH);
+            
+            if (hnd === 'move') {
+                const nx = Math.max(0, Math.min(1 - sc.w, sc.x + dx));
+                const ny = Math.max(0, Math.min(1 - sc.h, sc.y + dy));
+                state.crop.x = nx;
+                state.crop.y = ny;
+                renderViewport();
+                return;
+            }
+            
+            // Resize edges / corners
+            let left = sc.x;
+            let top = sc.y;
+            let right = sc.x + sc.w;
+            let bottom = sc.y + sc.h;
+            
+            if (hnd.includes('w')) {
+                left = Math.max(0, Math.min(right - minW, sc.x + dx));
+            }
+            if (hnd.includes('e')) {
+                right = Math.min(1, Math.max(left + minW, sc.x + sc.w + dx));
+            }
+            if (hnd.includes('n')) {
+                top = Math.max(0, Math.min(bottom - minH, sc.y + dy));
+            }
+            if (hnd.includes('s')) {
+                bottom = Math.min(1, Math.max(top + minH, sc.y + sc.h + dy));
+            }
+            
+            let newW = right - left;
+            let newH = bottom - top;
+            
+            // Enforce locked aspect ratio if active
+            if (state.aspectRatio) {
+                const normRatio = state.aspectRatio * (transformedH / transformedW);
+                
+                if (hnd === 'n' || hnd === 's') {
+                    newW = newH * normRatio;
+                    const centerX = sc.x + sc.w / 2;
+                    left = centerX - newW / 2;
+                    right = centerX + newW / 2;
+                    if (left < 0) { left = 0; right = newW; }
+                    if (right > 1) { right = 1; left = 1 - newW; }
+                    if (newW > 1) {
+                        left = 0; newW = 1;
+                        newH = newW / normRatio;
+                        if (hnd === 'n') top = bottom - newH;
+                        else bottom = top + newH;
+                    }
+                } else if (hnd === 'e' || hnd === 'w') {
+                    newH = newW / normRatio;
+                    const centerY = sc.y + sc.h / 2;
+                    top = centerY - newH / 2;
+                    bottom = centerY + newH / 2;
+                    if (top < 0) { top = 0; bottom = newH; }
+                    if (bottom > 1) { bottom = 1; top = 1 - newH; }
+                    if (newH > 1) {
+                        top = 0; newH = 1;
+                        newW = newH * normRatio;
+                        if (hnd === 'w') left = right - newW;
+                        else right = left + newW;
+                    }
+                } else {
+                    const anchorRight = hnd.includes('w');
+                    const anchorBottom = hnd.includes('n');
+                    
+                    const maxAvailW = anchorRight ? right : (1 - left);
+                    const maxAvailH = anchorBottom ? bottom : (1 - top);
+                    
+                    if (newW / newH > normRatio) {
+                        newW = newH * normRatio;
+                    } else {
+                        newH = newW / normRatio;
+                    }
+                    
+                    if (newW > maxAvailW) {
+                        newW = maxAvailW;
+                        newH = newW / normRatio;
+                    }
+                    if (newH > maxAvailH) {
+                        newH = maxAvailH;
+                        newW = newH * normRatio;
+                    }
+                    
+                    if (anchorRight) left = right - newW;
+                    else right = left + newW;
+                    
+                    if (anchorBottom) top = bottom - newH;
+                    else bottom = top + newH;
+                }
+            }
+            
+            state.crop = {
+                x: Math.max(0, left),
+                y: Math.max(0, top),
+                w: Math.max(minW, Math.min(1, right - left)),
+                h: Math.max(minH, Math.min(1, bottom - top))
+            };
+            
+            renderViewport();
+        }
+        
+        function handlePointerUp() {
+            if (state.drag.active) {
+                state.drag.active = false;
+                state.drag.handle = null;
+                scheduleSizeEstimate();
+            }
+        }
+        
+        // Mouse & Touch Event Listeners on Canvas
+        studioCanvas.addEventListener('mousedown', (e) => handlePointerDown(e.clientX, e.clientY));
+        window.addEventListener('mousemove', (e) => handlePointerMove(e.clientX, e.clientY));
+        window.addEventListener('mouseup', handlePointerUp);
+        
+        studioCanvas.addEventListener('touchstart', (e) => {
+            if (e.touches[0]) {
+                handlePointerDown(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+        
+        window.addEventListener('touchmove', (e) => {
+            if (state.drag.active && e.touches[0]) {
+                handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+        
+        window.addEventListener('touchend', handlePointerUp);
+        
+        // Redraw cleanly on window resize
+        window.addEventListener('resize', () => {
+            if (!editorSection.classList.contains('hidden')) {
+                renderViewport();
+            }
+        });
+        
+        /**
+         * Rotate, Straighten & Flip Controls
+         */
+        rotateLeftBtn.addEventListener('click', () => {
+            state.baseRotation = (state.baseRotation - 90 + 360) % 360;
+            const { x, y, w, h } = state.crop;
+            state.crop = {
+                x: y,
+                y: 1 - (x + w),
+                w: h,
+                h: w
+            };
+            if (state.aspectRatio) {
+                state.aspectRatio = resolvePresetRatio(state.aspectMode);
+            }
+            renderViewport();
+            scheduleSizeEstimate();
+        });
+        
+        rotateRightBtn.addEventListener('click', () => {
+            state.baseRotation = (state.baseRotation + 90) % 360;
+            const { x, y, w, h } = state.crop;
+            state.crop = {
+                x: 1 - (y + h),
+                y: x,
+                w: h,
+                h: w
+            };
+            if (state.aspectRatio) {
+                state.aspectRatio = resolvePresetRatio(state.aspectMode);
+            }
+            renderViewport();
+            scheduleSizeEstimate();
+        });
+        
+        function updateFlipButtonsUI() {
+            if (state.flipH) {
+                flipHBtn.classList.remove('bg-slate-50', 'border-slate-200/90', 'text-slate-700');
+                flipHBtn.classList.add('bg-indigo-50', 'border-indigo-400', 'text-indigo-700');
+                flipHBtn.setAttribute('aria-pressed', 'true');
+            } else {
+                flipHBtn.classList.add('bg-slate-50', 'border-slate-200/90', 'text-slate-700');
+                flipHBtn.classList.remove('bg-indigo-50', 'border-indigo-400', 'text-indigo-700');
+                flipHBtn.setAttribute('aria-pressed', 'false');
+            }
+            
+            if (state.flipV) {
+                flipVBtn.classList.remove('bg-slate-50', 'border-slate-200/90', 'text-slate-700');
+                flipVBtn.classList.add('bg-indigo-50', 'border-indigo-400', 'text-indigo-700');
+                flipVBtn.setAttribute('aria-pressed', 'true');
+            } else {
+                flipVBtn.classList.add('bg-slate-50', 'border-slate-200/90', 'text-slate-700');
+                flipVBtn.classList.remove('bg-indigo-50', 'border-indigo-400', 'text-indigo-700');
+                flipVBtn.setAttribute('aria-pressed', 'false');
+            }
+        }
+        
+        flipHBtn.addEventListener('click', () => {
+            state.flipH = !state.flipH;
+            state.crop.x = 1 - (state.crop.x + state.crop.w);
+            updateFlipButtonsUI();
+            renderViewport();
+            scheduleSizeEstimate();
+        });
+        
+        flipVBtn.addEventListener('click', () => {
+            state.flipV = !state.flipV;
+            state.crop.y = 1 - (state.crop.y + state.crop.h);
+            updateFlipButtonsUI();
+            renderViewport();
+            scheduleSizeEstimate();
+        });
+        
+        straightenSlider.addEventListener('input', () => {
+            const val = parseFloat(straightenSlider.value);
+            state.straightenAngle = val;
+            straightenValueBadge.textContent = `${val > 0 ? '+' : ''}${val.toFixed(1)}°`;
+            if (state.aspectMode === 'original') {
+                state.aspectRatio = resolvePresetRatio('original');
+                applyAspectRatioToCrop(state.aspectRatio);
+            }
+            renderViewport();
+            scheduleSizeEstimate();
+        });
+        
+        resetTransformBtn.addEventListener('click', () => {
+            state.baseRotation = 0;
+            state.straightenAngle = 0;
+            state.flipH = false;
+            state.flipV = false;
+            straightenSlider.value = 0;
+            straightenValueBadge.textContent = '0.0°';
+            updateFlipButtonsUI();
+            if (state.aspectRatio) {
+                state.aspectRatio = resolvePresetRatio(state.aspectMode);
+                applyAspectRatioToCrop(state.aspectRatio);
+            }
+            renderViewport();
+            scheduleSizeEstimate();
+        });
+        
+        /**
+         * Aspect Ratio Presets
+         */
+        function updateAspectButtonsUI() {
+            aspectBtns.forEach((btn) => {
+                const mode = btn.getAttribute('data-aspect');
+                if (mode === state.aspectMode) {
+                    btn.classList.remove('bg-slate-50', 'hover:bg-slate-100', 'text-slate-700', 'border-slate-200');
+                    btn.classList.add('bg-indigo-600', 'text-white', 'border-indigo-600', 'shadow-sm');
+                } else {
+                    btn.classList.add('bg-slate-50', 'hover:bg-slate-100', 'text-slate-700', 'border-slate-200');
+                    btn.classList.remove('bg-indigo-600', 'text-white', 'border-indigo-600', 'shadow-sm');
+                }
+            });
+            aspectStatusLabel.textContent = `Aspect: ${state.aspectMode === 'free' ? 'Freeform' : state.aspectMode.toUpperCase()}`;
+        }
+        
+        aspectBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const mode = btn.getAttribute('data-aspect');
+                state.aspectMode = mode;
+                state.aspectRatio = resolvePresetRatio(mode);
+                updateAspectButtonsUI();
+                if (state.aspectRatio) {
+                    applyAspectRatioToCrop(state.aspectRatio);
+                }
+                renderViewport();
+                scheduleSizeEstimate();
+            });
+        });
+        
+        maximizeCropBtn.addEventListener('click', () => {
+            if (state.aspectRatio) {
+                applyAspectRatioToCrop(state.aspectRatio);
+            } else {
+                state.crop = { x: 0, y: 0, w: 1, h: 1 };
+            }
+            renderViewport();
+            scheduleSizeEstimate();
+        });
+        
+        resetAllBtn.addEventListener('click', () => resetAllTransforms(true));
+        
+        /**
+         * Output Format & Compression Quality Controls
+         */
+        function updateQualityVisibility() {
+            const mime = getEffectiveMime();
+            if (mime === 'image/png') {
+                qualityControlGroup.classList.add('opacity-40', 'pointer-events-none');
+                qualityPercentLabel.textContent = 'Lossless';
+            } else {
+                qualityControlGroup.classList.remove('opacity-40', 'pointer-events-none');
+                qualityPercentLabel.textContent = `${Math.round(state.quality * 100)}%`;
+            }
+        }
+        
+        formatBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.outputFormat = btn.getAttribute('data-format');
+                formatBtns.forEach((b) => {
+                    b.classList.remove('bg-white', 'text-indigo-700', 'shadow-sm', 'font-semibold');
+                    b.classList.add('text-slate-600', 'hover:text-slate-900', 'font-medium');
+                });
+                btn.classList.add('bg-white', 'text-indigo-700', 'shadow-sm', 'font-semibold');
+                btn.classList.remove('text-slate-600', 'hover:text-slate-900', 'font-medium');
+                
+                updateQualityVisibility();
+                renderViewport();
+                scheduleSizeEstimate();
+            });
+        });
+        
+        qualitySlider.addEventListener('input', () => {
+            const pct = parseInt(qualitySlider.value, 10);
+            state.quality = pct / 100;
+            qualityPercentLabel.textContent = `${pct}%`;
+            scheduleSizeEstimate();
+        });
+        
+        /**
+         * Upload, Drag & Drop, Clipboard Paste & Download
+         */
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                fileInput.click();
+            }
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files[0]) {
+                handleFile(e.target.files[0]);
+                fileInput.value = '';
+            }
+        });
+        
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-indigo-500', 'bg-indigo-50/40');
+        });
+        
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/40');
+        });
+        
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/40');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+        
+        window.addEventListener('paste', (e) => {
+            const items = e.clipboardData?.items;
+            if (!items) return;
+            for (const item of items) {
+                if (item.type.startsWith('image/')) {
+                    const file = item.getAsFile();
+                    if (file) {
+                        handleFile(file);
+                        break;
+                    }
+                }
+            }
+        });
+        
+        newImageBtn.addEventListener('click', () => {
+            state.sourceImage = null;
+            editorSection.classList.add('hidden');
+            editorSection.classList.remove('grid');
+            uploadSection.classList.remove('hidden');
+        });
+        
+        downloadBtn.addEventListener('click', () => {
+            if (!state.sourceImage) return;
+            const exportCanvas = buildCroppedExportCanvas();
+            const mime = getEffectiveMime();
+            const ext = getExtensionForMime(mime);
+            const filename = `${state.fileName}-${exportCanvas.width}x${exportCanvas.height}.${ext}`;
+            
+            exportCanvas.toBlob((blob) => {
+                if (!blob) {
+                    showNotification('Export Error', 'Could not generate the cropped image file.');
+                    return;
+                }
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }, mime, state.quality);
+        });
+        
+        // Build offline samples on startup
+        buildBuiltInSamples();
+    </script>
+</body>
+</html>
