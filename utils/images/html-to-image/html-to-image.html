@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudioRender — Client-Side HTML to Image Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter & JetBrains Mono Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        /* Crisp Light-Mode Studio Transparency Checkerboard */
+        .bg-checkerboard-light {
+            background-color: #f8fafc;
+            background-image:
+                linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+                linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+        
+        /* Light-Mode Range Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #e2e8f0;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #4f46e5;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35), 0 0 0 1px rgba(79, 70, 229, 0.2);
+            margin-top: -6px;
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+            background: #4338ca;
+        }
+        
+        input[type="range"]::-moz-range-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #e2e8f0;
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #4f46e5;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35);
+        }
+        
+        /* Synchronized Editor & Custom Scrollbar */
+        .studio-scroll::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .studio-scroll::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+        .studio-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+            border: 2px solid #f8fafc;
+        }
+        .studio-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        
+        /* Hide number input arrows */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col font-sans selection:bg-indigo-600 selection:text-white antialiased">
+
+    <!-- Top Sticky Header -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200">
+        <div class="max-w-[1480px] mx-auto px-4 sm:px-6 min-h-16 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- Left: Brand Identity -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 shrink-0">
+                    <!-- HTML / Frame Capture Icon -->
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                        <span class="font-bold text-lg tracking-tight text-slate-900">StudioRender</span>
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                            </svg>
+                            100% Local Browser
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 hidden sm:block">HTML &amp; CSS Markup to Raster Image Studio</p>
+                </div>
+            </div>
+            
+            <!-- Right: Starter Presets & Reset Button -->
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <span class="hidden xl:inline text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">Presets:</span>
+                
+                <button type="button" data-preset="pricing" class="preset-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-colors">
+                    <span>Pricing Card</span>
+                </button>
+                
+                <button type="button" data-preset="quote" class="preset-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200/80 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-colors">
+                    <span>Social Quote Banner</span>
+                </button>
+                
+                <button type="button" data-preset="invoice" class="preset-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200/80 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-colors">
+                    <span>Invoice / Receipt</span>
+                </button>
+                
+                <button type="button" data-preset="neon" class="preset-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200/80 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-colors">
+                    <span>Neon Badge</span>
+                </button>
+                
+                <div class="h-4 w-px bg-slate-200 mx-0.5 hidden sm:block"></div>
+                
+                <button id="reset-studio-btn" type="button" title="Reset Editor, Viewport & Export Settings"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-2xs transition-colors">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                    </svg>
+                    <span>Reset</span>
+                </button>
+            </div>
+        </div>
+    </header>
+    
+    <!-- Hidden File Input for .html / .htm / .txt -->
+    <input type="file" id="html-file-input" accept=".html,.htm,.txt,text/html,text/plain" class="hidden">
+    
+    <!-- Floating Toast Feedback Banner -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 pointer-events-none flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0"></div>
+    
+    <!-- Main Two-Column Studio Workspace -->
+    <main class="flex-1 max-w-[1480px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    
+        <!-- =============================================================== -->
+        <!-- LEFT COLUMN: HTML & CSS EDITOR + VIEWPORT CONTROLS (6 cols)     -->
+        <!-- =============================================================== -->
+        <section class="lg:col-span-6 flex flex-col gap-6">
+        
+            <!-- Card 1: HTML & CSS Markup Editor -->
+            <div class="bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden flex flex-col">
+            
+                <!-- Editor Header -->
+                <div class="px-5 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 bg-white">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <polyline points="16 18 22 12 16 6" />
+                                <polyline points="8 6 2 12 8 18" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h1 class="text-sm font-bold text-slate-900">HTML Markup Editor</h1>
+                            <p id="html-stats-label" class="text-[11px] font-mono text-slate-500">0 chars • 0 lines</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Editor Actions -->
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button id="prettify-html-btn" type="button" title="Format & Indent HTML"
+                                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 border border-slate-200/80 transition-colors">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h10.5m-10.5 5.25h16.5" />
+                            </svg>
+                            <span>Prettify</span>
+                        </button>
+                        
+                        <button id="upload-html-btn" type="button" title="Load .html, .htm, or .txt file"
+                                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 border border-slate-200/80 transition-colors">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                            </svg>
+                            <span>Open File</span>
+                        </button>
+                        
+                        <button id="clear-html-btn" type="button" title="Clear HTML Editor"
+                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 transition-colors">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                            </svg>
+                            <span>Clear</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Quick Snippet Insert Toolbar -->
+                <div class="px-4 py-2.5 bg-slate-50/90 border-b border-slate-200/80 flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">Insert:</span>
+                    
+                    <button type="button" data-snippet="card" class="snippet-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 transition-colors">
+                        Card
+                    </button>
+                    <button type="button" data-snippet="flex" class="snippet-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 transition-colors">
+                        Flex Row
+                    </button>
+                    <button type="button" data-snippet="badge" class="snippet-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 transition-colors">
+                        Badge
+                    </button>
+                    <button type="button" data-snippet="gradient" class="snippet-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 transition-colors">
+                        Gradient Box
+                    </button>
+                    <button type="button" data-snippet="table" class="snippet-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 transition-colors">
+                        Table
+                    </button>
+                </div>
+                
+                <!-- Line-Numbered HTML Editor + Drag-and-Drop Overlay -->
+                <div id="html-drop-container" class="relative flex h-[340px] sm:h-[380px] bg-white overflow-hidden">
+                    <pre id="html-line-numbers" aria-hidden="true"
+                         class="w-12 py-4 px-2 text-right font-mono text-xs leading-6 text-slate-400 bg-slate-50/80 border-r border-slate-200/80 select-none overflow-hidden shrink-0">1</pre>
+                         
+                    <textarea id="html-code-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"
+                              aria-label="HTML Markup Editor"
+                              placeholder="Paste HTML elements, inline styles, or full markup here, or drop a .html / .txt file..."
+                              class="flex-1 w-full h-full py-4 px-4 font-mono text-xs sm:text-[13px] leading-6 text-slate-800 bg-white resize-none focus:outline-none studio-scroll whitespace-pre overflow-auto"></textarea>
+                              
+                    <!-- Drag-and-Drop Overlay -->
+                    <div id="html-drop-overlay" class="hidden absolute inset-0 bg-indigo-50/95 backdrop-blur-xs border-2 border-dashed border-indigo-500 m-2 rounded-2xl flex flex-col items-center justify-center text-indigo-700 pointer-events-none z-10">
+                        <svg class="w-10 h-10 mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                        </svg>
+                        <p class="font-bold text-sm">Drop .html, .htm, or .txt file</p>
+                    </div>
+                </div>
+                
+                <!-- Collapsible Dedicated Custom CSS Snippet Drawer -->
+                <div class="border-t border-slate-200/80 bg-slate-50/70">
+                    <button id="toggle-extra-css-btn" type="button" aria-expanded="false"
+                            class="w-full px-5 py-2.5 flex items-center justify-between text-xs font-semibold text-slate-700 hover:bg-slate-100/80 transition-colors">
+                        <span class="flex items-center gap-2">
+                            <svg class="w-3.5 h-3.5 text-violet-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12a7.5 7.5 0 0015 0m-15 0a7.5 7.5 0 1115 0m-15 0H3m16.5 0H21m-1.5 0H12m-8.457 3.077l1.41-.513m14.095-5.13l1.41-.513M5.106 17.785l1.15-.964m11.49-9.642l1.149-.964M7.501 19.793l.71-1.329m9.58-16.928l.71-1.329M12 21v-1.5m0-15V3m3.535 16.793l-.71-1.329M8.465 4.207l-.71-1.329" />
+                            </svg>
+                            <span>Dedicated CSS Snippet (Injected into Sandbox)</span>
+                        </span>
+                        <span id="extra-css-chevron" class="text-[11px] font-mono text-indigo-600">+ Expand</span>
+                    </button>
+                    <div id="extra-css-drawer" class="hidden px-4 pb-4">
+                        <textarea id="extra-css-input" spellcheck="false" rows="4"
+                                  placeholder="Optional extra CSS rules (e.g., body { font-family: 'Inter', sans-serif; } .card { ... })"
+                                  class="w-full p-3 rounded-2xl border border-slate-200 bg-white font-mono text-xs leading-relaxed text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 studio-scroll resize-y"></textarea>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Card 2: Viewport Dimensions & DPR / Scale Controls -->
+            <div class="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+                        </svg>
+                        Canvas Viewport &amp; Scale
+                    </h2>
+                    <span id="viewport-mode-badge" class="px-2.5 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        Auto-Fit Content
+                    </span>
+                </div>
+                
+                <!-- Viewport Size Presets -->
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" data-vp-preset="auto" class="vp-preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white transition-colors">
+                        Auto-Fit Content
+                    </button>
+                    <button type="button" data-vp-preset="1200x630" class="vp-preset-btn px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-slate-100 hover:bg-indigo-50 text-slate-700 border border-slate-200/80 transition-colors">
+                        1200×630
+                    </button>
+                    <button type="button" data-vp-preset="1080x1080" class="vp-preset-btn px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-slate-100 hover:bg-indigo-50 text-slate-700 border border-slate-200/80 transition-colors">
+                        1080×1080
+                    </button>
+                    <button type="button" data-vp-preset="800x600" class="vp-preset-btn px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-slate-100 hover:bg-indigo-50 text-slate-700 border border-slate-200/80 transition-colors">
+                        800×600
+                    </button>
+                </div>
+                
+                <!-- Custom Width & Height + Scale Multiplier Row -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-1">
+                    <div class="sm:col-span-4">
+                        <label for="vp-width-input" class="block text-[11px] font-semibold text-slate-600 mb-1">Width (px)</label>
+                        <input type="number" id="vp-width-input" min="64" max="4096" value="460"
+                               class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 font-mono text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    
+                    <div class="sm:col-span-4">
+                        <label for="vp-height-input" class="block text-[11px] font-semibold text-slate-600 mb-1">Height (px or 0 = Auto)</label>
+                        <input type="number" id="vp-height-input" min="0" max="4096" value="0"
+                               class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 font-mono text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    
+                    <div class="sm:col-span-4">
+                        <span class="block text-[11px] font-semibold text-slate-600 mb-1">DPR / Scale</span>
+                        <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+                            <button type="button" data-dpr="1" class="dpr-btn py-1 rounded-lg text-xs font-mono font-semibold text-slate-600 hover:text-slate-900 transition-all">1x</button>
+                            <button type="button" data-dpr="2" class="dpr-btn py-1 rounded-lg text-xs font-mono font-bold bg-white text-indigo-700 shadow-2xs transition-all">2x</button>
+                            <button type="button" data-dpr="3" class="dpr-btn py-1 rounded-lg text-xs font-mono font-semibold text-slate-600 hover:text-slate-900 transition-all">3x</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+        </section>
+        
+        <!-- =============================================================== -->
+        <!-- RIGHT COLUMN: SANDBOXED PREVIEW STAGE & EXPORT ACTIONS (6 cols) -->
+        <!-- =============================================================== -->
+        <section class="lg:col-span-6 flex flex-col gap-6">
+        
+            <!-- Card 1: Live Sandboxed HTML Preview Stage -->
+            <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col gap-3.5">
+            
+                <!-- Stage Toolbar: Backdrop Switcher & Zoom Controls -->
+                <div class="flex flex-wrap items-center justify-between gap-2.5">
+                    <!-- Backdrop Switcher -->
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-0.5">Backdrop:</span>
+                        
+                        <button type="button" data-backdrop="checker" title="Transparent Checkerboard"
+                                class="backdrop-btn ring-2 ring-indigo-600 ring-offset-1 w-7 h-7 rounded-lg bg-checkerboard-light border border-slate-300 transition-all"></button>
+                                
+                        <button type="button" data-backdrop="#ffffff" title="Pure White"
+                                class="backdrop-btn w-7 h-7 rounded-lg bg-white border border-slate-300 hover:scale-105 transition-all"></button>
+                                
+                        <button type="button" data-backdrop="#f1f5f9" title="Soft Slate"
+                                class="backdrop-btn w-7 h-7 rounded-lg bg-slate-100 border border-slate-300 hover:scale-105 transition-all"></button>
+                                
+                        <button type="button" data-backdrop="#0f172a" title="Dark Studio"
+                                class="backdrop-btn w-7 h-7 rounded-lg bg-slate-900 border border-slate-300 hover:scale-105 transition-all"></button>
+                    </div>
+                    
+                    <!-- Zoom Controls (-, 100%, +, Fit) -->
+                    <div class="flex items-center gap-1.5">
+                        <div class="inline-flex items-center bg-slate-100 border border-slate-200/80 rounded-xl p-0.5">
+                            <button id="zoom-out-btn" type="button" title="Zoom Out" class="p-1.5 rounded-lg hover:bg-white text-slate-700 transition-colors">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" />
+                                </svg>
+                            </button>
+                            <button id="zoom-reset-btn" type="button" title="Reset Zoom to 100%" class="px-2 py-1 text-[11px] font-mono font-semibold text-slate-700 hover:text-indigo-600">
+                                100%
+                            </button>
+                            <button id="zoom-in-btn" type="button" title="Zoom In" class="p-1.5 rounded-lg hover:bg-white text-slate-700 transition-colors">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14" />
+                                </svg>
+                            </button>
+                        </div>
+                        
+                        <button id="zoom-fit-btn" type="button" title="Fit Rendered Frame to Stage"
+                                class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200/80 text-slate-700 border border-slate-200/80 transition-colors">
+                            Fit
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Preview Stage Container -->
+                <div id="preview-stage" class="relative w-full h-[380px] sm:h-[430px] rounded-2xl border border-slate-200 bg-checkerboard-light overflow-auto studio-scroll flex items-center justify-center p-6 transition-colors">
+                    <!-- Zoom Transform Wrapper -->
+                    <div id="preview-zoom-wrapper" class="origin-center transition-transform duration-100 ease-out">
+                        <!-- Isolated Sandboxed Iframe -->
+                        <iframe id="render-sandbox-iframe"
+                                sandbox="allow-same-origin"
+                                title="Isolated HTML Render Sandbox"
+                                class="block bg-transparent border-0 shadow-sm rounded-xl"></iframe>
+                    </div>
+                    
+                    <!-- Top-Right Live Rendered Pixel Dimensions Badge -->
+                    <div class="sticky top-0 ml-auto pointer-events-none z-10">
+                        <span id="rendered-dims-badge" class="inline-block px-2.5 py-1 rounded-lg bg-white/95 backdrop-blur-xs border border-slate-200/90 text-[11px] font-mono font-semibold text-indigo-700 shadow-2xs">
+                            460 × 420 px (2x → 920×840)
+                        </span>
+                    </div>
+                </div>
+                
+                <!-- Capture Diagnostic / CORS Notice Bar -->
+                <div id="capture-status-bar" class="px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 flex items-start gap-2">
+                    <svg id="capture-status-icon" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span id="capture-status-text" class="leading-relaxed">Sandboxed iframe ready for lossless client-side SVG foreignObject + Canvas rasterization.</span>
+                </div>
+            </div>
+            
+            <!-- Card 2: Export Format & One-Click Download / Copy Actions -->
+            <div class="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col gap-5">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                        </svg>
+                        Export &amp; Clipboard
+                    </h2>
+                    <span id="export-output-summary" class="font-mono text-xs font-semibold text-slate-500">
+                        PNG • 2x Scale
+                    </span>
+                </div>
+                
+                <!-- Filename & Format Row -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                    <div class="sm:col-span-6">
+                        <label for="export-filename-input" class="block text-xs font-semibold text-slate-600 mb-1.5">Filename</label>
+                        <div class="flex items-center rounded-xl border border-slate-200 bg-slate-50/80 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 overflow-hidden">
+                            <input type="text" id="export-filename-input" value="studio-render"
+                                   class="w-full px-3 py-2 bg-transparent font-mono text-xs font-semibold text-slate-900 focus:outline-none">
+                            <span id="export-ext-label" class="px-2.5 py-2 bg-slate-100 border-l border-slate-200 font-mono text-xs font-semibold text-slate-500">
+                                .png
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="sm:col-span-6">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Image Format</label>
+                        <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+                            <button type="button" data-img-format="png" class="img-fmt-btn py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-2xs transition-all">
+                                PNG
+                            </button>
+                            <button type="button" data-img-format="webp" class="img-fmt-btn py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all">
+                                WebP
+                            </button>
+                            <button type="button" data-img-format="jpeg" class="img-fmt-btn py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all">
+                                JPEG
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Quality Slider & JPEG Matte Options -->
+                <div id="format-options-box" class="hidden flex-col gap-3.5 p-4 rounded-2xl bg-slate-50/90 border border-slate-200/80">
+                    <div id="quality-slider-row">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="img-quality-slider" class="text-xs font-semibold text-slate-700">Quality</label>
+                            <span id="img-quality-value" class="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md">92%</span>
+                        </div>
+                        <input type="range" id="img-quality-slider" min="10" max="100" value="92" step="1" class="w-full">
+                    </div>
+                    
+                    <div id="jpeg-matte-row" class="hidden pt-2 border-t border-slate-200/70 flex items-center justify-between gap-3">
+                        <div>
+                            <span class="block text-xs font-semibold text-slate-700">JPEG Matte Background</span>
+                            <span class="text-[11px] text-slate-500">Fills transparent regions in JPEG output</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="color" id="jpeg-matte-color" value="#ffffff" class="w-8 h-8 rounded-lg border border-slate-300 cursor-pointer bg-white p-0.5">
+                            <span id="jpeg-matte-hex" class="font-mono text-xs font-semibold text-slate-700">#FFFFFF</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Primary Download Button -->
+                <button id="download-image-btn" type="button"
+                        class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-indigo-600/20 flex items-center justify-center gap-2.5 transition-all">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    </svg>
+                    <span id="download-image-label">Download PNG Image</span>
+                </button>
+                
+                <!-- Secondary Copy Image & Copy Data URL Buttons -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button id="copy-image-btn" type="button"
+                            class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 text-slate-800 border border-slate-200/90 text-xs font-semibold flex items-center justify-center gap-2 transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+                        </svg>
+                        <span>Copy Image to Clipboard</span>
+                    </button>
+                    
+                    <button id="copy-dataurl-btn" type="button"
+                            class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 text-slate-800 border border-slate-200/90 text-xs font-semibold flex items-center justify-center gap-2 transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+                        </svg>
+                        <span>Copy Data URL</span>
+                    </button>
+                </div>
+            </div>
+            
+        </section>
+        
+    </main>
+    
+    <!-- Footer -->
+    <footer class="border-t border-slate-200/80 bg-white/70 py-5 text-center text-xs text-slate-500">
+        StudioRender • 100% Client-Side Browser HTML-to-Image Studio • Zero server uploads
+    </footer>
+    
+    <!-- Application Script -->
+    <script>
+        // =====================================================================
+        // 1. BUILT-IN HTML STARTER PRESETS & SNIPPETS
+        // =====================================================================
+        const HTML_PRESETS = {
+            pricing: {
+                filename: 'pro-pricing-card',
+                width: 460,
+                height: 0,
+                html: `<div style="font-family: 'Inter', system-ui, sans-serif; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 24px; padding: 32px; width: 420px; box-sizing: border-box; box-shadow: 0 20px 35px -15px rgba(15, 23, 42, 0.12);">
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+    <span style="background: #eef2ff; color: #4f46e5; font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 999px; letter-spacing: 0.04em; text-transform: uppercase;">Pro Studio</span>
+    <span style="font-size: 12px; color: #64748b; font-weight: 600;">Billed Annually</span>
+  </div>
+  <h2 style="margin: 0 0 8px 0; font-size: 24px; font-weight: 800; color: #0f172a; letter-spacing: -0.02em;">Everything for Creators</h2>
+  <p style="margin: 0 0 24px 0; font-size: 14px; color: #475569; line-height: 1.55;">High-resolution browser exports, custom viewports, and unlimited local renders.</p>
+  <div style="display: flex; align-items: baseline; gap: 6px; margin-bottom: 24px; padding-bottom: 24px; border-bottom: 1px solid #f1f5f9;">
+    <span style="font-size: 42px; font-weight: 800; color: #0f172a; letter-spacing: -0.03em;">$19</span>
+    <span style="font-size: 14px; color: #64748b; font-weight: 500;">/ month</span>
+  </div>
+  <ul style="list-style: none; padding: 0; margin: 0 0 24px 0; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; color: #334155;">
+    <li>✓ &nbsp;Up to 3x retina canvas scaling</li>
+    <li>✓ &nbsp;PNG, WebP &amp; JPEG export formats</li>
+    <li>✓ &nbsp;100% private local processing</li>
+  </ul>
+  <div style="background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #ffffff; text-align: center; padding: 13px 18px; border-radius: 14px; font-weight: 700; font-size: 14px;">Start Creating Now</div>
+</div>`
+            },
+            quote: {
+                filename: 'social-quote-banner',
+                width: 1200,
+                height: 630,
+                html: `<div style="font-family: 'Inter', system-ui, sans-serif; width: 1200px; height: 630px; box-sizing: border-box; background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 50%, #fdf2f8 100%); padding: 64px; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden;">
+  <div style="display: inline-flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.85); border: 1px solid #e0e7ff; padding: 8px 16px; border-radius: 999px; width: fit-content;">
+    <span style="width: 10px; height: 10px; border-radius: 50%; background: #4f46e5; display: inline-block;"></span>
+    <span style="font-size: 14px; font-weight: 700; color: #4338ca; letter-spacing: 0.02em;">DESIGN NOTES</span>
+  </div>
+  <blockquote style="margin: 0; font-size: 46px; font-weight: 800; line-height: 1.2; color: #0f172a; letter-spacing: -0.025em; max-width: 980px;">
+    “Good tools disappear into the craft—giving your ideas room to breathe right inside the browser.”
+  </blockquote>
+  <div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(99, 102, 241, 0.18); padding-top: 24px;">
+    <div style="display: flex; align-items: center; gap: 14px;">
+      <div style="width: 48px; height: 48px; border-radius: 14px; background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; font-weight: 800; font-size: 18px; display: flex; align-items: center; justify-content: center;">SR</div>
+      <div>
+        <div style="font-size: 17px; font-weight: 700; color: #0f172a;">Elena Vance</div>
+        <div style="font-size: 14px; color: #475569;">Principal Interface Engineer</div>
+      </div>
+    </div>
+    <span style="font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 600; color: #64748b;">studiorender.local</span>
+  </div>
+</div>`
+            },
+            invoice: {
+                filename: 'studio-receipt',
+                width: 480,
+                height: 0,
+                html: `<div style="font-family: 'Inter', system-ui, sans-serif; width: 440px; box-sizing: border-box; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 22px; padding: 28px; color: #0f172a;">
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 18px; border-bottom: 1px dashed #cbd5e1;">
+    <div>
+      <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #4f46e5;">Receipt</div>
+      <div style="font-size: 20px; font-weight: 800; margin-top: 2px;">#INV-2026-084</div>
+    </div>
+    <span style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px;">PAID</span>
+  </div>
+  <div style="margin: 18px 0; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px;">
+    <div style="display: flex; justify-content: space-between;"><span style="color: #475569;">Vector &amp; Raster Pack</span><span style="font-weight: 600;">$48.00</span></div>
+    <div style="display: flex; justify-content: space-between;"><span style="color: #475569;">Brand Kit License</span><span style="font-weight: 600;">$24.00</span></div>
+    <div style="display: flex; justify-content: space-between;"><span style="color: #475569;">Tax (0%)</span><span style="font-weight: 600;">$0.00</span></div>
+  </div>
+  <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 14px; border-top: 2px solid #0f172a; font-size: 16px; font-weight: 800;">
+    <span>Total Paid</span>
+    <span style="color: #4f46e5;">$72.00 USD</span>
+  </div>
+</div>`
+            },
+            neon: {
+                filename: 'neon-status-badge',
+                width: 520,
+                height: 0,
+                html: `<div style="font-family: 'Inter', system-ui, sans-serif; width: 480px; box-sizing: border-box; background: #0f172a; border: 1px solid #1e293b; border-radius: 24px; padding: 28px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; box-shadow: 0 18px 36px -12px rgba(15, 23, 42, 0.35);">
+  <div style="display: flex; align-items: center; gap: 16px;">
+    <div style="width: 52px; height: 52px; border-radius: 16px; background: linear-gradient(135deg, #4f46e5, #a855f7); display: flex; align-items: center; justify-content: center; color: #ffffff; font-weight: 800; font-size: 20px; box-shadow: 0 0 24px rgba(139, 92, 246, 0.55);">⚡</div>
+    <div>
+      <div style="color: #f8fafc; font-size: 18px; font-weight: 700; letter-spacing: -0.01em;">Edge Pipeline Active</div>
+      <div style="color: #94a3b8; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; margin-top: 3px;">99.99% uptime • 14ms latency</div>
+    </div>
+  </div>
+  <span style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 999px;">LIVE</span>
+</div>`
+            }
+        };
+        
+        const HTML_SNIPPETS = {
+            card: `<div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 20px; max-width: 340px; font-family: Inter, sans-serif;">\n  <h3 style="margin: 0 0 6px 0; font-size: 17px; color: #0f172a;">Card Title</h3>\n  <p style="margin: 0; font-size: 13px; color: #475569; line-height: 1.5;">Clean card block ready for image capture.</p>\n</div>`,
+            flex: `<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; font-family: Inter, sans-serif;">\n  <span style="font-weight: 700; color: #0f172a;">Left Label</span>\n  <span style="font-size: 12px; font-weight: 600; color: #4f46e5;">Right Value</span>\n</div>`,
+            badge: `<span style="display: inline-block; padding: 6px 14px; border-radius: 999px; background: #eef2ff; color: #4f46e5; font-family: Inter, sans-serif; font-size: 12px; font-weight: 700;">New Feature</span>`,
+            gradient: `<div style="padding: 24px; border-radius: 18px; background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #ffffff; font-family: Inter, sans-serif; font-weight: 700; font-size: 16px;">Gradient Box</div>`,
+            table: `<table style="border-collapse: collapse; width: 100%; font-family: Inter, sans-serif; font-size: 13px; background: #ffffff; border: 1px solid #e2e8f0;">\n  <thead><tr style="background: #f8fafc; text-align: left;"><th style="padding: 10px 14px; border-bottom: 1px solid #e2e8f0;">Item</th><th style="padding: 10px 14px; border-bottom: 1px solid #e2e8f0;">Value</th></tr></thead>\n  <tbody><tr><td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9;">Row 1</td><td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; font-weight: 600;">100%</td></tr></tbody>\n</table>`
+        };
+        
+        // =====================================================================
+        // 2. STATE & DOM REFERENCES
+        // =====================================================================
+        const state = {
+            viewportAutoFit: true,
+            viewportWidth: 460,
+            viewportHeight: 0,       // 0 = auto-fit height
+            dprScale: 2,             // 1 | 2 | 3
+            renderedWidth: 460,
+            renderedHeight: 360,
+            zoom: 1,
+            backdrop: 'checker',     // 'checker' | '#ffffff' | '#f1f5f9' | '#0f172a'
+            imgFormat: 'png',        // 'png' | 'webp' | 'jpeg'
+            imgQuality: 0.92,
+            jpegMatte: '#ffffff'
+        };
+        
+        let renderDebounceTimer = null;
+        
+        // DOM Elements
+        const presetPills = document.querySelectorAll('.preset-pill');
+        const resetStudioBtn = document.getElementById('reset-studio-btn');
+        const htmlFileInput = document.getElementById('html-file-input');
+        const uploadHtmlBtn = document.getElementById('upload-html-btn');
+        const prettifyHtmlBtn = document.getElementById('prettify-html-btn');
+        const clearHtmlBtn = document.getElementById('clear-html-btn');
+        const snippetBtns = document.querySelectorAll('.snippet-btn');
+        
+        const htmlDropContainer = document.getElementById('html-drop-container');
+        const htmlDropOverlay = document.getElementById('html-drop-overlay');
+        const htmlLineNumbers = document.getElementById('html-line-numbers');
+        const htmlCodeInput = document.getElementById('html-code-input');
+        const htmlStatsLabel = document.getElementById('html-stats-label');
+        
+        const toggleExtraCssBtn = document.getElementById('toggle-extra-css-btn');
+        const extraCssChevron = document.getElementById('extra-css-chevron');
+        const extraCssDrawer = document.getElementById('extra-css-drawer');
+        const extraCssInput = document.getElementById('extra-css-input');
+        
+        const viewportModeBadge = document.getElementById('viewport-mode-badge');
+        const vpPresetBtns = document.querySelectorAll('.vp-preset-btn');
+        const vpWidthInput = document.getElementById('vp-width-input');
+        const vpHeightInput = document.getElementById('vp-height-input');
+        const dprBtns = document.querySelectorAll('.dpr-btn');
+        
+        const backdropBtns = document.querySelectorAll('.backdrop-btn');
+        const zoomOutBtn = document.getElementById('zoom-out-btn');
+        const zoomResetBtn = document.getElementById('zoom-reset-btn');
+        const zoomInBtn = document.getElementById('zoom-in-btn');
+        const zoomFitBtn = document.getElementById('zoom-fit-btn');
+        
+        const previewStage = document.getElementById('preview-stage');
+        const previewZoomWrapper = document.getElementById('preview-zoom-wrapper');
+        const renderSandboxIframe = document.getElementById('render-sandbox-iframe');
+        const renderedDimsBadge = document.getElementById('rendered-dims-badge');
+        
+        const captureStatusBar = document.getElementById('capture-status-bar');
+        const captureStatusIcon = document.getElementById('capture-status-icon');
+        const captureStatusText = document.getElementById('capture-status-text');
+        
+        const exportFilenameInput = document.getElementById('export-filename-input');
+        const exportExtLabel = document.getElementById('export-ext-label');
+        const imgFmtBtns = document.querySelectorAll('.img-fmt-btn');
+        const exportOutputSummary = document.getElementById('export-output-summary');
+        
+        const formatOptionsBox = document.getElementById('format-options-box');
+        const qualitySliderRow = document.getElementById('quality-slider-row');
+        const imgQualitySlider = document.getElementById('img-quality-slider');
+        const imgQualityValue = document.getElementById('img-quality-value');
+        const jpegMatteRow = document.getElementById('jpeg-matte-row');
+        const jpegMatteColor = document.getElementById('jpeg-matte-color');
+        const jpegMatteHex = document.getElementById('jpeg-matte-hex');
+        
+        const downloadImageBtn = document.getElementById('download-image-btn');
+        const downloadImageLabel = document.getElementById('download-image-label');
+        const copyImageBtn = document.getElementById('copy-image-btn');
+        const copyDataurlBtn = document.getElementById('copy-dataurl-btn');
+        
+        const toastContainer = document.getElementById('toast-container');
+        
+        // =====================================================================
+        // 3. TOASTS & CLIPBOARD UTILITIES
+        // =====================================================================
+        function showToast(title, message, variant = 'success') {
+            const toast = document.createElement('div');
+            const colors = variant === 'error'
+                ? 'bg-rose-50 border-rose-200 text-rose-900'
+                : 'bg-slate-900 border-slate-800 text-white';
+                
+            const iconHtml = variant === 'error'
+                ? `<svg class="w-4 h-4 text-rose-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>`
+                : `<svg class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+                
+            toast.className = `pointer-events-auto p-3.5 rounded-2xl border shadow-lg flex items-start gap-2.5 text-xs transition-all duration-200 ${colors}`;
+            toast.innerHTML = `
+                ${iconHtml}
+                <div class="min-w-0 flex-1">
+                    <div class="font-bold">${title}</div>
+                    <div class="opacity-85 mt-0.5 leading-relaxed">${message}</div>
+                </div>
+            `;
+            
+            toastContainer.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(6px)';
+                setTimeout(() => toast.remove(), 220);
+            }, 2900);
+        }
+        
+        function copyStringFallback(text, successTitle, successMsg) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            ta.style.top = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            
+            let ok = false;
+            try {
+                ok = document.execCommand('copy');
+            } catch (_) {
+                ok = false;
+            }
+            document.body.removeChild(ta);
+            
+            if (ok) {
+                showToast(successTitle, successMsg, 'success');
+            } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text)
+                    .then(() => showToast(successTitle, successMsg, 'success'))
+                    .catch(() => showToast('Copy Failed', 'Clipboard permission denied in this browser.', 'error'));
+            } else {
+                showToast('Copy Failed', 'Could not copy to clipboard.', 'error');
+            }
+        }
+        
+        function setDiagnosticStatus(message, type = 'ok') {
+            captureStatusText.textContent = message;
+            if (type === 'warn') {
+                captureStatusBar.className = 'px-3.5 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2';
+                captureStatusIcon.className = 'w-4 h-4 text-amber-600 shrink-0 mt-0.5';
+                captureStatusIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>`;
+            } else if (type === 'error') {
+                captureStatusBar.className = 'px-3.5 py-2.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-start gap-2';
+                captureStatusIcon.className = 'w-4 h-4 text-rose-600 shrink-0 mt-0.5';
+                captureStatusIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/>`;
+            } else {
+                captureStatusBar.className = 'px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 flex items-start gap-2';
+                captureStatusIcon.className = 'w-4 h-4 text-emerald-600 shrink-0 mt-0.5';
+                captureStatusIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>`;
+            }
+        }
+        
+        // =====================================================================
+        // 4. EDITOR LINE NUMBERS, FORMATTING, SNIPPETS & FILE UPLOAD
+        // =====================================================================
+        function updateHtmlEditorMeta() {
+            const val = htmlCodeInput.value;
+            const lines = val.split('\n').length;
+            let nums = '';
+            for (let i = 1; i <= lines; i++) {
+                nums += i + (i < lines ? '\n' : '');
+            }
+            htmlLineNumbers.textContent = nums;
+            htmlStatsLabel.textContent = `${val.length.toLocaleString()} chars • ${lines.toLocaleString()} lines`;
+        }
+        
+        htmlCodeInput.addEventListener('scroll', () => {
+            htmlLineNumbers.scrollTop = htmlCodeInput.scrollTop;
+        });
+        
+        htmlCodeInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                const start = htmlCodeInput.selectionStart;
+                const end = htmlCodeInput.selectionEnd;
+                const val = htmlCodeInput.value;
+                htmlCodeInput.value = val.substring(0, start) + '  ' + val.substring(end);
+                htmlCodeInput.selectionStart = htmlCodeInput.selectionEnd = start + 2;
+                updateHtmlEditorMeta();
+                scheduleSandboxRender();
+            }
+        });
+        
+        htmlCodeInput.addEventListener('input', () => {
+            updateHtmlEditorMeta();
+            scheduleSandboxRender();
+        });
+        
+        extraCssInput.addEventListener('input', () => {
+            scheduleSandboxRender();
+        });
+        
+        toggleExtraCssBtn.addEventListener('click', () => {
+            const isExpanded = toggleExtraCssBtn.getAttribute('aria-expanded') === 'true';
+            const next = !isExpanded;
+            toggleExtraCssBtn.setAttribute('aria-expanded', String(next));
+            extraCssDrawer.classList.toggle('hidden', !next);
+            extraCssChevron.textContent = next ? '− Hide' : '+ Expand';
+        });
+        
+        function formatHtmlSnippet(rawHtml) {
+            const clean = rawHtml.replace(/>\s+</g, '><').trim();
+            if (!clean) return '';
+            const tokens = clean.replace(/(>)(<)(\/*)/g, '$1\n$2$3').split('\n');
+            let indent = 0;
+            const voidTags = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+            return tokens
+                .map((line) => {
+                    const trimmed = line.trim();
+                    if (!trimmed) return '';
+                    if (/^<\/[^>]+>/.test(trimmed)) {
+                        indent = Math.max(0, indent - 1);
+                    }
+                    const out = '  '.repeat(indent) + trimmed;
+                    const openTagMatch = trimmed.match(/^<([a-zA-Z0-9-]+)\b[^>]*>$/);
+                    if (openTagMatch && !trimmed.endsWith('/>')) {
+                        const tagName = openTagMatch[1].toLowerCase();
+                        if (!voidTags.has(tagName)) {
+                            indent += 1;
+                        }
+                    }
+                    return out;
+                })
+                .filter(Boolean)
+                .join('\n');
+        }
+        
+        prettifyHtmlBtn.addEventListener('click', () => {
+            if (!htmlCodeInput.value.trim()) return;
+            htmlCodeInput.value = formatHtmlSnippet(htmlCodeInput.value);
+            updateHtmlEditorMeta();
+            scheduleSandboxRender();
+            showToast('Formatted', 'HTML markup indented cleanly.');
+        });
+        
+        clearHtmlBtn.addEventListener('click', () => {
+            htmlCodeInput.value = '';
+            updateHtmlEditorMeta();
+            scheduleSandboxRender();
+            htmlCodeInput.focus();
+        });
+        
+        snippetBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const key = btn.getAttribute('data-snippet');
+                const snip = HTML_SNIPPETS[key];
+                if (!snip) return;
+                
+                const current = htmlCodeInput.value;
+                const start = htmlCodeInput.selectionStart ?? current.length;
+                const end = htmlCodeInput.selectionEnd ?? current.length;
+                const joiner = current.trim() ? '\n\n' : '';
+                htmlCodeInput.value = current.slice(0, start) + joiner + snip + current.slice(end);
+                updateHtmlEditorMeta();
+                scheduleSandboxRender();
+            });
+        });
+        
+        function loadHtmlFile(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const text = String(e.target?.result || '');
+                const cleanName = (file.name || 'studio-render').replace(/\.[^/.]+$/, '') || 'studio-render';
+                exportFilenameInput.value = cleanName;
+                htmlCodeInput.value = text;
+                updateHtmlEditorMeta();
+                scheduleSandboxRender();
+                showToast('File Loaded', `Loaded "${file.name}" into editor.`);
+            };
+            reader.onerror = () => {
+                showToast('Read Error', 'Could not read the selected file.', 'error');
+            };
+            reader.readAsText(file);
+        }
+        
+        uploadHtmlBtn.addEventListener('click', () => htmlFileInput.click());
+        
+        htmlFileInput.addEventListener('change', (e) => {
+            const f = e.target.files?.[0];
+            if (f) {
+                loadHtmlFile(f);
+                htmlFileInput.value = '';
+            }
+        });
+        
+        htmlDropContainer.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            htmlDropOverlay.classList.remove('hidden');
+        });
+        
+        htmlDropContainer.addEventListener('dragleave', (e) => {
+            if (!htmlDropContainer.contains(e.relatedTarget)) {
+                htmlDropOverlay.classList.add('hidden');
+            }
+        });
+        
+        htmlDropContainer.addEventListener('drop', (e) => {
+            e.preventDefault();
+            htmlDropOverlay.classList.add('hidden');
+            const f = e.dataTransfer?.files?.[0];
+            if (f) loadHtmlFile(f);
+        });
+        
+        // =====================================================================
+        // 5. SANDBOXED IFRAME RENDERING & VIEWPORT / ZOOM CONTROLS
+        // =====================================================================
+        function buildSandboxDocumentHtml(userHtml, extraCss, fixedW, fixedH, autoFit) {
+            const widthRule = autoFit
+                ? 'width: max-content; min-width: 120px; max-width: 1600px;'
+                : `width: ${fixedW}px; min-width: ${fixedW}px; max-width: ${fixedW}px;`;
+                
+            const heightRule = (!autoFit && fixedH > 0)
+                ? `height: ${fixedH}px; min-height: ${fixedH}px; overflow: hidden;`
+                : 'height: auto; min-height: 60px;';
+                
+            let bodyContent = userHtml.trim();
+            let extractedHeadStyles = '';
+            
+            if (/<html[\s>]|<body[\s>]|<head[\s>]/i.test(bodyContent)) {
+                const parser = new DOMParser();
+                const parsed = parser.parseFromString(bodyContent, 'text/html');
+                const styles = Array.from(parsed.querySelectorAll('style'))
+                    .map((s) => s.textContent || '')
+                    .join('\n');
+                extractedHeadStyles = styles;
+                if (parsed.body && parsed.body.innerHTML.trim()) {
+                    bodyContent = parsed.body.innerHTML;
+                }
+            }
+            
+            if (!bodyContent) {
+                bodyContent = `<div style="padding: 36px; font-family: Inter, sans-serif; color: #64748b; font-size: 14px;">Empty HTML markup — paste elements or pick a preset above.</div>`;
+            }
+            
+            return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: #0f172a;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #capture-root {
+    ${widthRule}
+    ${heightRule}
+    background: transparent;
+  }
+  ${extractedHeadStyles}
+  ${extraCss || ''}
+</style>
+</head>
+<body>
+  <div id="capture-root">${bodyContent}</div>
+</body>
+</html>`;
+        }
+        
+        function updateDimensionsBadge() {
+            const outW = Math.round(state.renderedWidth * state.dprScale);
+            const outH = Math.round(state.renderedHeight * state.dprScale);
+            renderedDimsBadge.textContent = `${state.renderedWidth} × ${state.renderedHeight} px (${state.dprScale}x → ${outW}×${outH})`;
+            exportOutputSummary.textContent = `${state.imgFormat.toUpperCase()} • ${state.dprScale}x • ${outW}×${outH}px`;
+        }
+        
+        function applyPreviewZoom() {
+            previewZoomWrapper.style.transform = `scale(${state.zoom})`;
+            zoomResetBtn.textContent = `${Math.round(state.zoom * 100)}%`;
+        }
+        
+        function fitRenderedFrameToStage() {
+            const stageRect = previewStage.getBoundingClientRect();
+            const availW = Math.max(120, stageRect.width - 56);
+            const availH = Math.max(120, stageRect.height - 56);
+            const ratio = Math.min(availW / Math.max(1, state.renderedWidth), availH / Math.max(1, state.renderedHeight), 1.25);
+            state.zoom = Math.max(0.2, Number(ratio.toFixed(2)));
+            applyPreviewZoom();
+        }
+        
+        function renderSandboxNow() {
+            const docHtml = buildSandboxDocumentHtml(
+                htmlCodeInput.value,
+                extraCssInput.value,
+                state.viewportWidth,
+                state.viewportHeight,
+                state.viewportAutoFit
+            );
+            
+            renderSandboxIframe.onload = () => {
+                try {
+                    const iDoc = renderSandboxIframe.contentDocument;
+                    const captureRoot = iDoc?.getElementById('capture-root');
+                    if (captureRoot) {
+                        const rect = captureRoot.getBoundingClientRect();
+                        const w = Math.max(64, Math.ceil(rect.width || captureRoot.scrollWidth || state.viewportWidth));
+                        const h = state.viewportAutoFit || state.viewportHeight <= 0
+                            ? Math.max(40, Math.ceil(rect.height || captureRoot.scrollHeight || 240))
+                            : Math.max(40, Math.round(state.viewportHeight));
+                            
+                        state.renderedWidth = w;
+                        state.renderedHeight = h;
+                        renderSandboxIframe.style.width = `${w}px`;
+                        renderSandboxIframe.style.height = `${h}px`;
+                        updateDimensionsBadge();
+                        
+                        const imgs = Array.from(captureRoot.querySelectorAll('img'));
+                        const externalImgs = imgs.filter((img) => {
+                            const src = img.getAttribute('src') || '';
+                            return src.startsWith('http://') || src.startsWith('https://');
+                        });
+                        
+                        if (externalImgs.length > 0) {
+                            setDiagnosticStatus(
+                                `Detected ${externalImgs.length} external image URL(s). If export fails due to browser CORS restrictions, inline data URIs or SVGs work best.`,
+                                'warn'
+                            );
+                        } else {
+                            setDiagnosticStatus(
+                                'Sandboxed iframe ready for lossless client-side SVG foreignObject + Canvas rasterization.',
+                                'ok'
+                            );
+                        }
+                    }
+                } catch (_) {
+                    updateDimensionsBadge();
+                }
+            };
+            
+            renderSandboxIframe.srcdoc = docHtml;
+        }
+        
+        function scheduleSandboxRender() {
+            clearTimeout(renderDebounceTimer);
+            renderDebounceTimer = setTimeout(renderSandboxNow, 110);
+        }
+        
+        // Viewport Preset & Dimension Controls
+        function setViewportModeUI(activePreset) {
+            vpPresetBtns.forEach((btn) => {
+                const isMatch = btn.getAttribute('data-vp-preset') === activePreset;
+                btn.className = isMatch
+                    ? 'vp-preset-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white transition-colors'
+                    : 'vp-preset-btn px-3 py-1.5 rounded-xl text-xs font-mono font-semibold bg-slate-100 hover:bg-indigo-50 text-slate-700 border border-slate-200/80 transition-colors';
+            });
+            
+            if (state.viewportAutoFit) {
+                viewportModeBadge.textContent = `Auto-Fit (${state.viewportWidth}px max)`;
+            } else if (state.viewportHeight > 0) {
+                viewportModeBadge.textContent = `Fixed ${state.viewportWidth}×${state.viewportHeight}`;
+            } else {
+                viewportModeBadge.textContent = `Fixed Width ${state.viewportWidth}px`;
+            }
+        }
+        
+        vpPresetBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const preset = btn.getAttribute('data-vp-preset');
+                if (preset === 'auto') {
+                    state.viewportAutoFit = true;
+                    state.viewportHeight = 0;
+                    vpHeightInput.value = 0;
+                    setViewportModeUI('auto');
+                } else {
+                    const [w, h] = preset.split('x').map(Number);
+                    state.viewportAutoFit = false;
+                    state.viewportWidth = w;
+                    state.viewportHeight = h;
+                    vpWidthInput.value = w;
+                    vpHeightInput.value = h;
+                    setViewportModeUI(preset);
+                }
+                scheduleSandboxRender();
+                setTimeout(fitRenderedFrameToStage, 180);
+            });
+        });
+        
+        vpWidthInput.addEventListener('input', () => {
+            const w = parseInt(vpWidthInput.value, 10);
+            if (!w || w < 64) return;
+            state.viewportWidth = Math.min(4096, w);
+            state.viewportAutoFit = false;
+            setViewportModeUI('custom');
+            scheduleSandboxRender();
+        });
+        
+        vpHeightInput.addEventListener('input', () => {
+            const h = parseInt(vpHeightInput.value, 10);
+            if (isNaN(h) || h < 0) return;
+            state.viewportHeight = Math.min(4096, h);
+            state.viewportAutoFit = false;
+            setViewportModeUI('custom');
+            scheduleSandboxRender();
+        });
+        
+        dprBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.dprScale = parseInt(btn.getAttribute('data-dpr'), 10);
+                dprBtns.forEach((b) => {
+                    const active = parseInt(b.getAttribute('data-dpr'), 10) === state.dprScale;
+                    b.className = active
+                        ? 'dpr-btn py-1 rounded-lg text-xs font-mono font-bold bg-white text-indigo-700 shadow-2xs transition-all'
+                        : 'dpr-btn py-1 rounded-lg text-xs font-mono font-semibold text-slate-600 hover:text-slate-900 transition-all';
+                });
+                updateDimensionsBadge();
+            });
+        });
+        
+        // Backdrop & Zoom Controls
+        backdropBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                backdropBtns.forEach((b) => b.classList.remove('ring-2', 'ring-indigo-600', 'ring-offset-1'));
+                btn.classList.add('ring-2', 'ring-indigo-600', 'ring-offset-1');
+                const val = btn.getAttribute('data-backdrop');
+                state.backdrop = val;
+                
+                if (val === 'checker') {
+                    previewStage.style.backgroundColor = '';
+                    previewStage.classList.add('bg-checkerboard-light');
+                } else {
+                    previewStage.classList.remove('bg-checkerboard-light');
+                    previewStage.style.backgroundColor = val;
+                }
+            });
+        });
+        
+        zoomOutBtn.addEventListener('click', () => {
+            state.zoom = Math.max(0.2, Number((state.zoom - 0.15).toFixed(2)));
+            applyPreviewZoom();
+        });
+        
+        zoomInBtn.addEventListener('click', () => {
+            state.zoom = Math.min(4, Number((state.zoom + 0.15).toFixed(2)));
+            applyPreviewZoom();
+        });
+        
+        zoomResetBtn.addEventListener('click', () => {
+            state.zoom = 1;
+            applyPreviewZoom();
+        });
+        
+        zoomFitBtn.addEventListener('click', fitRenderedFrameToStage);
+        
+        // =====================================================================
+        // 6. PURE CLIENT-SIDE SVG FOREIGNOBJECT + CANVAS RASTERIZER
+        // =====================================================================
+        async function captureHtmlElementToCanvas() {
+            const iDoc = renderSandboxIframe.contentDocument;
+            const captureRoot = iDoc?.getElementById('capture-root');
+            if (!iDoc || !captureRoot) {
+                throw new Error('Sandbox frame is not ready yet.');
+            }
+            
+            if (iDoc.fonts && iDoc.fonts.ready) {
+                try {
+                    await iDoc.fonts.ready;
+                } catch (_) {
+                    // Proceed even if a remote font fails offline
+                }
+            }
+            
+            const rect = captureRoot.getBoundingClientRect();
+            const logicalW = Math.max(64, Math.ceil(rect.width || state.renderedWidth || 460));
+            const logicalH = Math.max(40, Math.ceil(rect.height || state.renderedHeight || 240));
+            const scale = state.dprScale;
+            
+            const clone = captureRoot.cloneNode(true);
+            clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+            
+            const styleTags = Array.from(iDoc.querySelectorAll('style'))
+                .map((s) => s.textContent || '')
+                .join('\n');
+                
+            const serializer = new XMLSerializer();
+            const serializedNode = serializer.serializeToString(clone);
+            
+            const foreignObjectSvg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${logicalW}" height="${logicalH}" viewBox="0 0 ${logicalW} ${logicalH}">
+  <foreignObject x="0" y="0" width="${logicalW}" height="${logicalH}">
+    <div xmlns="http://www.w3.org/1999/xhtml" style="width:${logicalW}px;height:${logicalH}px;margin:0;padding:0;box-sizing:border-box;">
+      <style>${styleTags}</style>
+      ${serializedNode}
+    </div>
+  </foreignObject>
+</svg>`;
+
+            const svgBlob = new Blob([foreignObjectSvg], { type: 'image/svg+xml;charset=utf-8' });
+            const svgUrl = URL.createObjectURL(svgBlob);
+            
+            try {
+                const img = await new Promise((resolve, reject) => {
+                    const image = new Image();
+                    image.onload = () => resolve(image);
+                    image.onerror = () => reject(new Error('SVG foreignObject rasterization failed (possible external image CORS restriction or invalid XML tag).'));
+                    image.src = svgUrl;
+                });
+                
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(logicalW * scale);
+                canvas.height = Math.round(logicalH * scale);
+                
+                const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                
+                if (state.imgFormat === 'jpeg') {
+                    ctx.fillStyle = state.jpegMatte || '#ffffff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                } else {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                }
+                
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                return canvas;
+            } finally {
+                URL.revokeObjectURL(svgUrl);
+            }
+        }
+        
+        function canvasToBlobAndDataUrl(canvas) {
+            const mimeMap = {
+                png: 'image/png',
+                webp: 'image/webp',
+                jpeg: 'image/jpeg'
+            };
+            const mime = mimeMap[state.imgFormat] || 'image/png';
+            const quality = ['webp', 'jpeg'].includes(state.imgFormat) ? state.imgQuality : undefined;
+            const dataUrl = canvas.toDataURL(mime, quality);
+            
+            return new Promise((resolve, reject) => {
+                canvas.toBlob(
+                    (blob) => {
+                        if (!blob) {
+                            reject(new Error(`Unable to encode ${state.imgFormat.toUpperCase()} output.`));
+                        } else {
+                            resolve({ blob, dataUrl, mime });
+                        }
+                    },
+                    mime,
+                    quality
+                );
+            });
+        }
+        
+        // =====================================================================
+        // 7. EXPORT FORMAT CONTROLS, DOWNLOAD & CLIPBOARD ACTIONS
+        // =====================================================================
+        function updateExportFormatUI() {
+            const fmt = state.imgFormat;
+            exportExtLabel.textContent = `.${fmt === 'jpeg' ? 'jpg' : fmt}`;
+            downloadImageLabel.textContent = `Download ${fmt.toUpperCase()} Image`;
+            
+            imgFmtBtns.forEach((btn) => {
+                const active = btn.getAttribute('data-img-format') === fmt;
+                btn.className = active
+                    ? 'img-fmt-btn py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-2xs transition-all'
+                    : 'img-fmt-btn py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all';
+            });
+            
+            const showOpts = fmt === 'webp' || fmt === 'jpeg';
+            formatOptionsBox.classList.toggle('hidden', !showOpts);
+            formatOptionsBox.classList.toggle('flex', showOpts);
+            qualitySliderRow.classList.toggle('hidden', !showOpts);
+            jpegMatteRow.classList.toggle('hidden', fmt !== 'jpeg');
+            
+            updateDimensionsBadge();
+        }
+        
+        imgFmtBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.imgFormat = btn.getAttribute('data-img-format');
+                updateExportFormatUI();
+            });
+        });
+        
+        imgQualitySlider.addEventListener('input', () => {
+            const pct = parseInt(imgQualitySlider.value, 10);
+            state.imgQuality = pct / 100;
+            imgQualityValue.textContent = `${pct}%`;
+        });
+        
+        jpegMatteColor.addEventListener('input', (e) => {
+            state.jpegMatte = e.target.value;
+            jpegMatteHex.textContent = e.target.value.toUpperCase();
+        });
+        
+        downloadImageBtn.addEventListener('click', async () => {
+            try {
+                const canvas = await captureHtmlElementToCanvas();
+                const { blob } = await canvasToBlobAndDataUrl(canvas);
+                const rawName = (exportFilenameInput.value || 'studio-render').trim().replace(/[^a-zA-Z0-9._-]/g, '-') || 'studio-render';
+                const ext = state.imgFormat === 'jpeg' ? 'jpg' : state.imgFormat;
+                const fullName = rawName.toLowerCase().endsWith(`.${ext}`) ? rawName : `${rawName}.${ext}`;
+                
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fullName;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1200);
+                
+                showToast('Downloaded', `Saved ${fullName} (${canvas.width}×${canvas.height}px)`);
+            } catch (err) {
+                setDiagnosticStatus(err?.message || 'Capture failed.', 'error');
+                showToast('Export Failed', err?.message || 'Could not render HTML to image.', 'error');
+            }
+        });
+        
+        copyImageBtn.addEventListener('click', async () => {
+            try {
+                const canvas = await captureHtmlElementToCanvas();
+                const pngBlob = await new Promise((resolve, reject) => {
+                    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Failed to create PNG image blob.'))), 'image/png');
+                });
+                
+                if (navigator.clipboard && typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+                    const item = new ClipboardItem({ 'image/png': pngBlob });
+                    await navigator.clipboard.write([item]);
+                    showToast('Image Copied', `Copied ${canvas.width}×${canvas.height}px PNG image to clipboard.`);
+                } else {
+                    showToast('Clipboard Image Unsupported', 'Your browser does not support writing images to clipboard; use Download instead.', 'error');
+                }
+            } catch (err) {
+                setDiagnosticStatus(err?.message || 'Clipboard image copy failed.', 'error');
+                showToast('Copy Image Failed', err?.message || 'Unable to copy image to clipboard.', 'error');
+            }
+        });
+        
+        copyDataurlBtn.addEventListener('click', async () => {
+            try {
+                const canvas = await captureHtmlElementToCanvas();
+                const { dataUrl } = await canvasToBlobAndDataUrl(canvas);
+                copyStringFallback(
+                    dataUrl,
+                    'Data URL Copied',
+                    `Copied ${state.imgFormat.toUpperCase()} Data URL (${dataUrl.length.toLocaleString()} chars).`
+                );
+            } catch (err) {
+                setDiagnosticStatus(err?.message || 'Data URL generation failed.', 'error');
+                showToast('Data URL Failed', err?.message || 'Could not generate Data URL.', 'error');
+            }
+        });
+        
+        // =====================================================================
+        // 8. PRESETS & RESET INITIALIZATION
+        // =====================================================================
+        function applyPreset(presetKey) {
+            const preset = HTML_PRESETS[presetKey];
+            if (!preset) return;
+            
+            presetPills.forEach((pill) => {
+                const active = pill.getAttribute('data-preset') === presetKey;
+                pill.className = active
+                    ? 'preset-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-colors'
+                    : 'preset-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200/80 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-colors';
+            });
+            
+            exportFilenameInput.value = preset.filename;
+            htmlCodeInput.value = preset.html;
+            updateHtmlEditorMeta();
+            
+            if (preset.height > 0) {
+                state.viewportAutoFit = false;
+                state.viewportWidth = preset.width;
+                state.viewportHeight = preset.height;
+                vpWidthInput.value = preset.width;
+                vpHeightInput.value = preset.height;
+                setViewportModeUI(`${preset.width}x${preset.height}`);
+            } else {
+                state.viewportAutoFit = true;
+                state.viewportWidth = preset.width;
+                state.viewportHeight = 0;
+                vpWidthInput.value = preset.width;
+                vpHeightInput.value = 0;
+                setViewportModeUI('auto');
+            }
+            
+            renderSandboxNow();
+            setTimeout(fitRenderedFrameToStage, 180);
+        }
+        
+        presetPills.forEach((pill) => {
+            pill.addEventListener('click', () => {
+                applyPreset(pill.getAttribute('data-preset'));
+            });
+        });
+        
+        resetStudioBtn.addEventListener('click', () => {
+            extraCssInput.value = '';
+            state.dprScale = 2;
+            state.imgFormat = 'png';
+            state.imgQuality = 0.92;
+            state.jpegMatte = '#ffffff';
+            imgQualitySlider.value = 92;
+            imgQualityValue.textContent = '92%';
+            jpegMatteColor.value = '#ffffff';
+            jpegMatteHex.textContent = '#FFFFFF';
+            
+            dprBtns.forEach((b) => {
+                const active = parseInt(b.getAttribute('data-dpr'), 10) === 2;
+                b.className = active
+                    ? 'dpr-btn py-1 rounded-lg text-xs font-mono font-bold bg-white text-indigo-700 shadow-2xs transition-all'
+                    : 'dpr-btn py-1 rounded-lg text-xs font-mono font-semibold text-slate-600 hover:text-slate-900 transition-all';
+            });
+            
+            updateExportFormatUI();
+            applyPreset('pricing');
+            showToast('Studio Reset', 'Restored default pricing card preset and studio settings.');
+        });
+        
+        // Boot StudioRender
+        updateExportFormatUI();
+        applyPreset('pricing');
+    </script>
+</body>
+</html>
