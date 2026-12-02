@@ -419,6 +419,107 @@
   //:
   
   
+        create.system   = function({txt,status=true}){
+        
+              var node                          = ui.system.cloneNode(true);
+              
+              node.onclick                      = click;
+              node.onmouseenter                 = me;
+              node.onmouseleave                 = ml;
+              
+              var icons                         = $(node,'.icons');
+              
+              var content                       = $(node,'.content');
+              var html                          = md.render(txt);
+              content.innerHTML                 = html;
+              
+              $(node,'[type=checkbox]').checked       = status;
+              
+              add(node);
+              
+              var id    = list.add.system({content:txt,node,status});
+              
+              return {id,node};
+              
+              
+              function click(){
+              
+                    if(e.target.classList.contains('edit')){
+                          edit();
+                    }
+                    if(e.target.classList.contains('consolidate')){
+                          var o     = list.find(o=>o.id===id);
+                          var txt   = o.content;
+                          server.consolidate.message(txt);
+                    }
+                    if(e.target.classList.contains('remove')){
+                          var index   = list.findIndex(o=>o.id===id);
+                          list.splice(index,1);
+                          node.remove();
+                    }
+                    
+              }//click
+              
+              
+              function me(){
+              
+                    icons.style.display   = '';
+                    
+              }//me
+              
+              
+              funciton ml(){
+              
+                    icons.style.display   = 'none';
+                    
+              }//ml
+              
+              
+              function kd(e){
+              
+                    if(e.key=='Enter' && e.ctrlKey){
+                          edit_complete();
+                          e.preventDefault();
+                    }
+                    
+              }//kd
+              
+              
+              function edit(){
+              
+                    if(content.hasAttribute('contenteditable')){
+                          edit_complete();
+                          return;
+                    }
+                    
+                    content.setAttribute('contenteditable','plaintext-only');
+                    var o                             = list.find(o=>o.id===id);
+                    content.textContent               = o.content;
+                    content.style.whiteSpace          = 'pre';
+                    node.onkeydown                    = kd;
+                    node.focus();
+                    
+              }//edit
+              
+              
+              function edit_complete(){
+              
+                    var txt                         = content.textContent;
+                    var o                           = list.find(o=>o.id===id);
+                    o.content                       = txt;
+                    
+                    var html                        = md.render(txt);
+                    content.innerHTML               = html;
+                    content.style.whiteSpace        = '';
+                    node.onkeydown                  = null;
+                    content.removeAttribute('contenteditable');
+                    
+              }//complete
+              
+        }//system
+        
+        
+        
         create.user   = function({txt,status=true}){
                                                                                 //console.log(txt);
                                                                                 
