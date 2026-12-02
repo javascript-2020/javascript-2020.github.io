@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StudioView — Client-Side Image Viewport &amp; Inspector</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter & JetBrains Mono Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        /* Crisp Light-Mode Studio Transparency Checkerboard */
+        .bg-checkerboard-light {
+            background-color: #f8fafc;
+            background-image:
+                linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+                linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+        
+        /* Light-Mode Range Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #e2e8f0;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #4f46e5;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35), 0 0 0 1px rgba(79, 70, 229, 0.2);
+            margin-top: -6px;
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+            background: #4338ca;
+        }
+        
+        input[type="range"]::-moz-range-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #e2e8f0;
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #4f46e5;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35);
+        }
+        
+        /* Synchronized Editor & Custom Scrollbar */
+        .studio-scroll::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .studio-scroll::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+        .studio-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+            border: 2px solid #f8fafc;
+        }
+        .studio-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        
+        /* Crisp pixel rendering at high zoom for inspecting tiny icons or pixels */
+        .pixelated-inspect {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+    <!-- Top Sticky Header -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+        <div class="max-w-[1520px] w-full mx-auto px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/25 shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-lg font-extrabold tracking-tight text-slate-900">StudioView</span>
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            100% Client-Side • Any Resolution
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5">Scrollable &amp; Pannable High-Precision Image Viewport</p>
+                </div>
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Samples:</span>
+                <button type="button" data-sample="tiny-icon" class="sample-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition cursor-pointer">32×32 Icon</button>
+                <button type="button" data-sample="grid-poster" class="sample-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-600 border border-indigo-200 transition cursor-pointer">2400×1600 Grid</button>
+                <button type="button" data-sample="alpha-badge" class="sample-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition cursor-pointer">Alpha Badge</button>
+                <span class="w-px h-4 bg-slate-200 mx-1"></span>
+                <button id="fit-header-btn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition cursor-pointer">Fit Viewport</button>
+            </div>
+        </div>
+    </header>
+    
+    <input type="file" id="file-input" accept="image/*" class="hidden" />
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+    
+    <!-- Main Studio Workspace -->
+    <main class="flex-1 max-w-[1520px] w-full mx-auto px-5 py-6 grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-6 items-start">
+        <!-- Left Sidebar: Source Loader & Image Specs -->
+        <aside class="flex flex-col gap-5 min-w-0">
+            <!-- Image Loader Card -->
+            <div class="bg-white border border-slate-200 rounded-3xl shadow-sm p-5 flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-2">
+                    <h1 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Load Image</h1>
+                    <span id="format-badge" class="px-2.5 py-0.5 rounded-lg font-mono text-[11px] font-bold bg-indigo-50 text-indigo-600 border border-indigo-200">PNG</span>
+                </div>
+                
+                <div id="drop-zone" class="border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-2xl bg-slate-50 p-4 flex flex-col gap-3 cursor-pointer transition">
+                    <div class="min-w-0">
+                        <div id="file-name" class="font-mono text-xs font-bold text-slate-900 truncate">grid-poster-2400x1600.png</div>
+                        <div id="file-hint" class="text-xs text-slate-500 mt-0.5">Drop any image, pick file, or press Ctrl/Cmd+V</div>
+                    </div>
+                    <button id="choose-file-btn" type="button" class="w-full py-2.5 px-3.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer">Choose Image File</button>
+                </div>
+            </div>
+            
+            <!-- Live Readouts & Navigation Hints Card -->
+            <div class="bg-white border border-slate-200 rounded-3xl shadow-sm p-5 flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Viewport Readout</h2>
+                    <span id="live-zoom-pill" class="px-2.5 py-0.5 rounded-lg font-mono text-[11px] font-bold bg-indigo-50 text-indigo-600 border border-indigo-200">100%</span>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3">
+                        <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Natural Size</span>
+                        <span id="meta-natural" class="block mt-1 font-mono text-xs font-extrabold text-slate-900">2400 × 1600</span>
+                    </div>
+                    <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3">
+                        <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Rendered Size</span>
+                        <span id="meta-rendered" class="block mt-1 font-mono text-xs font-extrabold text-slate-900">2400 × 1600</span>
+                    </div>
+                    <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3">
+                        <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">File Size</span>
+                        <span id="meta-filesize" class="block mt-1 font-mono text-xs font-extrabold text-slate-900">—</span>
+                    </div>
+                    <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3">
+                        <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Aspect Ratio</span>
+                        <span id="meta-ratio" class="block mt-1 font-mono text-xs font-extrabold text-slate-900">3:2</span>
+                    </div>
+                </div>
+                
+                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-600 flex flex-col gap-1.5">
+                    <div class="font-bold text-slate-800">Navigation Controls</div>
+                    <div>• <span class="font-mono font-semibold text-slate-800">Scrollbars</span> or <span class="font-mono font-semibold text-slate-800">Drag</span> to pan across large images</div>
+                    <div>• <span class="font-mono font-semibold text-slate-800">Space + Drag</span> pans smoothly from anywhere</div>
+                    <div>• <span class="font-mono font-semibold text-slate-800">Mouse Wheel</span> zooms smoothly toward cursor</div>
+                </div>
+            </div>
+        </aside>
+        
+        <!-- Right Main Stage: Zoom Toolbar + Dedicated Scrollable/Pannable Viewport -->
+        <section class="bg-white border border-slate-200 rounded-3xl shadow-sm p-4 sm:p-5 flex flex-col gap-4 min-w-0">
+            <!-- Toolbar -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button id="zoom-out-btn" type="button" title="Zoom Out (−)" class="h-9 w-9 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 border border-slate-200 font-mono text-sm font-extrabold text-slate-800 flex items-center justify-center transition cursor-pointer">−</button>
+                    <button id="zoom-in-btn" type="button" title="Zoom In (+)" class="h-9 w-9 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 border border-slate-200 font-mono text-sm font-extrabold text-slate-800 flex items-center justify-center transition cursor-pointer">+</button>
+                    <button id="fit-btn" type="button" class="h-9 px-3 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-200 font-mono text-xs font-bold hover:bg-indigo-100 transition cursor-pointer">Fit</button>
+                    <button id="actual-100-btn" type="button" class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 border border-slate-200 font-mono text-xs font-bold text-slate-700 transition cursor-pointer">100%</button>
+                </div>
+                
+                <!-- Zoom Slider -->
+                <div class="flex items-center gap-2.5 flex-1 min-w-[180px] max-w-[280px]">
+                    <span class="text-[11px] font-bold text-slate-500 whitespace-nowrap">Zoom</span>
+                    <input id="zoom-slider" type="range" min="5" max="1600" value="100" step="1" class="flex-1" aria-label="Zoom Percentage" />
+                    <span id="zoom-readout" class="px-2.5 py-1 rounded-lg font-mono text-xs font-bold bg-indigo-50 text-indigo-600 border border-indigo-200 min-w-[60px] text-center">100%</span>
+                </div>
+                
+                <!-- Transparency Checkerboard Toggle -->
+                <button id="checker-toggle-btn" type="button" aria-pressed="true" class="h-9 px-3.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-2 hover:bg-indigo-100 transition cursor-pointer">
+                    <span class="w-4 h-4 rounded border border-slate-300 bg-checkerboard-light inline-block shrink-0"></span>
+                    <span id="checker-label">Checkerboard: ON</span>
+                </button>
+            </div>
+            
+            <!-- Dedicated Scrollable & Pannable Viewport -->
+            <!-- Uses an explicit scroll spacer sized to exact scaled width/height so both native scrollbars AND drag panning work seamlessly for any image size. -->
+            <div id="viewport" class="relative w-full h-[65vh] min-h-[420px] max-h-[820px] rounded-2xl border border-slate-200 bg-checkerboard-light studio-scroll overflow-auto select-none cursor-grab">
+                <div id="scroll-spacer" class="relative min-w-full min-h-full flex items-center justify-center p-8">
+                    <div id="canvas-frame" class="relative shrink-0 rounded-xl shadow-md border border-slate-200/80 bg-white/40 overflow-hidden">
+                        <img id="viewer-img" alt="Image Viewport Preview" class="block max-w-none max-h-none pointer-events-none select-none" />
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Bottom Status & Dimension Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-50 border border-slate-200 px-4 py-2.5 text-xs text-slate-600">
+                <div id="status-message" class="font-medium text-slate-700">Ready. Drag to pan, scroll to move, or use the wheel/slider to zoom.</div>
+                <div class="font-mono text-[11px] font-bold text-slate-500">
+                    Dims: <span id="footer-dims" class="text-slate-900">2400×1600</span> • Zoom: <span id="footer-zoom" class="text-indigo-600">100%</span>
+                </div>
+            </div>
+        </section>
+    </main>
+    
+    <footer class="border-t border-slate-200 bg-white py-4 px-5 text-center text-xs text-slate-500">
+        StudioView • 100% Client-Side Image Viewport • Zero Server Uploads
+    </footer>
+    
+    <script>
+        // =====================================================================
+        // 1. BUILT-IN OFFLINE SAMPLES (TINY ICON, LARGE GRID, TRANSPARENT BADGE)
+        // =====================================================================
+        function createTinyIconSample() {
+            return new Promise((resolve) => {
+                const c = document.createElement('canvas');
+                c.width = 32;
+                c.height = 32;
+                const ctx = c.getContext('2d');
+                ctx.clearRect(0, 0, 32, 32);
+                
+                // Crisp 32x32 pixel-art style studio emblem
+                ctx.fillStyle = '#4f46e5';
+                ctx.fillRect(4, 4, 24, 24);
+                ctx.fillStyle = '#a5b4fc';
+                ctx.fillRect(8, 8, 16, 4);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(10, 14, 4, 10);
+                ctx.fillRect(18, 14, 4, 6);
+                ctx.fillStyle = '#34d399';
+                ctx.fillRect(18, 21, 4, 3);
+                
+                c.toBlob((blob) => resolve({ name: 'tiny-icon-32x32.png', blob }), 'image/png');
+            });
+        }
+        
+        function createLargeGridSample() {
+            return new Promise((resolve) => {
+                const c = document.createElement('canvas');
+                c.width = 2400;
+                c.height = 1600;
+                const ctx = c.getContext('2d');
+                
+                const bg = ctx.createLinearGradient(0, 0, 2400, 1600);
+                bg.addColorStop(0, '#eef2ff');
+                bg.addColorStop(0.5, '#f8fafc');
+                bg.addColorStop(1, '#ede9fe');
+                ctx.fillStyle = bg;
+                ctx.fillRect(0, 0, 2400, 1600);
+                
+                // Fine 100px grid + major 400px coordinate markers for pan/zoom inspection
+                ctx.strokeStyle = 'rgba(99, 102, 241, 0.16)';
+                ctx.lineWidth = 2;
+                for (let x = 0; x <= 2400; x += 100) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, 1600);
+                    ctx.stroke();
+                }
+                for (let y = 0; y <= 1600; y += 100) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(2400, y);
+                    ctx.stroke();
+                }
+                
+                ctx.font = 'bold 28px "JetBrains Mono", monospace';
+                for (let x = 0; x < 2400; x += 400) {
+                    for (let y = 0; y < 1600; y += 400) {
+                        const cellIdx = ((x / 400) + (y / 400) * 6);
+                        ctx.fillStyle = cellIdx % 2 === 0 ? 'rgba(79, 70, 229, 0.12)' : 'rgba(124, 58, 237, 0.10)';
+                        ctx.fillRect(x + 12, y + 12, 376, 376);
+                        
+                        ctx.fillStyle = '#312e81';
+                        ctx.fillText(`(${x},${y})`, x + 28, y + 54);
+                    }
+                }
+                
+                c.toBlob((blob) => resolve({ name: 'grid-poster-2400x1600.png', blob }), 'image/png');
+            });
+        }
+        
+        function createAlphaBadgeSample() {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <defs>
+    <linearGradient id="badgeGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+  </defs>
+  <circle cx="400" cy="400" r="320" fill="url(#badgeGrad)"/>
+  <circle cx="400" cy="400" r="265" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="8" stroke-dasharray="18 14"/>
+  <polygon points="400,190 565,515 235,515" fill="#ffffff"/>
+  <circle cx="400" cy="405" r="56" fill="#4f46e5"/>
+</svg>`;
+            return {
+                name: 'transparent-badge-800x800.svg',
+                blob: new Blob([svg], { type: 'image/svg+xml' })
+            };
+        }
+        
+        // =====================================================================
+        // 2. VIEWPORT STATE & HELPERS
+        // =====================================================================
+        const state = {
+            name: 'grid-poster-2400x1600.png',
+            mime: 'image/png',
+            bytes: 0,
+            naturalWidth: 2400,
+            naturalHeight: 1600,
+            dataUrl: '',
+            
+            zoom: 1, // 0.05 to 16.0 (5% to 1600%)
+            checkerboard: true,
+            
+            isDragging: false,
+            spaceHeld: false,
+            dragStartX: 0,
+            dragStartY: 0,
+            scrollStartLeft: 0,
+            scrollStartTop: 0
+        };
+        
+        const $ = (id) => document.getElementById(id);
+        
+        function showToast(title, message, isError = false) {
+            const container = $('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto rounded-2xl px-4 py-3 text-xs shadow-lg transition-all duration-200 ${
+                isError
+                    ? 'bg-rose-50 text-rose-800 border border-rose-200'
+                    : 'bg-slate-900 text-white'
+            }`;
+            const t = document.createElement('div');
+            t.className = 'font-bold';
+            t.textContent = title;
+            const m = document.createElement('div');
+            m.className = 'opacity-90 mt-0.5';
+            m.textContent = message;
+            toast.appendChild(t);
+            toast.appendChild(m);
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-1');
+                setTimeout(() => toast.remove(), 200);
+            }, 2500);
+        }
+        
+        function formatBytes(bytes) {
+            if (!bytes || bytes <= 0) return '0 B';
+            if (bytes < 1024) return `${bytes} B`;
+            const kb = bytes / 1024;
+            if (kb < 1024) return `${kb.toFixed(1)} KB`;
+            return `${(kb / 1024).toFixed(2)} MB`;
+        }
+        
+        function gcd(a, b) {
+            let x = Math.abs(Math.round(a));
+            let y = Math.abs(Math.round(b));
+            while (y !== 0) {
+                const t = y;
+                y = x % y;
+                x = t;
+            }
+            return x || 1;
+        }
+        
+        function formatAspectRatio(w, h) {
+            if (!w || !h) return '—';
+            const divisor = gcd(w, h);
+            const rw = Math.round(w / divisor);
+            const rh = Math.round(h / divisor);
+            if (rw <= 32 && rh <= 32) return `${rw}:${rh}`;
+            return (w / h).toFixed(2) + ':1';
+        }
+        
+        function readBlobAsDataUrl(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ''));
+                reader.onerror = () => reject(new Error('Failed to read image file.'));
+                reader.readAsDataURL(blob);
+            });
+        }
+        
+        function setStatus(text) {
+            const el = $('status-message');
+            if (el) el.textContent = text;
+        }
+        
+        // =====================================================================
+        // 3. ZOOM, SCROLL & PAN ENGINE (WORKS FOR ANY IMAGE DIMENSIONS)
+        // =====================================================================
+        function clampZoom(z) {
+            return Math.max(0.05, Math.min(16, Number(z)));
+        }
+        
+        function applyViewportLayout(anchorClientX = null, anchorClientY = null) {
+            const viewport = $('viewport');
+            const spacer = $('scroll-spacer');
+            const frame = $('canvas-frame');
+            const img = $('viewer-img');
+            
+            const oldScaledW = Math.max(1, state.naturalWidth * state.zoom);
+            const oldScaledH = Math.max(1, state.naturalHeight * state.zoom);
+            
+            // Compute ratio of cursor inside content before zoom change
+            let relX = 0.5;
+            let relY = 0.5;
+            let hasAnchor = false;
+            
+            if (viewport && anchorClientX !== null && anchorClientY !== null) {
+                const vpRect = viewport.getBoundingClientRect();
+                const cursorInVpX = anchorClientX - vpRect.left;
+                const cursorInVpY = anchorClientY - vpRect.top;
+                const frameLeftInContent = frame.offsetLeft;
+                const frameTopInContent = frame.offsetTop;
+                
+                const cursorInImgX = viewport.scrollLeft + cursorInVpX - frameLeftInContent;
+                const cursorInImgY = viewport.scrollTop + cursorInVpY - frameTopInContent;
+                
+                relX = cursorInImgX / oldScaledW;
+                relY = cursorInImgY / oldScaledH;
+                hasAnchor = true;
+            }
+            
+            const newScaledW = Math.max(1, Math.round(state.naturalWidth * state.zoom));
+            const newScaledH = Math.max(1, Math.round(state.naturalHeight * state.zoom));
+            
+            frame.style.width = `${newScaledW}px`;
+            frame.style.height = `${newScaledH}px`;
+            
+            img.style.width = `${newScaledW}px`;
+            img.style.height = `${newScaledH}px`;
+            
+            // Enable crisp pixel edges when zoomed past 200% so small icons remain sharp
+            img.classList.toggle('pixelated-inspect', state.zoom >= 2);
+            
+            // Give the scrollable spacer generous room around the scaled image so scrolling/panning
+            // feels responsive for both tiny icons and massive high-res images.
+            const pad = 96;
+            spacer.style.width = `${newScaledW + pad * 2}px`;
+            spacer.style.height = `${newScaledH + pad * 2}px`;
+            
+            if (viewport && hasAnchor) {
+                const vpRect = viewport.getBoundingClientRect();
+                const cursorInVpX = anchorClientX - vpRect.left;
+                const cursorInVpY = anchorClientY - vpRect.top;
+                
+                // After DOM updates spacer/frame sizes, adjust scrollLeft/scrollTop to keep cursor anchored
+                requestAnimationFrame(() => {
+                    const targetImgX = relX * newScaledW;
+                    const targetImgY = relY * newScaledH;
+                    viewport.scrollLeft = Math.max(0, frame.offsetLeft + targetImgX - cursorInVpX);
+                    viewport.scrollTop = Math.max(0, frame.offsetTop + targetImgY - cursorInVpY);
+                });
+            }
+            
+            const pct = Math.round(state.zoom * 100);
+            $('zoom-slider').value = Math.max(5, Math.min(1600, pct));
+            $('zoom-readout').textContent = `${pct}%`;
+            $('live-zoom-pill').textContent = `${pct}%`;
+            $('footer-zoom').textContent = `${pct}%`;
+            $('meta-rendered').textContent = `${newScaledW} × ${newScaledH}`;
+            $('footer-dims').textContent = `${state.naturalWidth}×${state.naturalHeight} (view ${newScaledW}×${newScaledH})`;
+        }
+        
+        function setZoom(newZoom, anchorClientX = null, anchorClientY = null) {
+            state.zoom = clampZoom(newZoom);
+            applyViewportLayout(anchorClientX, anchorClientY);
+        }
+        
+        function fitImageToViewport() {
+            const viewport = $('viewport');
+            if (!viewport || !state.naturalWidth || !state.naturalHeight) return;
+            
+            const availW = Math.max(64, viewport.clientWidth - 80);
+            const availH = Math.max(64, viewport.clientHeight - 80);
+            const fitRatio = Math.min(availW / state.naturalWidth, availH / state.naturalHeight);
+            
+            state.zoom = clampZoom(fitRatio);
+            applyViewportLayout();
+            
+            // Center scroll position nicely after layout updates
+            requestAnimationFrame(() => {
+                viewport.scrollLeft = Math.max(0, (viewport.scrollWidth - viewport.clientWidth) / 2);
+                viewport.scrollTop = Math.max(0, (viewport.scrollHeight - viewport.clientHeight) / 2);
+            });
+        }
+        
+        function centerViewportScroll() {
+            const viewport = $('viewport');
+            if (!viewport) return;
+            requestAnimationFrame(() => {
+                viewport.scrollLeft = Math.max(0, (viewport.scrollWidth - viewport.clientWidth) / 2);
+                viewport.scrollTop = Math.max(0, (viewport.scrollHeight - viewport.clientHeight) / 2);
+            });
+        }
+        
+        // =====================================================================
+        // 4. IMAGE LOADING & SAMPLES
+        // =====================================================================
+        async function loadImageFromBlob(blob, fileName) {
+            if (!blob) return;
+            const dataUrl = await readBlobAsDataUrl(blob);
+            
+            const img = await new Promise((resolve, reject) => {
+                const el = new Image();
+                el.onload = () => resolve(el);
+                el.onerror = () => reject(new Error('Could not decode image file.'));
+                el.src = dataUrl;
+            });
+            
+            state.name = fileName || 'image';
+            state.mime = blob.type || (dataUrl.match(/^data:([^;]+);/)?.[1] || 'image/png');
+            state.bytes = blob.size || 0;
+            state.naturalWidth = img.naturalWidth || img.width || 512;
+            state.naturalHeight = img.naturalHeight || img.height || 512;
+            state.dataUrl = dataUrl;
+            
+            $('viewer-img').src = dataUrl;
+            $('viewer-img').alt = state.name;
+            
+            $('file-name').textContent = state.name;
+            $('format-badge').textContent = (state.mime.split('/')[1] || 'IMG')
+                .toUpperCase()
+                .replace('SVG+XML', 'SVG');
+            $('file-hint').textContent = `${state.naturalWidth} × ${state.naturalHeight} px • ${formatBytes(state.bytes)}`;
+            
+            $('meta-natural').textContent = `${state.naturalWidth} × ${state.naturalHeight}`;
+            $('meta-filesize').textContent = formatBytes(state.bytes);
+            $('meta-ratio').textContent = formatAspectRatio(state.naturalWidth, state.naturalHeight);
+            
+            // For very tiny images (< 160px), start at 400% so details are immediately clear;
+            // for larger images, fit cleanly inside the viewport.
+            if (Math.max(state.naturalWidth, state.naturalHeight) <= 128) {
+                setZoom(4);
+                centerViewportScroll();
+            } else {
+                fitImageToViewport();
+            }
+            
+            setStatus(`Viewing "${state.name}" (${state.naturalWidth}×${state.naturalHeight} px).`);
+        }
+        
+        async function loadSample(sampleKey) {
+            document.querySelectorAll('.sample-btn').forEach((btn) => {
+                const active = btn.getAttribute('data-sample') === sampleKey;
+                btn.className = `sample-btn px-3 py-1.5 rounded-xl text-xs transition cursor-pointer ${
+                    active
+                        ? 'font-bold bg-indigo-50 text-indigo-600 border border-indigo-200'
+                        : 'font-semibold bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600'
+                }`;
+            });
+            
+            if (sampleKey === 'tiny-icon') {
+                const s = await createTinyIconSample();
+                await loadImageFromBlob(s.blob, s.name);
+            } else if (sampleKey === 'alpha-badge') {
+                const s = createAlphaBadgeSample();
+                await loadImageFromBlob(s.blob, s.name);
+            } else {
+                const s = await createLargeGridSample();
+                await loadImageFromBlob(s.blob, s.name);
+            }
+        }
+        
+        // =====================================================================
+        // 5. EVENT LISTENERS (ZOOM, WHEEL, DRAG/SPACE PAN, FILE/PASTE/DROP)
+        // =====================================================================
+        document.querySelectorAll('.sample-btn').forEach((btn) => {
+            btn.addEventListener('click', () => loadSample(btn.getAttribute('data-sample')));
+        });
+        
+        $('fit-btn').addEventListener('click', fitImageToViewport);
+        $('fit-header-btn').addEventListener('click', fitImageToViewport);
+        
+        $('actual-100-btn').addEventListener('click', () => {
+            setZoom(1);
+            centerViewportScroll();
+        });
+        
+        $('zoom-out-btn').addEventListener('click', () => {
+            setZoom(state.zoom / 1.25);
+        });
+        
+        $('zoom-in-btn').addEventListener('click', () => {
+            setZoom(state.zoom * 1.25);
+        });
+        
+        $('zoom-slider').addEventListener('input', (e) => {
+            const pct = parseInt(e.target.value, 10) || 100;
+            setZoom(pct / 100);
+        });
+        
+        // Transparency checkerboard toggle
+        $('checker-toggle-btn').addEventListener('click', () => {
+            state.checkerboard = !state.checkerboard;
+            const viewport = $('viewport');
+            const btn = $('checker-toggle-btn');
+            const label = $('checker-label');
+            
+            btn.setAttribute('aria-pressed', String(state.checkerboard));
+            if (state.checkerboard) {
+                viewport.classList.add('bg-checkerboard-light');
+                viewport.style.backgroundColor = '';
+                btn.className = 'h-9 px-3.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-2 hover:bg-indigo-100 transition cursor-pointer';
+                label.textContent = 'Checkerboard: ON';
+            } else {
+                viewport.classList.remove('bg-checkerboard-light');
+                viewport.style.backgroundColor = '#ffffff';
+                btn.className = 'h-9 px-3.5 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-2 hover:bg-slate-200 transition cursor-pointer';
+                label.textContent = 'Checkerboard: OFF';
+            }
+        });
+        
+        // Mouse wheel zoom toward cursor inside viewport
+        $('viewport').addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+            setZoom(state.zoom * factor, e.clientX, e.clientY);
+        }, { passive: false });
+        
+        // Drag-to-pan (works directly on viewport and also when Spacebar is held)
+        const viewportEl = $('viewport');
+        viewportEl.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            state.isDragging = true;
+            state.dragStartX = e.clientX;
+            state.dragStartY = e.clientY;
+            state.scrollStartLeft = viewportEl.scrollLeft;
+            state.scrollStartTop = viewportEl.scrollTop;
+            viewportEl.classList.remove('cursor-grab');
+            viewportEl.classList.add('cursor-grabbing');
+        });
+        
+        window.addEventListener('mousemove', (e) => {
+            if (!state.isDragging) return;
+            const dx = e.clientX - state.dragStartX;
+            const dy = e.clientY - state.dragStartY;
+            viewportEl.scrollLeft = state.scrollStartLeft - dx;
+            viewportEl.scrollTop = state.scrollStartTop - dy;
+        });
+        
+        window.addEventListener('mouseup', () => {
+            if (!state.isDragging) return;
+            state.isDragging = false;
+            viewportEl.classList.remove('cursor-grabbing');
+            viewportEl.classList.add('cursor-grab');
+        });
+        
+        // Spacebar pan mode support
+        window.addEventListener('keydown', (e) => {
+            const tag = document.activeElement?.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+            if (e.code === 'Space') {
+                state.spaceHeld = true;
+                if (!state.isDragging) viewportEl.classList.add('cursor-grab');
+            }
+        });
+        
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                state.spaceHeld = false;
+                if (!state.isDragging) viewportEl.classList.add('cursor-grab');
+            }
+        });
+        
+        // File upload, drag-and-drop & clipboard paste
+        $('choose-file-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            $('file-input').click();
+        });
+        $('drop-zone').addEventListener('click', () => $('file-input').click());
+        
+        $('file-input').addEventListener('change', async (e) => {
+            const file = e.target.files?.[0];
+            if (file) {
+                await loadImageFromBlob(file, file.name);
+                showToast('Image Loaded', `"${file.name}" opened in viewport.`);
+                $('file-input').value = '';
+            }
+        });
+        
+        $('drop-zone').addEventListener('dragover', (e) => {
+            e.preventDefault();
+            $('drop-zone').classList.add('border-indigo-500', 'bg-indigo-50/50');
+        });
+        $('drop-zone').addEventListener('dragleave', () => {
+            $('drop-zone').classList.remove('border-indigo-500', 'bg-indigo-50/50');
+        });
+        $('drop-zone').addEventListener('drop', async (e) => {
+            e.preventDefault();
+            $('drop-zone').classList.remove('border-indigo-500', 'bg-indigo-50/50');
+            const file = e.dataTransfer?.files?.[0];
+            if (file && file.type.startsWith('image/')) {
+                await loadImageFromBlob(file, file.name);
+                showToast('Image Loaded', `"${file.name}" opened in viewport.`);
+            }
+        });
+        
+        window.addEventListener('paste', async (e) => {
+            const items = e.clipboardData?.items;
+            if (!items) return;
+            for (const item of items) {
+                if (item.type && item.type.startsWith('image/')) {
+                    const blob = item.getAsFile();
+                    if (blob) {
+                        const ext = item.type.split('/')[1]?.replace('svg+xml', 'svg') || 'png';
+                        await loadImageFromBlob(blob, `pasted-image.${ext}`);
+                        showToast('Pasted Image', 'Clipboard image opened in viewport.');
+                        break;
+                    }
+                }
+            }
+        });
+        
+        // =====================================================================
+        // 6. INITIAL LOAD
+        // =====================================================================
+        loadSample('grid-poster');
+    </script>
+</body>
+</html>
