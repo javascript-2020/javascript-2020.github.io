@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudioEncode — Local Image ↔ Base64 & Data URL Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter & JetBrains Mono Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        /* Crisp Light-Mode Studio Transparency Checkerboard */
+        .bg-checkerboard-light {
+            background-color: #f8fafc;
+            background-image:
+                linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+                linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+        
+        /* Light-Mode Range Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #e2e8f0;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #4f46e5;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35), 0 0 0 1px rgba(79, 70, 229, 0.2);
+            margin-top: -6px;
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+            background: #4338ca;
+        }
+        
+        input[type="range"]::-moz-range-track {
+            height: 6px;
+            border-radius: 9999px;
+            background: #e2e8f0;
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #4f46e5;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35);
+        }
+        
+        /* Custom Scrollbar for Output & Decoder Textareas */
+        .code-scroll::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .code-scroll::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+        .code-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+            border: 2px solid #f8fafc;
+        }
+        .code-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col font-sans selection:bg-indigo-600 selection:text-white antialiased">
+
+    <!-- Top Sticky Header -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 min-h-16 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- Left: Brand Identity -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 shrink-0">
+                    <!-- Code Matrix Icon -->
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                        <span class="font-bold text-lg tracking-tight text-slate-900">StudioEncode</span>
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                            </svg>
+                            100% Client-Side • Zero Uploads
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 hidden sm:block">Local Image ↔ Base64 & Data URL Studio</p>
+                </div>
+            </div>
+            
+            <!-- Right: Sample Image Buttons & Reverse Decoder Mode Toggle -->
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <span class="hidden xl:inline text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">Samples:</span>
+                
+                <button type="button" data-sample="badge" class="sample-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-colors">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2" />
+                    </svg>
+                    <span>Brand Badge SVG</span>
+                </button>
+                
+                <button type="button" data-sample="gradient" class="sample-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200/80 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-colors">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <rect x="3" y="3" width="18" height="18" rx="4" />
+                        <circle cx="8.5" cy="8.5" r="1.5" />
+                        <path d="M21 15l-5-5L5 21" />
+                    </svg>
+                    <span>Gradient Card PNG</span>
+                </button>
+                
+                <button type="button" data-sample="pixel" class="sample-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200/80 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-colors">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <rect x="4" y="4" width="6" height="6" />
+                        <rect x="14" y="4" width="6" height="6" />
+                        <rect x="4" y="14" width="6" height="6" />
+                        <rect x="14" y="14" width="6" height="6" />
+                    </svg>
+                    <span>Pixel Avatar</span>
+                </button>
+                
+                <div class="h-4 w-px bg-slate-200 mx-0.5 hidden sm:block"></div>
+                
+                <!-- Mode Switcher: Image → Base64 vs Base64 → Image -->
+                <button id="toggle-decoder-mode-btn" type="button" aria-pressed="false"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-2xs transition-colors">
+                    <svg class="w-3.5 h-3.5 text-indigo-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+                    </svg>
+                    <span id="decoder-mode-btn-label">Base64 → Image</span>
+                </button>
+            </div>
+        </div>
+    </header>
+    
+    <!-- Hidden File Input supporting common image formats -->
+    <input type="file" id="image-file-input" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/bmp,image/avif,image/x-icon,.ico,.svg,.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif" class="hidden">
+    
+    <!-- Floating Toast Feedback Banner -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 pointer-events-none flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0"></div>
+    
+    <!-- =================================================================== -->
+    <!-- VIEW 1: IMAGE TO BASE64 & DATA URL ENCODER STUDIO                   -->
+    <!-- =================================================================== -->
+    <main id="encoder-workspace" class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    
+        <!-- =============================================================== -->
+        <!-- LEFT COLUMN: INPUT, VISUAL PREVIEW & OPTIMIZATION (5 cols)      -->
+        <!-- =============================================================== -->
+        <section class="lg:col-span-5 flex flex-col gap-6">
+        
+            <!-- Card 1: Drag-and-Drop Input & Visual Preview Stage -->
+            <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col gap-4">
+            
+                <!-- Top Preview Controls: Backdrop Switcher & Upload Button -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-0.5">Backdrop:</span>
+                        <button type="button" data-backdrop="checker" title="Transparency Checkerboard"
+                                class="backdrop-btn ring-2 ring-indigo-600 ring-offset-1 w-7 h-7 rounded-lg bg-checkerboard-light border border-slate-300 transition-all"></button>
+                        <button type="button" data-backdrop="#ffffff" title="Solid White"
+                                class="backdrop-btn w-7 h-7 rounded-lg bg-white border border-slate-300 hover:scale-105 transition-all"></button>
+                        <button type="button" data-backdrop="#0f172a" title="Dark Slate"
+                                class="backdrop-btn w-7 h-7 rounded-lg bg-slate-900 border border-slate-300 hover:scale-105 transition-all"></button>
+                    </div>
+                    
+                    <div class="flex items-center gap-1.5">
+                        <button id="browse-image-btn" type="button"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-colors">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                            </svg>
+                            <span>Upload Image</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Interactive Visual Preview & Dropzone Stage -->
+                <div id="image-dropzone" class="relative w-full h-[270px] sm:h-[300px] rounded-2xl border border-slate-200 bg-checkerboard-light overflow-hidden flex items-center justify-center p-5 group transition-all">
+                    <img id="preview-image" alt="Encoded Image Preview" class="max-w-full max-h-full object-contain rounded-lg shadow-xs transition-all duration-150">
+                    
+                    <!-- Drop Hint Overlay -->
+                    <div id="dropzone-overlay" class="hidden absolute inset-0 bg-indigo-50/95 backdrop-blur-xs border-2 border-dashed border-indigo-500 m-2 rounded-xl flex flex-col items-center justify-center text-indigo-700 pointer-events-none z-10">
+                        <svg class="w-10 h-10 mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                        </svg>
+                        <p class="font-bold text-sm">Drop any image file here</p>
+                        <p class="text-xs opacity-80 mt-0.5">PNG, JPEG, WebP, GIF, SVG, BMP, AVIF, ICO</p>
+                    </div>
+                    
+                    <!-- Bottom Metadata Overlay Pill -->
+                    <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+                        <span id="preview-mime-pill" class="px-2.5 py-1 rounded-lg bg-white/95 backdrop-blur-xs border border-slate-200/90 text-[11px] font-mono font-semibold text-slate-700 shadow-2xs truncate">
+                            image/svg+xml
+                        </span>
+                        <span id="preview-dims-pill" class="px-2.5 py-1 rounded-lg bg-white/95 backdrop-blur-xs border border-slate-200/90 text-[11px] font-mono font-semibold text-indigo-700 shadow-2xs shrink-0">
+                            400 × 400 px
+                        </span>
+                    </div>
+                </div>
+                
+                <!-- Source File Metadata Summary Row -->
+                <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+                        </svg>
+                        <span id="source-filename-label" class="font-mono font-semibold text-slate-800 truncate">studio-badge.svg</span>
+                    </div>
+                    <span class="text-[11px] text-slate-500 shrink-0">Drop file or press <kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded font-mono text-[10px]">Ctrl+V</kbd></span>
+                </div>
+            </div>
+            
+            <!-- Card 2: Original vs. Re-Encode / Optimize Pipeline -->
+            <div class="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm flex flex-col gap-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
+                        </svg>
+                        Encoding Pipeline
+                    </h2>
+                    <span id="pipeline-status-tag" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Lossless Original Bytes
+                    </span>
+                </div>
+                
+                <!-- Segmented Encoding Mode Switch -->
+                <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl border border-slate-200/80">
+                    <button type="button" data-encode-mode="original"
+                            class="encode-mode-btn py-2 px-3 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-2xs transition-all">
+                        Original File
+                    </button>
+                    <button type="button" data-encode-mode="optimize"
+                            class="encode-mode-btn py-2 px-3 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all">
+                        Re-Encode / Optimize
+                    </button>
+                </div>
+                
+                <!-- Mode A Note: Original File -->
+                <div id="original-mode-note" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 leading-relaxed">
+                    Preserves exact unmodified bytes, MIME type, animated GIF frames, and crisp vector SVG markup via <code class="font-mono text-indigo-700 bg-indigo-50 px-1 py-0.5 rounded">FileReader</code>.
+                </div>
+                
+                <!-- Mode B Controls: Re-Encode / Optimize -->
+                <div id="optimize-mode-controls" class="hidden flex-col gap-4 pt-1">
+                    <!-- Target Output Format -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Target Raster Format</label>
+                        <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+                            <button type="button" data-opt-mime="image/webp" class="opt-mime-btn py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-2xs transition-all">
+                                WebP
+                            </button>
+                            <button type="button" data-opt-mime="image/png" class="opt-mime-btn py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all">
+                                PNG
+                            </button>
+                            <button type="button" data-opt-mime="image/jpeg" class="opt-mime-btn py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all">
+                                JPEG
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Compression Quality Slider (10% - 100%, hidden for lossless PNG) -->
+                    <div id="opt-quality-group">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="opt-quality-slider" class="text-xs font-semibold text-slate-700">Compression Quality</label>
+                            <span id="opt-quality-label" class="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md">85%</span>
+                        </div>
+                        <input type="range" id="opt-quality-slider" min="10" max="100" value="85" step="1" class="w-full">
+                    </div>
+                    
+                    <!-- Max-Width Resize Selector -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-semibold text-slate-700">Max Width Scaling</span>
+                            <span id="opt-output-dims-label" class="font-mono text-[11px] font-medium text-slate-500">400 × 400 px</span>
+                        </div>
+                        <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                            <button type="button" data-max-width="0" class="max-width-btn py-1.5 rounded-lg text-[11px] font-mono font-bold bg-indigo-600 text-white transition-colors">Orig</button>
+                            <button type="button" data-max-width="1024" class="max-width-btn py-1.5 rounded-lg text-[11px] font-mono font-semibold bg-slate-100 hover:bg-indigo-50 text-slate-700 border border-slate-200/80 transition-colors">1024</button>
+                            <button type="button" data-max-width="512" class="max-width-btn py-1.5 rounded-lg text-[11px] font-mono font-semibold bg-slate-100 hover:bg-indigo-50 text-slate-700 border border-slate-200/80 transition-colors">512</button>
+                            <button type="button" data-max-width="256" class="max-width-btn py-1.5 rounded-lg text-[11px] font-mono font-semibold bg-slate-100 hover:bg-indigo-50 text-slate-700 border border-slate-200/80 transition-colors">256</button>
+                            <button type="button" data-max-width="128" class="max-width-btn py-1.5 rounded-lg text-[11px] font-mono font-semibold bg-slate-100 hover:bg-indigo-50 text-slate-700 border border-slate-200/80 transition-colors">128</button>
+                            <button type="button" data-max-width="64" class="max-width-btn py-1.5 rounded-lg text-[11px] font-mono font-semibold bg-slate-100 hover:bg-indigo-50 text-slate-700 border border-slate-200/80 transition-colors">64</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+        </section>
+        
+        <!-- =============================================================== -->
+        <!-- RIGHT COLUMN: BASE64 / DATA URL OUTPUT & EXPORT (7 cols)        -->
+        <!-- =============================================================== -->
+        <section class="lg:col-span-7 flex flex-col gap-6">
+        
+            <!-- Telemetry Dashboard Bar -->
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-2xs">
+                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Original Size</span>
+                    <span id="stat-original-size" class="font-mono text-xs sm:text-sm font-bold text-slate-900 mt-0.5 block">1.4 KB</span>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-2xs">
+                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">String Length</span>
+                    <span id="stat-char-length" class="font-mono text-xs sm:text-sm font-bold text-indigo-700 mt-0.5 block">1,924 chars</span>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-2xs">
+                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Estimated Size</span>
+                    <span id="stat-payload-size" class="font-mono text-xs sm:text-sm font-bold text-slate-900 mt-0.5 block">1.9 KB</span>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-2xs">
+                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Base64 Overhead</span>
+                    <span id="stat-overhead" class="font-mono text-xs sm:text-sm font-bold text-violet-700 mt-0.5 block">+33.4%</span>
+                </div>
+                <div class="col-span-2 sm:col-span-1 bg-white border border-slate-200 rounded-2xl p-3 shadow-2xs">
+                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Dimensions</span>
+                    <span id="stat-dimensions" class="font-mono text-xs sm:text-sm font-bold text-slate-900 mt-0.5 block">400 × 400</span>
+                </div>
+            </div>
+            
+            <!-- Main Output Studio Card -->
+            <div class="bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden flex flex-col">
+            
+                <!-- Data URL Prefix Switch & Line Wrap Formatting Bar -->
+                <div class="px-5 py-4 border-b border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-4">
+                    <!-- Include Data URL Prefix Toggle -->
+                    <label for="include-dataurl-toggle" class="inline-flex items-center gap-3 cursor-pointer select-none">
+                        <div class="relative">
+                            <input type="checkbox" id="include-dataurl-toggle" checked class="sr-only peer">
+                            <div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:bg-indigo-600 transition-colors"></div>
+                            <div class="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow-xs transition-transform peer-checked:translate-x-5"></div>
+                        </div>
+                        <div>
+                            <span class="block text-xs font-bold text-slate-900">Include Data URL Prefix</span>
+                            <code id="dataurl-prefix-preview" class="text-[11px] font-mono text-indigo-600">data:image/svg+xml;base64,</code>
+                        </div>
+                    </label>
+                    
+                    <!-- Line Wrapping Selector -->
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-0.5">Wrap:</span>
+                        <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+                            <button type="button" data-wrap="none" class="wrap-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-indigo-700 shadow-2xs transition-all">
+                                Single Line
+                            </button>
+                            <button type="button" data-wrap="76" class="wrap-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition-all">
+                                76-Char MIME
+                            </button>
+                            <button type="button" data-wrap="64" class="wrap-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition-all">
+                                64-Char PEM
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Output Snippet Tabs -->
+                <div class="px-4 py-2.5 bg-slate-50/90 border-b border-slate-200/80 flex items-center gap-1.5 overflow-x-auto">
+                    <button type="button" data-output-tab="raw" class="output-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-2xs shrink-0 transition-all">
+                        Data URL / Raw Base64
+                    </button>
+                    <button type="button" data-output-tab="html" class="output-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-indigo-50 text-slate-700 border border-slate-200/90 shrink-0 transition-all">
+                        HTML &lt;img&gt;
+                    </button>
+                    <button type="button" data-output-tab="css" class="output-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-indigo-50 text-slate-700 border border-slate-200/90 shrink-0 transition-all">
+                        CSS background-image
+                    </button>
+                    <button type="button" data-output-tab="json" class="output-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-indigo-50 text-slate-700 border border-slate-200/90 shrink-0 transition-all">
+                        JSON Payload
+                    </button>
+                    <button type="button" data-output-tab="markdown" class="output-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-indigo-50 text-slate-700 border border-slate-200/90 shrink-0 transition-all">
+                        Markdown
+                    </button>
+                </div>
+                
+                <!-- Truncation Performance Banner (Appears automatically when payload > 12,000 chars) -->
+                <div id="truncation-notice-bar" class="hidden px-5 py-2.5 bg-amber-50/90 border-b border-amber-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+                    <div class="flex items-center gap-2">
+                        <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+                        </svg>
+                        <span id="truncation-notice-text">Preview truncated for fast UI rendering (Copy & Download always use the complete string).</span>
+                    </div>
+                    <button id="toggle-full-string-btn" type="button"
+                            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 transition-colors shrink-0">
+                        Show Full String
+                    </button>
+                </div>
+                
+                <!-- Monospace Code Output Area -->
+                <div class="relative">
+                    <textarea id="encoded-output-textarea" readonly spellcheck="false"
+                              aria-label="Encoded Base64 or Data URL Output"
+                              class="w-full h-[300px] sm:h-[340px] p-5 font-mono text-xs leading-relaxed text-slate-800 bg-white resize-none focus:outline-none code-scroll break-all"></textarea>
+                </div>
+                
+                <!-- Primary Action & Export Bar -->
+                <div class="p-4 sm:p-5 bg-slate-50/80 border-t border-slate-200/80 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    <!-- Primary Copy to Clipboard Button with Inline Copied State -->
+                    <button id="copy-output-btn" type="button"
+                            class="flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-indigo-600/20 flex items-center justify-center gap-2.5 transition-all">
+                        <svg id="copy-btn-icon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+                        </svg>
+                        <span id="copy-btn-label">Copy Data URL to Clipboard</span>
+                    </button>
+                    
+                    <!-- Download .txt & .json Buttons -->
+                    <div class="flex items-center gap-2">
+                        <button id="download-txt-btn" type="button"
+                                class="flex-1 sm:flex-initial py-3.5 px-4 rounded-2xl bg-white hover:bg-indigo-50 text-slate-800 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 font-semibold text-xs shadow-2xs flex items-center justify-center gap-1.5 transition-colors">
+                            <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                            </svg>
+                            <span>Download .txt</span>
+                        </button>
+                        
+                        <button id="download-json-btn" type="button"
+                                class="flex-1 sm:flex-initial py-3.5 px-4 rounded-2xl bg-white hover:bg-indigo-50 text-slate-800 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 font-semibold text-xs shadow-2xs flex items-center justify-center gap-1.5 transition-colors">
+                            <svg class="w-4 h-4 text-violet-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                            </svg>
+                            <span>Download .json</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+        </section>
+        
+    </main>
+    
+    <!-- =================================================================== -->
+    <!-- VIEW 2: REVERSE BASE64 / DATA URL → IMAGE DECODER WORKSPACE         -->
+    <!-- =================================================================== -->
+    <section id="decoder-workspace" class="hidden flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    
+        <!-- Left Column: Paste Base64 / Data URL Input (6 cols) -->
+        <div class="lg:col-span-6 bg-white border border-slate-200 rounded-3xl shadow-sm overflow-hidden flex flex-col">
+            <div class="px-5 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <polyline points="16 18 22 12 16 6" />
+                            <polyline points="8 6 2 12 8 18" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900">Base64 / Data URL Input</h2>
+                        <p class="text-[11px] text-slate-500">Auto-detects PNG, JPEG, WebP, GIF, SVG, ICO & BMP magic bytes</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-1.5">
+                    <button id="decoder-use-current-btn" type="button"
+                            class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-colors">
+                        Load Current Encoded
+                    </button>
+                    <button id="decoder-clear-btn" type="button"
+                            class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200/80 transition-colors">
+                        Clear
+                    </button>
+                </div>
+            </div>
+            
+            <textarea id="decoder-input-textarea" spellcheck="false"
+                      placeholder="Paste any data:image/...;base64,... string or raw Base64 payload (with or without whitespace/newlines)..."
+                      class="w-full h-[360px] sm:h-[420px] p-5 font-mono text-xs leading-relaxed text-slate-800 bg-white resize-none focus:outline-none code-scroll break-all"></textarea>
+                      
+            <!-- Decoder Status Bar -->
+            <div id="decoder-status-bar" class="px-5 py-3 border-t border-slate-200/80 bg-slate-50 text-slate-600 flex items-center justify-between gap-2 text-xs">
+                <span id="decoder-status-msg" class="font-mono font-medium">Awaiting Base64 or Data URL string...</span>
+                <span id="decoder-magic-badge" class="hidden px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Format Detected
+                </span>
+            </div>
+        </div>
+        
+        <!-- Right Column: Decoded Image Preview & Download (6 cols) -->
+        <div class="lg:col-span-6 bg-white border border-slate-200 rounded-3xl p-5 shadow-sm flex flex-col gap-5">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-800">Decoded Image Preview</h2>
+                <button id="back-to-encoder-btn" type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 transition-colors">
+                    ← Back to Image → Base64
+                </button>
+            </div>
+            
+            <!-- Decoded Image Stage -->
+            <div class="relative w-full h-[290px] sm:h-[330px] rounded-2xl border border-slate-200 bg-checkerboard-light overflow-hidden flex items-center justify-center p-5">
+                <img id="decoded-preview-img" alt="Decoded Output" class="hidden max-w-full max-h-full object-contain rounded-lg shadow-xs">
+                <div id="decoded-empty-placeholder" class="text-center text-slate-400">
+                    <svg class="w-10 h-10 mx-auto mb-2 opacity-60" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                        <rect x="3" y="3" width="18" height="18" rx="4" />
+                        <circle cx="8.5" cy="8.5" r="1.5" />
+                        <path d="M21 15l-5-5L5 21" />
+                    </svg>
+                    <p class="text-xs font-medium">Paste a Base64 string on the left to reconstruct the image</p>
+                </div>
+            </div>
+            
+            <!-- Decoded Telemetry Pills -->
+            <div class="grid grid-cols-3 gap-2.5">
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Detected MIME</span>
+                    <span id="decoded-mime-stat" class="font-mono text-xs font-bold text-indigo-700 mt-0.5 block">—</span>
+                </div>
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Dimensions</span>
+                    <span id="decoded-dims-stat" class="font-mono text-xs font-bold text-slate-900 mt-0.5 block">—</span>
+                </div>
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Decoded Size</span>
+                    <span id="decoded-size-stat" class="font-mono text-xs font-bold text-slate-900 mt-0.5 block">—</span>
+                </div>
+            </div>
+            
+            <!-- Download Decoded Image Button -->
+            <button id="download-decoded-btn" type="button" disabled
+                    class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 disabled:opacity-45 disabled:pointer-events-none text-white font-semibold text-sm shadow-lg shadow-indigo-600/20 flex items-center justify-center gap-2.5 transition-all">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                </svg>
+                <span id="download-decoded-label">Download Image</span>
+            </button>
+        </div>
+        
+    </section>
+    
+    <!-- Footer -->
+    <footer class="border-t border-slate-200/80 bg-white/70 py-5 text-center text-xs text-slate-500">
+        StudioEncode • 100% Client-Side Local Image ↔ Base64 & Data URL Studio • Zero server uploads
+    </footer>
+    
+    <!-- Application Script -->
+    <script>
+        // =====================================================================
+        // 1. APPLICATION STATE & CONSTANTS
+        // =====================================================================
+        const PREVIEW_TRUNCATE_LIMIT = 12000;
+        
+        const state = {
+            // Source Image State
+            filename: 'studio-badge.svg',
+            originalDataUrl: '',
+            originalMime: 'image/svg+xml',
+            originalBytes: 0,
+            originalWidth: 400,
+            originalHeight: 400,
+            
+            // Encoding Pipeline State
+            encodeMode: 'original',      // 'original' | 'optimize'
+            optMime: 'image/webp',       // 'image/webp' | 'image/png' | 'image/jpeg'
+            optQuality: 0.85,
+            optMaxWidth: 0,              // 0 = Original width
+            
+            // Active Encoded Result
+            encodedDataUrl: '',
+            encodedBase64: '',
+            encodedMime: 'image/svg+xml',
+            encodedBytes: 0,
+            encodedWidth: 400,
+            encodedHeight: 400,
+            
+            // Output Formatting & Display State
+            includeDataUrlPrefix: true,
+            wrapMode: 'none',            // 'none' | '76' | '64'
+            outputTab: 'raw',            // 'raw' | 'html' | 'css' | 'json' | 'markdown'
+            showFullString: false,
+            fullFormattedOutput: '',
+            
+            // Decoder Mode State
+            isDecoderView: false,
+            decodedBlob: null,
+            decodedExt: 'png',
+            decodedMime: ''
+        };
+        
+        // =====================================================================
+        // 2. DOM ELEMENT REFERENCES
+        // =====================================================================
+        const encoderWorkspace = document.getElementById('encoder-workspace');
+        const decoderWorkspace = document.getElementById('decoder-workspace');
+        const toggleDecoderModeBtn = document.getElementById('toggle-decoder-mode-btn');
+        const decoderModeBtnLabel = document.getElementById('decoder-mode-btn-label');
+        const backToEncoderBtn = document.getElementById('back-to-encoder-btn');
+        
+        const samplePills = document.querySelectorAll('.sample-pill');
+        const imageFileInput = document.getElementById('image-file-input');
+        const browseImageBtn = document.getElementById('browse-image-btn');
+        const imageDropzone = document.getElementById('image-dropzone');
+        const dropzoneOverlay = document.getElementById('dropzone-overlay');
+        const backdropBtns = document.querySelectorAll('.backdrop-btn');
+        
+        const previewImage = document.getElementById('preview-image');
+        const previewMimePill = document.getElementById('preview-mime-pill');
+        const previewDimsPill = document.getElementById('preview-dims-pill');
+        const sourceFilenameLabel = document.getElementById('source-filename-label');
+        
+        const pipelineStatusTag = document.getElementById('pipeline-status-tag');
+        const encodeModeBtns = document.querySelectorAll('.encode-mode-btn');
+        const originalModeNote = document.getElementById('original-mode-note');
+        const optimizeModeControls = document.getElementById('optimize-mode-controls');
+        const optMimeBtns = document.querySelectorAll('.opt-mime-btn');
+        const optQualityGroup = document.getElementById('opt-quality-group');
+        const optQualitySlider = document.getElementById('opt-quality-slider');
+        const optQualityLabel = document.getElementById('opt-quality-label');
+        const optOutputDimsLabel = document.getElementById('opt-output-dims-label');
+        const maxWidthBtns = document.querySelectorAll('.max-width-btn');
+        
+        const statOriginalSize = document.getElementById('stat-original-size');
+        const statCharLength = document.getElementById('stat-char-length');
+        const statPayloadSize = document.getElementById('stat-payload-size');
+        const statOverhead = document.getElementById('stat-overhead');
+        const statDimensions = document.getElementById('stat-dimensions');
+        
+        const includeDataurlToggle = document.getElementById('include-dataurl-toggle');
+        const dataurlPrefixPreview = document.getElementById('dataurl-prefix-preview');
+        const wrapModeBtns = document.querySelectorAll('.wrap-mode-btn');
+        const outputTabBtns = document.querySelectorAll('.output-tab-btn');
+        
+        const truncationNoticeBar = document.getElementById('truncation-notice-bar');
+        const truncationNoticeText = document.getElementById('truncation-notice-text');
+        const toggleFullStringBtn = document.getElementById('toggle-full-string-btn');
+        const encodedOutputTextarea = document.getElementById('encoded-output-textarea');
+        
+        const copyOutputBtn = document.getElementById('copy-output-btn');
+        const copyBtnIcon = document.getElementById('copy-btn-icon');
+        const copyBtnLabel = document.getElementById('copy-btn-label');
+        const downloadTxtBtn = document.getElementById('download-txt-btn');
+        const downloadJsonBtn = document.getElementById('download-json-btn');
+        
+        // Decoder Elements
+        const decoderInputTextarea = document.getElementById('decoder-input-textarea');
+        const decoderUseCurrentBtn = document.getElementById('decoder-use-current-btn');
+        const decoderClearBtn = document.getElementById('decoder-clear-btn');
+        const decoderStatusBar = document.getElementById('decoder-status-bar');
+        const decoderStatusMsg = document.getElementById('decoder-status-msg');
+        const decoderMagicBadge = document.getElementById('decoder-magic-badge');
+        const decodedPreviewImg = document.getElementById('decoded-preview-img');
+        const decodedEmptyPlaceholder = document.getElementById('decoded-empty-placeholder');
+        const decodedMimeStat = document.getElementById('decoded-mime-stat');
+        const decodedDimsStat = document.getElementById('decoded-dims-stat');
+        const decodedSizeStat = document.getElementById('decoded-size-stat');
+        const downloadDecodedBtn = document.getElementById('download-decoded-btn');
+        const downloadDecodedLabel = document.getElementById('download-decoded-label');
+        
+        const toastContainer = document.getElementById('toast-container');
+        
+        // =====================================================================
+        // 3. UTILITIES: TOASTS, CLIPBOARD, BYTE FORMATTING & LINE WRAPPING
+        // =====================================================================
+        function showToast(title, message, variant = 'success') {
+            const toast = document.createElement('div');
+            const colors = variant === 'error'
+                ? 'bg-rose-50 border-rose-200 text-rose-900'
+                : 'bg-slate-900 border-slate-800 text-white';
+                
+            const iconHtml = variant === 'error'
+                ? `<svg class="w-4 h-4 text-rose-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>`
+                : `<svg class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+                
+            toast.className = `pointer-events-auto p-3.5 rounded-2xl border shadow-lg flex items-start gap-2.5 text-xs transition-all duration-200 ${colors}`;
+            toast.innerHTML = `
+                ${iconHtml}
+                <div class="min-w-0 flex-1">
+                    <div class="font-bold">${title}</div>
+                    <div class="opacity-85 mt-0.5 leading-relaxed">${message}</div>
+                </div>
+            `;
+            
+            toastContainer.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(6px)';
+                setTimeout(() => toast.remove(), 220);
+            }, 2800);
+        }
+        
+        function copyTextToClipboard(text, onSuccess) {
+            const tempArea = document.createElement('textarea');
+            tempArea.value = text;
+            tempArea.style.position = 'fixed';
+            tempArea.style.left = '-9999px';
+            tempArea.style.top = '0';
+            document.body.appendChild(tempArea);
+            tempArea.focus();
+            tempArea.select();
+            
+            let copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch (_) {
+                copied = false;
+            }
+            document.body.removeChild(tempArea);
+            
+            if (copied) {
+                if (onSuccess) onSuccess();
+            } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text)
+                    .then(() => { if (onSuccess) onSuccess(); })
+                    .catch(() => showToast('Copy Failed', 'Unable to access clipboard permissions.', 'error'));
+            } else {
+                showToast('Copy Failed', 'Could not copy text in this browser.', 'error');
+            }
+        }
+        
+        function formatBytes(bytes) {
+            if (!bytes || bytes <= 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(i > 1 ? 2 : 1)) + ' ' + sizes[i];
+        }
+        
+        function applyLineWrap(str, wrapCols) {
+            if (wrapCols === 'none' || !wrapCols) return str;
+            const width = parseInt(wrapCols, 10);
+            if (!width || width <= 0) return str;
+            const chunks = [];
+            for (let i = 0; i < str.length; i += width) {
+                chunks.push(str.slice(i, i + width));
+            }
+            return chunks.join('\n');
+        }
+        
+        function estimateBase64DecodedBytes(b64) {
+            const clean = b64.replace(/\s+/g, '');
+            const padding = clean.endsWith('==') ? 2 : clean.endsWith('=') ? 1 : 0;
+            return Math.max(0, Math.floor((clean.length * 3) / 4) - padding);
+        }
+        
+        function triggerBlobDownload(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1200);
+        }
+        
+        // =====================================================================
+        // 4. CLIENT-SIDE PROCEDURAL SAMPLE GENERATORS (ZERO NETWORK DEPS)
+        // =====================================================================
+        function createBrandBadgeSvgSample() {
+            const svgMarkup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <defs>
+    <linearGradient id="seGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="100%" stop-color="#7c3aed" />
+    </linearGradient>
+    <linearGradient id="seGrad2" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#312e81" />
+      <stop offset="100%" stop-color="#4f46e5" />
+    </linearGradient>
+  </defs>
+  <rect x="28" y="28" width="344" height="344" rx="80" fill="#ffffff" stroke="#e2e8f0" stroke-width="4" />
+  <rect x="46" y="46" width="308" height="308" rx="64" fill="#eef2ff" />
+  <polygon points="200,86 304,146 200,206 96,146" fill="#818cf8" />
+  <polygon points="96,146 200,206 200,318 96,258" fill="url(#seGrad1)" />
+  <polygon points="304,146 200,206 200,318 304,258" fill="url(#seGrad2)" />
+  <circle cx="200" cy="206" r="20" fill="#ffffff" />
+  <circle cx="200" cy="206" r="9" fill="#4f46e5" />
+</svg>`;
+            return {
+                filename: 'studio-badge.svg',
+                blob: new Blob([svgMarkup], { type: 'image/svg+xml' })
+            };
+        }
+        
+        function createGradientCardPngSample() {
+            return new Promise((resolve) => {
+                const canvas = document.createElement('canvas');
+                canvas.width = 640;
+                canvas.height = 360;
+                const ctx = canvas.getContext('2d');
+                
+                const bg = ctx.createLinearGradient(0, 0, 640, 360);
+                bg.addColorStop(0, '#4f46e5');
+                bg.addColorStop(0.55, '#7c3aed');
+                bg.addColorStop(1, '#db2777');
+                ctx.fillStyle = bg;
+                ctx.fillRect(0, 0, 640, 360);
+                
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+                ctx.beginPath();
+                ctx.arc(530, 80, 120, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
+                ctx.beginPath();
+                ctx.arc(110, 310, 140, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '700 34px Inter, system-ui, sans-serif';
+                ctx.fillText('StudioEncode PNG', 48, 165);
+                
+                ctx.fillStyle = '#e0e7ff';
+                ctx.font = '500 18px JetBrains Mono, monospace';
+                ctx.fillText('640×360 • Client-Side Base64 Asset', 48, 205);
+                
+                canvas.toBlob((blob) => {
+                    resolve({ filename: 'gradient-card.png', blob });
+                }, 'image/png');
+            });
+        }
+        
+        function createPixelAvatarPngSample() {
+            return new Promise((resolve) => {
+                const canvas = document.createElement('canvas');
+                canvas.width = 256;
+                canvas.height = 256;
+                const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingEnabled = false;
+                
+                ctx.fillStyle = '#eef2ff';
+                ctx.fillRect(0, 0, 256, 256);
+                
+                const grid = [
+                    '..1111..',
+                    '.122221.',
+                    '12322321',
+                    '12222221',
+                    '12444421',
+                    '.122221.',
+                    '..1..1..',
+                    '.11..11.'
+                ];
+                const palette = {
+                    '1': '#312e81',
+                    '2': '#6366f1',
+                    '3': '#34d399',
+                    '4': '#f8fafc'
+                };
+                const cell = 24;
+                const offset = 32;
+                
+                for (let r = 0; r < 8; r++) {
+                    for (let c = 0; c < 8; c++) {
+                        const ch = grid[r][c];
+                        if (palette[ch]) {
+                            ctx.fillStyle = palette[ch];
+                            ctx.fillRect(offset + c * cell, offset + r * cell, cell, cell);
+                        }
+                    }
+                }
+                
+                canvas.toBlob((blob) => {
+                    resolve({ filename: 'pixel-avatar.png', blob });
+                }, 'image/png');
+            });
+        }
+        
+        // =====================================================================
+        // 5. CORE IMAGE INGESTION, ENCODING & OPTIMIZATION PIPELINE
+        // =====================================================================
+        function loadImageDimensions(dataUrl) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    resolve({
+                        width: img.naturalWidth || img.width || 256,
+                        height: img.naturalHeight || img.height || 256,
+                        imgEl: img
+                    });
+                };
+                img.onerror = () => {
+                    resolve({ width: 256, height: 256, imgEl: null });
+                };
+                img.src = dataUrl;
+            });
+        }
+        
+        async function ingestImageBlob(blob, filename) {
+            if (!blob) return;
+            
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const dataUrl = String(e.target?.result || '');
+                if (!dataUrl.startsWith('data:')) {
+                    showToast('Encoding Error', 'Failed to read image file bytes.', 'error');
+                    return;
+                }
+                
+                const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
+                const detectedMime = mimeMatch ? mimeMatch[1] : (blob.type || 'image/png');
+                const dims = await loadImageDimensions(dataUrl);
+                
+                state.filename = filename || 'image-asset';
+                state.originalDataUrl = dataUrl;
+                state.originalMime = detectedMime;
+                state.originalBytes = blob.size || estimateBase64DecodedBytes(dataUrl.split(',')[1] || '');
+                state.originalWidth = dims.width;
+                state.originalHeight = dims.height;
+                state.showFullString = false;
+                
+                sourceFilenameLabel.textContent = state.filename;
+                await runEncodingPipeline();
+            };
+            reader.onerror = () => {
+                showToast('Read Error', 'Could not read the selected image file.', 'error');
+            };
+            reader.readAsDataURL(blob);
+        }
+        
+        async function runEncodingPipeline() {
+            if (!state.originalDataUrl) return;
+            
+            if (state.encodeMode === 'original') {
+                const commaIdx = state.originalDataUrl.indexOf(',');
+                const rawB64 = commaIdx !== -1 ? state.originalDataUrl.slice(commaIdx + 1) : state.originalDataUrl;
+                
+                state.encodedDataUrl = state.originalDataUrl;
+                state.encodedBase64 = rawB64;
+                state.encodedMime = state.originalMime;
+                state.encodedBytes = state.originalBytes;
+                state.encodedWidth = state.originalWidth;
+                state.encodedHeight = state.originalHeight;
+                
+                pipelineStatusTag.textContent = 'Lossless Original Bytes';
+                pipelineStatusTag.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+            } else {
+                const dims = await loadImageDimensions(state.originalDataUrl);
+                let targetW = state.originalWidth;
+                let targetH = state.originalHeight;
+                
+                if (state.optMaxWidth > 0 && state.originalWidth > state.optMaxWidth) {
+                    const ratio = state.optMaxWidth / state.originalWidth;
+                    targetW = state.optMaxWidth;
+                    targetH = Math.max(1, Math.round(state.originalHeight * ratio));
+                }
+                
+                optOutputDimsLabel.textContent = `${targetW} × ${targetH} px`;
+                
+                const canvas = document.createElement('canvas');
+                canvas.width = targetW;
+                canvas.height = targetH;
+                const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                
+                if (state.optMime === 'image/jpeg') {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, targetW, targetH);
+                }
+                
+                if (dims.imgEl) {
+                    ctx.drawImage(dims.imgEl, 0, 0, targetW, targetH);
+                }
+                
+                const quality = state.optMime === 'image/png' ? undefined : state.optQuality;
+                const reencodedDataUrl = canvas.toDataURL(state.optMime, quality);
+                const commaIdx = reencodedDataUrl.indexOf(',');
+                const rawB64 = commaIdx !== -1 ? reencodedDataUrl.slice(commaIdx + 1) : reencodedDataUrl;
+                
+                state.encodedDataUrl = reencodedDataUrl;
+                state.encodedBase64 = rawB64;
+                state.encodedMime = state.optMime;
+                state.encodedBytes = estimateBase64DecodedBytes(rawB64);
+                state.encodedWidth = targetW;
+                state.encodedHeight = targetH;
+                
+                const shortFmt = state.optMime.replace('image/', '').toUpperCase();
+                pipelineStatusTag.textContent = `Optimized ${shortFmt} • ${targetW}×${targetH}`;
+                pipelineStatusTag.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200';
+            }
+            
+            previewImage.src = state.encodedDataUrl;
+            previewMimePill.textContent = state.encodedMime;
+            previewDimsPill.textContent = `${state.encodedWidth} × ${state.encodedHeight} px`;
+            dataurlPrefixPreview.textContent = `data:${state.encodedMime};base64,`;
+            
+            updateTelemetryAndOutput();
+        }
+        
+        // =====================================================================
+        // 6. OUTPUT FORMATTING, TELEMETRY & PERFORMANCE TRUNCATION
+        // =====================================================================
+        function buildFormattedOutputString() {
+            const prefix = `data:${state.encodedMime};base64,`;
+            const wrappedB64 = applyLineWrap(state.encodedBase64, state.wrapMode);
+            const activePayload = state.includeDataUrlPrefix
+                ? (state.wrapMode === 'none' ? `${prefix}${wrappedB64}` : `${prefix}\n${wrappedB64}`)
+                : wrappedB64;
+                
+            const safeAlt = state.filename.replace(/\.[^/.]+$/, '').replace(/"/g, '&quot;');
+            const fullDataUrlForSnippets = state.includeDataUrlPrefix
+                ? activePayload
+                : `${prefix}${wrappedB64}`;
+                
+            switch (state.outputTab) {
+                case 'html':
+                    return `<img src="${fullDataUrlForSnippets}" alt="${safeAlt}" width="${state.encodedWidth}" height="${state.encodedHeight}" />`;
+                    
+                case 'css':
+                    return `.element {\n  background-image: url("${fullDataUrlForSnippets}");\n  background-size: contain;\n  background-repeat: no-repeat;\n  width: ${state.encodedWidth}px;\n  height: ${state.encodedHeight}px;\n}`;
+                    
+                case 'json':
+                    return JSON.stringify(
+                        {
+                            filename: state.filename,
+                            mimeType: state.encodedMime,
+                            width: state.encodedWidth,
+                            height: state.encodedHeight,
+                            sizeBytes: state.encodedBytes,
+                            dataUrl: state.encodedDataUrl
+                        },
+                        null,
+                        2
+                    );
+                    
+                case 'markdown':
+                    return `![${safeAlt}](${fullDataUrlForSnippets})`;
+                    
+                case 'raw':
+                default:
+                    return activePayload;
+            }
+        }
+        
+        function updateTelemetryAndOutput() {
+            const fullStr = buildFormattedOutputString();
+            state.fullFormattedOutput = fullStr;
+            
+            const charCount = fullStr.length;
+            const payloadBytes = new Blob([fullStr]).size;
+            const baseBytes = Math.max(1, state.originalBytes);
+            const overheadPct = (((payloadBytes - baseBytes) / baseBytes) * 100).toFixed(1);
+            const overheadSign = Number(overheadPct) >= 0 ? '+' : '';
+            
+            statOriginalSize.textContent = formatBytes(state.originalBytes);
+            statCharLength.textContent = `${charCount.toLocaleString()} chars`;
+            statPayloadSize.textContent = formatBytes(payloadBytes);
+            statOverhead.textContent = `${overheadSign}${overheadPct}%`;
+            statDimensions.textContent = `${state.encodedWidth} × ${state.encodedHeight}`;
+            
+            const labelMap = {
+                raw: state.includeDataUrlPrefix ? 'Copy Data URL to Clipboard' : 'Copy Raw Base64 to Clipboard',
+                html: 'Copy HTML <img> Tag',
+                css: 'Copy CSS Rule',
+                json: 'Copy JSON Payload',
+                markdown: 'Copy Markdown Image'
+            };
+            copyBtnLabel.textContent = labelMap[state.outputTab] || 'Copy to Clipboard';
+            
+            if (fullStr.length > PREVIEW_TRUNCATE_LIMIT && !state.showFullString) {
+                truncationNoticeBar.classList.remove('hidden');
+                truncationNoticeText.textContent = `Preview truncated to ${PREVIEW_TRUNCATE_LIMIT.toLocaleString()} of ${fullStr.length.toLocaleString()} chars for instant UI speed (Copy & Download always use the full string).`;
+                toggleFullStringBtn.textContent = 'Show Full String';
+                encodedOutputTextarea.value =
+                    fullStr.slice(0, PREVIEW_TRUNCATE_LIMIT) +
+                    `\n\n... [Truncated ${(fullStr.length - PREVIEW_TRUNCATE_LIMIT).toLocaleString()} characters for smooth preview — click "Copy" or "Download" for full output] ...`;
+            } else if (fullStr.length > PREVIEW_TRUNCATE_LIMIT && state.showFullString) {
+                truncationNoticeBar.classList.remove('hidden');
+                truncationNoticeText.textContent = `Showing all ${fullStr.length.toLocaleString()} characters.`;
+                toggleFullStringBtn.textContent = 'Truncate Preview';
+                encodedOutputTextarea.value = fullStr;
+            } else {
+                truncationNoticeBar.classList.add('hidden');
+                encodedOutputTextarea.value = fullStr;
+            }
+        }
+        
+        // =====================================================================
+        // 7. UI EVENT LISTENERS (SAMPLES, UPLOAD, DRAG-DROP, PASTE, CONTROLS)
+        // =====================================================================
+        async function selectSample(key) {
+            samplePills.forEach((pill) => {
+                const isMatch = pill.getAttribute('data-sample') === key;
+                pill.className = isMatch
+                    ? 'sample-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-colors'
+                    : 'sample-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200/80 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-colors';
+            });
+            
+            if (key === 'badge') {
+                const sample = createBrandBadgeSvgSample();
+                await ingestImageBlob(sample.blob, sample.filename);
+            } else if (key === 'gradient') {
+                const sample = await createGradientCardPngSample();
+                await ingestImageBlob(sample.blob, sample.filename);
+            } else if (key === 'pixel') {
+                const sample = await createPixelAvatarPngSample();
+                await ingestImageBlob(sample.blob, sample.filename);
+            }
+        }
+        
+        samplePills.forEach((pill) => {
+            pill.addEventListener('click', () => {
+                if (state.isDecoderView) setDecoderView(false);
+                selectSample(pill.getAttribute('data-sample'));
+            });
+        });
+        
+        browseImageBtn.addEventListener('click', () => imageFileInput.click());
+        
+        imageFileInput.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (file) {
+                ingestImageBlob(file, file.name);
+                showToast('Image Encoded', `Encoded "${file.name}" locally in browser.`);
+                imageFileInput.value = '';
+            }
+        });
+        
+        imageDropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzoneOverlay.classList.remove('hidden');
+        });
+        
+        imageDropzone.addEventListener('dragleave', (e) => {
+            if (!imageDropzone.contains(e.relatedTarget)) {
+                dropzoneOverlay.classList.add('hidden');
+            }
+        });
+        
+        imageDropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzoneOverlay.classList.add('hidden');
+            const file = e.dataTransfer?.files?.[0];
+            if (file && file.type.startsWith('image/')) {
+                ingestImageBlob(file, file.name);
+                showToast('Image Encoded', `Loaded "${file.name}" from drop.`);
+            } else if (file) {
+                showToast('Unsupported File', 'Please drop a valid image file (PNG, JPEG, WebP, GIF, SVG, ICO).', 'error');
+            }
+        });
+        
+        window.addEventListener('paste', (e) => {
+            if (state.isDecoderView) return;
+            const items = e.clipboardData?.items;
+            if (!items) return;
+            
+            for (const item of items) {
+                if (item.type && item.type.startsWith('image/')) {
+                    const blob = item.getAsFile();
+                    if (blob) {
+                        const ext = item.type.split('/')[1]?.replace('svg+xml', 'svg') || 'png';
+                        ingestImageBlob(blob, `pasted-image.${ext}`);
+                        showToast('Clipboard Image Encoded', `Pasted ${item.type} image converted to Base64.`);
+                        e.preventDefault();
+                        break;
+                    }
+                }
+            }
+        });
+        
+        backdropBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                backdropBtns.forEach((b) => b.classList.remove('ring-2', 'ring-indigo-600', 'ring-offset-1'));
+                btn.classList.add('ring-2', 'ring-indigo-600', 'ring-offset-1');
+                const val = btn.getAttribute('data-backdrop');
+                if (val === 'checker') {
+                    imageDropzone.style.backgroundColor = '';
+                    imageDropzone.classList.add('bg-checkerboard-light');
+                } else {
+                    imageDropzone.classList.remove('bg-checkerboard-light');
+                    imageDropzone.style.backgroundColor = val;
+                }
+            });
+        });
+        
+        encodeModeBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const mode = btn.getAttribute('data-encode-mode');
+                state.encodeMode = mode;
+                
+                encodeModeBtns.forEach((b) => {
+                    const active = b.getAttribute('data-encode-mode') === mode;
+                    b.className = active
+                        ? 'encode-mode-btn py-2 px-3 rounded-xl text-xs font-bold bg-white text-indigo-700 shadow-2xs transition-all'
+                        : 'encode-mode-btn py-2 px-3 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all';
+                });
+                
+                originalModeNote.classList.toggle('hidden', mode !== 'original');
+                optimizeModeControls.classList.toggle('hidden', mode !== 'optimize');
+                optimizeModeControls.classList.toggle('flex', mode === 'optimize');
+                
+                runEncodingPipeline();
+            });
+        });
+        
+        optMimeBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.optMime = btn.getAttribute('data-opt-mime');
+                optMimeBtns.forEach((b) => {
+                    const active = b.getAttribute('data-opt-mime') === state.optMime;
+                    b.className = active
+                        ? 'opt-mime-btn py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-2xs transition-all'
+                        : 'opt-mime-btn py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all';
+                });
+                optQualityGroup.classList.toggle('hidden', state.optMime === 'image/png');
+                runEncodingPipeline();
+            });
+        });
+        
+        optQualitySlider.addEventListener('input', () => {
+            const pct = parseInt(optQualitySlider.value, 10);
+            state.optQuality = pct / 100;
+            optQualityLabel.textContent = `${pct}%`;
+            runEncodingPipeline();
+        });
+        
+        maxWidthBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.optMaxWidth = parseInt(btn.getAttribute('data-max-width'), 10);
+                maxWidthBtns.forEach((b) => {
+                    const active = parseInt(b.getAttribute('data-max-width'), 10) === state.optMaxWidth;
+                    b.className = active
+                        ? 'max-width-btn py-1.5 rounded-lg text-[11px] font-mono font-bold bg-indigo-600 text-white transition-colors'
+                        : 'max-width-btn py-1.5 rounded-lg text-[11px] font-mono font-semibold bg-slate-100 hover:bg-indigo-50 text-slate-700 border border-slate-200/80 transition-colors';
+                });
+                runEncodingPipeline();
+            });
+        });
+        
+        includeDataurlToggle.addEventListener('change', () => {
+            state.includeDataUrlPrefix = includeDataurlToggle.checked;
+            updateTelemetryAndOutput();
+        });
+        
+        wrapModeBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.wrapMode = btn.getAttribute('data-wrap');
+                wrapModeBtns.forEach((b) => {
+                    const active = b.getAttribute('data-wrap') === state.wrapMode;
+                    b.className = active
+                        ? 'wrap-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-indigo-700 shadow-2xs transition-all'
+                        : 'wrap-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition-all';
+                });
+                updateTelemetryAndOutput();
+            });
+        });
+        
+        outputTabBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.outputTab = btn.getAttribute('data-output-tab');
+                outputTabBtns.forEach((b) => {
+                    const active = b.getAttribute('data-output-tab') === state.outputTab;
+                    b.className = active
+                        ? 'output-tab-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-2xs shrink-0 transition-all'
+                        : 'output-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-white hover:bg-indigo-50 text-slate-700 border border-slate-200/90 shrink-0 transition-all';
+                });
+                updateTelemetryAndOutput();
+            });
+        });
+        
+        toggleFullStringBtn.addEventListener('click', () => {
+            state.showFullString = !state.showFullString;
+            updateTelemetryAndOutput();
+        });
+        
+        let copyResetTimer = null;
+        copyOutputBtn.addEventListener('click', () => {
+            if (!state.fullFormattedOutput) return;
+            
+            copyTextToClipboard(state.fullFormattedOutput, () => {
+                clearTimeout(copyResetTimer);
+                copyOutputBtn.className = 'flex-1 py-3.5 px-6 rounded-2xl bg-emerald-600 text-white font-semibold text-sm shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2.5 transition-all';
+                copyBtnIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />`;
+                copyBtnLabel.textContent = `Copied! (${state.fullFormattedOutput.length.toLocaleString()} chars)`;
+                
+                copyResetTimer = setTimeout(() => {
+                    copyOutputBtn.className = 'flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-indigo-600/20 flex items-center justify-center gap-2.5 transition-all';
+                    copyBtnIcon.innerHTML = `<rect x="9" y="9" width="13" height="13" rx="2" ry="2" /><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />`;
+                    updateTelemetryAndOutput();
+                }, 2000);
+            });
+        });
+        
+        downloadTxtBtn.addEventListener('click', () => {
+            if (!state.fullFormattedOutput) return;
+            const baseName = state.filename.replace(/\.[^/.]+$/, '') || 'encoded-image';
+            const suffix = state.includeDataUrlPrefix ? 'dataurl' : 'base64';
+            const blob = new Blob([state.fullFormattedOutput], { type: 'text/plain;charset=utf-8' });
+            triggerBlobDownload(blob, `${baseName}-${suffix}.txt`);
+            showToast('Downloaded .txt', `Saved ${baseName}-${suffix}.txt (${formatBytes(blob.size)})`);
+        });
+        
+        downloadJsonBtn.addEventListener('click', () => {
+            if (!state.encodedDataUrl) return;
+            const baseName = state.filename.replace(/\.[^/.]+$/, '') || 'encoded-image';
+            const jsonPayload = JSON.stringify(
+                {
+                    filename: state.filename,
+                    mimeType: state.encodedMime,
+                    width: state.encodedWidth,
+                    height: state.encodedHeight,
+                    sizeBytes: state.encodedBytes,
+                    dataUrl: state.encodedDataUrl,
+                    rawBase64: state.encodedBase64
+                },
+                null,
+                2
+            );
+            const blob = new Blob([jsonPayload], { type: 'application/json;charset=utf-8' });
+            triggerBlobDownload(blob, `${baseName}-base64.json`);
+            showToast('Downloaded .json', `Saved ${baseName}-base64.json (${formatBytes(blob.size)})`);
+        });
+        
+        // =====================================================================
+        // 8. REVERSE BASE64 / DATA URL → IMAGE DECODER
+        // =====================================================================
+        function setDecoderView(enabled) {
+            state.isDecoderView = enabled;
+            encoderWorkspace.classList.toggle('hidden', enabled);
+            decoderWorkspace.classList.toggle('hidden', !enabled);
+            toggleDecoderModeBtn.setAttribute('aria-pressed', String(enabled));
+            
+            if (enabled) {
+                toggleDecoderModeBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs transition-colors';
+                decoderModeBtnLabel.textContent = '← Image → Base64';
+            } else {
+                toggleDecoderModeBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-2xs transition-colors';
+                decoderModeBtnLabel.textContent = 'Base64 → Image';
+            }
+        }
+        
+        toggleDecoderModeBtn.addEventListener('click', () => setDecoderView(!state.isDecoderView));
+        backToEncoderBtn.addEventListener('click', () => setDecoderView(false));
+        
+        function detectMimeFromBase64Prefix(b64) {
+            const clean = b64.trim();
+            if (clean.startsWith('iVBOR')) return { mime: 'image/png', ext: 'png' };
+            if (clean.startsWith('/9j/')) return { mime: 'image/jpeg', ext: 'jpg' };
+            if (clean.startsWith('UklGR')) return { mime: 'image/webp', ext: 'webp' };
+            if (clean.startsWith('R0lGOD')) return { mime: 'image/gif', ext: 'gif' };
+            if (clean.startsWith('PHN2Z') || clean.startsWith('PD94b')) return { mime: 'image/svg+xml', ext: 'svg' };
+            if (clean.startsWith('Qk')) return { mime: 'image/bmp', ext: 'bmp' };
+            if (clean.startsWith('AAABAA')) return { mime: 'image/x-icon', ext: 'ico' };
+            return { mime: 'image/png', ext: 'png' };
+        }
+        
+        function mimeToExtension(mime) {
+            const map = {
+                'image/png': 'png',
+                'image/jpeg': 'jpg',
+                'image/jpg': 'jpg',
+                'image/webp': 'webp',
+                'image/gif': 'gif',
+                'image/svg+xml': 'svg',
+                'image/bmp': 'bmp',
+                'image/x-icon': 'ico',
+                'image/vnd.microsoft.icon': 'ico',
+                'image/avif': 'avif'
+            };
+            return map[mime.toLowerCase()] || 'png';
+        }
+        
+        function decodeBase64Input() {
+            const raw = (decoderInputTextarea.value || '').trim();
+            if (!raw) {
+                state.decodedBlob = null;
+                decodedPreviewImg.classList.add('hidden');
+                decodedEmptyPlaceholder.classList.remove('hidden');
+                decoderMagicBadge.classList.add('hidden');
+                decoderStatusBar.className = 'px-5 py-3 border-t border-slate-200/80 bg-slate-50 text-slate-600 flex items-center justify-between gap-2 text-xs';
+                decoderStatusMsg.textContent = 'Awaiting Base64 or Data URL string...';
+                decodedMimeStat.textContent = '—';
+                decodedDimsStat.textContent = '—';
+                decodedSizeStat.textContent = '—';
+                downloadDecodedBtn.disabled = true;
+                return;
+            }
+            
+            try {
+                let mime = 'image/png';
+                let ext = 'png';
+                let b64Payload = raw;
+                
+                if (b64Payload.startsWith('url(') && b64Payload.endsWith(')')) {
+                    b64Payload = b64Payload.slice(4, -1).trim();
+                }
+                b64Payload = b64Payload.replace(/^["']|["']$/g, '').trim();
+                
+                const dataUrlMatch = b64Payload.match(/^data:([^;,]+)(?:;charset=[^;,]+)?;base64,([\s\S]+)$/i);
+                if (dataUrlMatch) {
+                    mime = dataUrlMatch[1].toLowerCase();
+                    ext = mimeToExtension(mime);
+                    b64Payload = dataUrlMatch[2].replace(/\s+/g, '');
+                } else {
+                    b64Payload = b64Payload.replace(/\s+/g, '');
+                    const guessed = detectMimeFromBase64Prefix(b64Payload);
+                    mime = guessed.mime;
+                    ext = guessed.ext;
+                }
+                
+                const binaryStr = atob(b64Payload);
+                const len = binaryStr.length;
+                const bytes = new Uint8Array(len);
+                for (let i = 0; i < len; i++) {
+                    bytes[i] = binaryStr.charCodeAt(i);
+                }
+                
+                const blob = new Blob([bytes], { type: mime });
+                const dataUrl = `data:${mime};base64,${b64Payload}`;
+                
+                const testImg = new Image();
+                testImg.onload = () => {
+                    state.decodedBlob = blob;
+                    state.decodedMime = mime;
+                    state.decodedExt = ext;
+                    
+                    decodedPreviewImg.src = dataUrl;
+                    decodedPreviewImg.classList.remove('hidden');
+                    decodedEmptyPlaceholder.classList.add('hidden');
+                    
+                    decodedMimeStat.textContent = mime;
+                    decodedDimsStat.textContent = `${testImg.naturalWidth || 0} × ${testImg.naturalHeight || 0} px`;
+                    decodedSizeStat.textContent = formatBytes(blob.size);
+                    
+                    decoderStatusBar.className = 'px-5 py-3 border-t border-emerald-200 bg-emerald-50/80 text-emerald-900 flex items-center justify-between gap-2 text-xs';
+                    decoderStatusMsg.textContent = `Valid ${mime} payload decoded successfully`;
+                    decoderMagicBadge.classList.remove('hidden');
+                    
+                    downloadDecodedBtn.disabled = false;
+                    downloadDecodedLabel.textContent = `Download Decoded .${ext.toUpperCase()}`;
+                };
+                testImg.onerror = () => {
+                    throw new Error('Base64 decoded, but bytes do not form a valid browser-renderable image.');
+                };
+                testImg.src = dataUrl;
+            } catch (err) {
+                state.decodedBlob = null;
+                decodedPreviewImg.classList.add('hidden');
+                decodedEmptyPlaceholder.classList.remove('hidden');
+                decoderMagicBadge.classList.add('hidden');
+                decoderStatusBar.className = 'px-5 py-3 border-t border-rose-200 bg-rose-50/90 text-rose-900 flex items-center justify-between gap-2 text-xs';
+                decoderStatusMsg.textContent = err?.message || 'Invalid Base64 characters detected.';
+                downloadDecodedBtn.disabled = true;
+            }
+        }
+        
+        decoderInputTextarea.addEventListener('input', decodeBase64Input);
+        
+        decoderUseCurrentBtn.addEventListener('click', () => {
+            if (!state.encodedDataUrl) return;
+            decoderInputTextarea.value = state.encodedDataUrl;
+            decodeBase64Input();
+        });
+        
+        decoderClearBtn.addEventListener('click', () => {
+            decoderInputTextarea.value = '';
+            decodeBase64Input();
+            decoderInputTextarea.focus();
+        });
+        
+        downloadDecodedBtn.addEventListener('click', () => {
+            if (!state.decodedBlob) return;
+            const outName = `decoded-image.${state.decodedExt}`;
+            triggerBlobDownload(state.decodedBlob, outName);
+            showToast('Image Downloaded', `Saved ${outName} (${formatBytes(state.decodedBlob.size)})`);
+        });
+        
+        // =====================================================================
+        // 9. INITIALIZE DEFAULT SAMPLE ON LOAD
+        // =====================================================================
+        selectSample('badge');
+    </script>
+</body>
+</html>
