@@ -253,8 +253,8 @@
               
               setup.markdown();
               
-              list            = listmod();
-              history         = historymod();
+              list            = listmod(mod);
+              history         = historymod(mod);
               
               side            = mod['side-bar'];
               server          = mod['server-mod'];
@@ -264,7 +264,7 @@
               settings        = mod['prompt-settings'];
               
               mod.base.add({server,list,chat,prompt,settings,vm,md,component,system,side,history});
-              mod.initmod([server,chat,prompt,settings,vm,vm.ui,history]);
+              mod.initmod([server,chat,prompt,settings,vm,vm.ui,list,history]);
               
               
               
@@ -600,15 +600,32 @@ curl -i https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
       
   //list:
   
-function listmod(){
+function listmod(mod){
 
   var obj   = {};
   
+        var history
+        ;
+        
+        obj.initmod   = function(...args){
+        
+              args.forEach(params=>{
+              
+                    history   = mod.rd(params,'history',history);
+                    
+              });
+              
+        }//initmod
+        
+        
+  //vars:
   
         var list   = [];
         
         
-        
+  //:
+  
+  
         obj.clear   = function(){
         
               list.length   = 0;
@@ -650,6 +667,23 @@ function listmod(){
               return messages;
               
         }//messages
+        
+        
+        obj.export    = function(){
+        
+              var list2   = [];
+              
+              list.forEach(o=>{
+              
+                    var {id,role,content,status}    = o;
+                    list2.push({id,role,content,status});
+                    
+              });
+              
+              list2   = structuredClone(list2);
+              return list2;
+              
+        }//export
         
         
         obj.id    = new_id;
@@ -752,7 +786,7 @@ function listmod(){
       
   //history:
   
-function historymod(){
+function historymod(mod){
 
   var obj   = {};
   
@@ -789,14 +823,14 @@ function historymod(){
               if(list.history){
                     var index   = mem.findIndex(o=>o.history===list.history);
                     if(index){
-                          list    = structuredClone(list);
+                          list    = list.export()
                           mem.splice(index,i1,list);
                     }
               }else{
                     list.history   = Math.random().toString(36).slice(2,10);
               }
               
-              list    = structuredClone(list);
+              list    = list.export();
               mem.push({list});
               
         }//add
