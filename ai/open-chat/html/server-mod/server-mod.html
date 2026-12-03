@@ -911,13 +911,9 @@ const config = {
   
         obj.send    = send;
         
-        async function send(){
+        async function send(node,callback){
         
-              var {id,node}         = chat.create.assistant();
-              
-              //var txt               = system.textContent.trim();
-              //list[0].content       = txt;
-              
+        
               var endpoint          = server.value;
               var messages          = list.messages();
                                                                                 //console.json(messages);
@@ -999,9 +995,7 @@ const config = {
                                 var delta   = choice.delta?.content;
                                 if(delta){
                                       content                          += delta;
-                                      var html                          = md.render(content);
-                                      $(node,'.content').innerHTML      = html;
-                                      chat.scroll.bottom();
+                                      callback.content(content);
                                 }
                           }
                           
@@ -1011,9 +1005,8 @@ const config = {
                                                                                 console.log(`[Finished] Reason: ${finishReason}`);
                                                                                 //console.log(fullContent);
                                                                                 // Save the assembled message back to history
-              list.content(id,content);
-              
-              return {content,finishReason};
+                                                                                
+              complete(content,finishReason);
               
         }//send
         
