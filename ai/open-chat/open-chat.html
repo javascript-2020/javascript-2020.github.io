@@ -253,7 +253,9 @@
               
               setup.markdown();
               
+              list            = listmod();
               history         = historymod();
+              
               side            = mod['side-bar'];
               server          = mod['server-mod'];
               system          = mod['system-prompt'];
@@ -472,7 +474,7 @@ You can use it like: \`square(5)\` → returns \`25\`.
               
               //if(false)
               md.renderer.rules.fence   = (tokens,idx,options,env,self)=>{
-                                                                                console.log('fence',...arguments);
+                                                                                //console.log('fence',...arguments);
                     var token   = tokens[idx];
                     var code    = md.utils.escapeHtml(token.content);
                     var lang    = token.info ? md.utils.escapeHtml(token.info.trim()) : '';
@@ -504,7 +506,7 @@ You can use it like: \`square(5)\` → returns \`25\`.
               */
               
               md.renderer.rules.code_inline   = (tokens,idx,options,env,self)=>{
-                                                                                console.log('code-inline',...arguments);
+                                                                                //console.log('code-inline',...arguments);
                     var token   = tokens[idx];
                     var code    = md.utils.escapeHtml(token.content);
                     
@@ -598,101 +600,148 @@ curl -i https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
       
   //list:
   
+function listmod(){
+
+  var obj   = {};
+  
+  
         var list   = [];
         
-        list.clear            = ()=>list.length=0;
-        
-        list.remove           = id=>{
-        
-                                      var index   = list.findIndex(o=>o.id===id);
-                                      if(index==-1)return;
-                                      list.splice(index,1);
-                                      
-                                }//remove
-                                
-        list.messages         = ()=>{
-        
-                                      var types       = ['system','user','assistant'];
-                                      var messages    = [];
-                                      
-                                      list.forEach(o=>{
-                                      
-                                            if(!types.includes(o.role))return;
-                                            if(!o.status)return;
-                                            if(o.node){
-                                                  var chk   = $(o.node,'[type=checkbox]');
-                                                  if(chk){
-                                                        if(!chk.checked)return;
-                                                  }
-                                            }
-                                            
-                                            var {role,content}    = o;
-                                            messages.push({role,content});
-                                            
-                                      });
-                                      
-                                      return messages;
-                                      
-                                }//messages
-                                
-        list.id               = ()=>Math.random().toString(36).slice(2,9);
         
         
-        list.add              = ({role,content,node,status})=>{
+        obj.clear   = function(){
         
-                                      var id    = list.id();
-                                      list.push({id,role,content,node,status});
-                                      return id;
-                                      
-                                }//add
-                                
-        list.add.system       = ({content='',node,status=true})=>{
+              list.length   = 0;
+              
+        }//clear
         
-                                      var id    = list.add({role:'system',content,node,status});
-                                      return id;
-                                      
-                                }//system
-                                
-        list.add.user         = ({content='',node,status=true})=>{
         
-                                      var id    = list.add({role:'user',content,node,status});
-                                      return id;
-                                      
-                                }//user
-                                
-        list.add.assistant    = ({content='',node,status})=>{
+        obj.remove    = function(id){
         
-                                      var id    = list.add({role:'assistant',content,node,status});
-                                      return id;
-                                      
-                                }//assistant
-                                
-        list.add.log          = ({node})=>{
+              var index   = list.findIndex(o=>o.id===id);
+              if(index==-1)return;
+              list.splice(index,1);
+              history.add(list);
+              
+        }//remove
         
-                                      var id    = list.add({role:'log',node});
-                                      return id;
-                                      
-                                }//log
-                                
-                                
-        list.content          = (id,content)=>{
         
-                                      var index             = list.findIndex(o=>o.id===id);
-                                      if(content!==undefined){
-                                            list[index].content   = content;
-                                      }
-                                      return list[index].content;
-                                      
-                                }//content
-                                
-        list.status           = (id,status)=>{
+        obj.messages    = function(){
         
-                                      var index             = list.findIndex(o=>o.id===id);
-                                      list[index].status    = status;
-                                      
-                                }//status
-                                
-                                
+              var types       = ['system','user','assistant'];
+              var messages    = [];
+              
+              list.forEach(o=>{
+              
+                    if(!types.includes(o.role))return;
+                    if(!o.status)return;
+                    if(o.node){
+                          var chk   = $(o.node,'[type=checkbox]');
+                          if(chk){
+                                if(!chk.checked)return;
+                          }
+                    }
+                    
+                    var {role,content}    = o;
+                    messages.push({role,content});
+                    
+              });
+              
+              return messages;
+              
+        }//messages
+        
+        
+        obj.id    = new_id;
+        
+        function new_id(){
+        
+              var str   = Math.random().toString(36).slice(2,9);
+              return str;
+              
+        }//id
+        
+        
+  //:
+  
+  
+        obj.add   = function({role,content,node,status}){
+        
+              var id    = new_id();
+              list.push({id,role,content,node,status});
+              history.add(list);
+              return id;
+              
+        }//add
+        
+        
+        obj.add.system    = function({content='',node,status=true}){
+        
+              var id    = list.add({role:'system',content,node,status});
+              return id;
+              
+        }//system
+        
+        
+        obj.add.user    = function({content='',node,status=true}){
+        
+              var id    = list.add({role:'user',content,node,status});
+              return id;
+              
+        }//user
+        
+        
+        obj.add.assistant   = function({content='',node,status}){
+        
+              var id    = list.add({role:'assistant',content,node,status});
+              return id;
+              
+        }//assistant
+        
+        
+        obj.add.log   = function({node}){
+        
+              var id    = list.add({role:'log',node});
+              return id;
+              
+        }//log
+        
+        
+  //:
+  
+  
+        obj.content   = function(id,content){
+        
+              var index   = list.findIndex(o=>o.id===id);
+              
+              if(content!==undefined){
+                    list[index].content   = content;
+                    history.add(list);
+              }
+              
+              return list[index].content;
+              
+        }//content
+        
+        
+        obj.status    = function(id,status){
+        
+              var index   = list.findIndex(o=>o.id===id);
+              
+              list[index].status    = status;
+              history.add(list);
+              
+        }//status
+        
+        
+        
+        
+        
+  return obj;
+  
+//listmod
+}
+
       </script>
       
       
