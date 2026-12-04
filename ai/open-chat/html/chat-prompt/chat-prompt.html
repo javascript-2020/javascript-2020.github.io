@@ -82,7 +82,7 @@ data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAMAAAAM7l6QAAAA81BMVEVHcE
   
         var df=true,did='chat-prompt';
         
-        var $,debug,settings,server,list,system,side,chat
+        var $,debug,settings,server,list,system,side,chat,history
         ;
         
         obj.initmod   = function(...list2){
@@ -97,6 +97,7 @@ data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAMAAAAM7l6QAAAA81BMVEVHcE
                     list          = mod.rd(params,'list',list);
                     system        = mod.rd(params,'system',system);
                     side          = mod.rd(params,'side',side);
+                    history       = mod.rd(params,'history',history);
                     
               });
               
@@ -108,6 +109,7 @@ data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAMAAAAM7l6QAAAA81BMVEVHcE
   
         var shadow;
         
+        var ephem;
         var prompt;
         
         
@@ -130,7 +132,10 @@ data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAMAAAAM7l6QAAAA81BMVEVHcE
                                                                                 debug('initdom');
               shadow                                    = host.shadowRoot;
               
+              ephem                                     = $(shadow,'#ephem [type=checkbox]');
+              
               $(shadow,'#add').onclick                  = btn.add;
+              $(shadow,'#save').onclick                 = btn.save;
               
               $(shadow,'#settings').onclick             = btn.settings;
               
@@ -193,6 +198,14 @@ data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAMAAAAM7l6QAAAA81BMVEVHcE
         }//add
         
         
+        btn.save    = function(){
+        
+              history.add();
+              side.show();
+              
+        }//save
+        
+        
         btn.settings    = function(){
         
               settings.toggle();
@@ -215,6 +228,11 @@ data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAMAAAAM7l6QAAAA81BMVEVHcE
   
         function send(){
         
+              if(ephem.checked){
+                    list.clear();
+                    system.add();
+              }
+              
               var content   = read();
               clear();
               
