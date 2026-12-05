@@ -1145,8 +1145,8 @@ function historymod(mod){
                     
               }//constructor
               
-              get fileName() {return this.getAttribute('file')||'todos.json';}
-              get position() {return this.getAttribute('position')||'bottom-right';}
+              get fileName(){return this.getAttribute('file')||'todos.json';}
+              get position(){return this.getAttribute('position')||'bottom-right';}
               
               async connectedCallback() {
               
@@ -1178,46 +1178,58 @@ function historymod(mod){
               
               async loadTodos() {
               
-                    if (!this.fileHandle) return;
+                    if(!this.fileHandle)return;
                     try {
-                      const file = await this.fileHandle.getFile();
-                      const text = await file.text();
-                      this.todos = text ? JSON.parse(text) : [];
-                    } catch {
-                      this.todos = [];
+                    
+                          const file = await this.fileHandle.getFile();
+                          const text = await file.text();
+                          this.todos = text ? JSON.parse(text) : [];
+                          
+                    }
+                    catch{
+                    
+                          this.todos = [];
+                          
                     }
                     
               }//loadTodos
               
               saveTodos() {
               
-                    if (!this.fileHandle) return;
-                    this.writeQueue = this.writeQueue.then(async () => {
-                      try {
-                        const writable = await this.fileHandle.createWritable();
-                        await writable.write(JSON.stringify(this.todos, null, 2));
-                        await writable.close();
-                      } catch (err) {
-                        this.showError('Save failed: ' + err.message);
-                      }
+                    if(!this.fileHandle)return;
+                    
+                    this.writeQueue   = this.writeQueue.then(async()=>{
+                    
+                          try {
+                          
+                                const writable = await this.fileHandle.createWritable();
+                                await writable.write(JSON.stringify(this.todos, null, 2));
+                                await writable.close();
+                                
+                          }
+                          catch (err) {
+                          
+                                this.showError('Save failed: ' + err.message);
+                                
+                          }//catch
                     });
                     
               }//saveTodos
               
               toggleOpen(force) {
               
-                    this.isOpen = typeof force === 'boolean' ? force : !this.isOpen;
-                    this.shadowRoot.querySelector('.panel').hidden = !this.isOpen;
-                    this.shadowRoot.querySelector('.fab').setAttribute('aria-expanded', this.isOpen);
-                    if (this.isOpen) this.shadowRoot.querySelector('input[type="text"]').focus();
+                    this.isOpen   = typeof force==='boolean' ? force : !this.isOpen;
+                    this.shadowRoot.querySelector('.panel').hidden    = !this.isOpen;
+                    this.shadowRoot.querySelector('.fab').setAttribute('aria-expanded',this.isOpen);
+                    if(this.isOpen)this.shadowRoot.querySelector('input[type="text"]').focus();
                     
               }//toggleOpen
               
               addTodo(text) {
               
-                    const trimmed = text.trim();
-                    if (!trimmed) return;
-                    this.todos.push({ id: crypto.randomUUID(), text: trimmed, done: false });
+                    const trimmed   = text.trim();
+                    if(!trimmed)return;
+                    this.todos.push({id:crypto.randomUUID(),text:trimmed,done:false});
                     this.saveTodos();
                     this.renderList();
                     
@@ -1225,18 +1237,18 @@ function historymod(mod){
               
               toggleTodo(id) {
               
-                    const todo = this.todos.find(t => t.id === id);
-                    if (todo) {
-                      todo.done = !todo.done;
-                      this.saveTodos();
-                      this.renderList();
+                    const todo    = this.todos.find(t=>t.id===id);
+                    if(todo){
+                          todo.done   = !todo.done;
+                          this.saveTodos();
+                          this.renderList();
                     }
                     
               }//toggleTodo
               
               deleteTodo(id) {
               
-                    this.todos = this.todos.filter(t => t.id !== id);
+                    this.todos    = this.todos.filter(t=>t.id!==id);
                     this.saveTodos();
                     this.renderList();
                     
@@ -1244,39 +1256,50 @@ function historymod(mod){
               
               showError(msg) {
               
-                    const errEl = this.shadowRoot.querySelector('.error');
-                    if (errEl) { errEl.textContent = msg; errEl.hidden = false; }
+                    const errEl   = this.shadowRoot.querySelector('.error');
+                    if(errEl){
+                          errEl.textContent   = msg;
+                          errEl.hidden    = false;
+                    }
                     
               }//showError
               
               renderSkeleton() {
               
-                    this.shadowRoot.innerHTML = html;
-                    this.shadowRoot.querySelector('.fab').addEventListener('click', () => this.toggleOpen());
-                    this.shadowRoot.querySelector('.close-btn').addEventListener('click', () => this.toggleOpen(false));
-                    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.isOpen) this.toggleOpen(false); });
+                    this.shadowRoot.innerHTML   = html;
+                    this.shadowRoot.querySelector('.fab').addEventListener('click',()=>this.toggleOpen());
+                    this.shadowRoot.querySelector('.close-btn').addEventListener('click',()=>this.toggleOpen(false));
+                    document.addEventListener('keydown',e=>{
                     
-                    const form = this.shadowRoot.querySelector('form');
-                    const input = this.shadowRoot.querySelector('input');
-                    form.addEventListener('submit', (e) => {
-                      e.preventDefault();
-                      this.addTodo(input.value);
-                      input.value = '';
+                          e.stopPropagation();
+                          if(e.key==='Escape' && this.isOpen)
+                                this.toggleOpen(false);
+                    });
+                    
+                    const form    = this.shadowRoot.querySelector('form');
+                    const input   = this.shadowRoot.querySelector('input');
+                    
+                    form.addEventListener('submit',e=>{
+                    
+                          e.preventDefault();
+                          this.addTodo(input.value);
+                          input.value = '';
+                          
                     });
                     
               }//renderSkeleton
               
               renderList() {
               
-                    const ul = this.shadowRoot.querySelector('ul');
-                    const countEl = this.shadowRoot.querySelector('.count');
-                    const remaining = this.todos.filter(t => !t.done).length;
-                    countEl.textContent = remaining > 0 ? remaining : '';
+                    const ul              = this.shadowRoot.querySelector('ul');
+                    const countEl         = this.shadowRoot.querySelector('.count');
+                    const remaining       = this.todos.filter(t=>!t.done).length;
+                    countEl.textContent   = remaining>0 ? remaining : '';
                     
-                    ul.innerHTML = '';
-                    if (this.todos.length === 0) {
-                      ul.innerHTML = `<li class="empty">No tasks saved yet.</li>`;
-                      return;
+                    ul.innerHTML    = '';
+                    if(this.todos.length===0){
+                          ul.innerHTML    = `<li class="empty">No tasks saved yet.</li>`;
+                          return;
                     }
                     
                     for (const todo of this.todos) {
