@@ -329,7 +329,7 @@ const config = {
   
         var df=true,did='server-mod';
         
-        var $,debug,chat,prompt,component,main_hdr
+        var $,debug,chat,prompt,component,main_hdr,system
         ;
         
         obj.initmod   = function(...list){
@@ -342,6 +342,7 @@ const config = {
                     prompt        = mod.rd(params,'prompt',prompt);
                     component     = mod.rd(params,'component',component);
                     main_hdr      = mod.rd(params,'hdr',main_hdr);
+                    system        = mod.rd(params,'system',system);
                     
               });
               
@@ -1096,14 +1097,11 @@ const config = {
         
         consolidate.message   = async function(content){
         
-              var headers   = {'content-type':'application/json'};
-              var body      = JSON.stringify({
+              var headers     = {'content-type':'application/json'};
+              var content2    = system.consolidate();
+              var body        = JSON.stringify({
                     messages      : [
-                                          {role:'system',content:
-                                            `Compress the message into a factual state summary:
-                                            decisions made, current code/artifacts, tool results,
-                                            and open tasks. Omit filler.`
-                                          },
+                                          {role:'system',content:content2},
                                           {role:'user',content}
                                     ],
                     temperature   : 0.1,
