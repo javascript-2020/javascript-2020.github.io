@@ -994,6 +994,318 @@ function historymod(mod){
 
       </script>
       
+      
+      
+      
+      
+<opfs-todo file="page-tasks.json"
+  position="bottom-right"
+  style="
+      --offset-x    : 5px;
+      --offset-y    : 5px;
+      --accent      : #059669;
+  "
+></opfs-todo>
+
+<script>
+
+(()=>{
+
+        var html    = `
+        
+      <style>
+      
+  :host
+    {
+        --offset-x    : 5px;
+        --offset-y    : 5px;
+        --width       : 24px;
+        --height      : 24px;
+        --z           : 2147483647;
+        --accent      : #4f46e5;
+    }
+    
+  :host
+    {position: fixed; z-index: var(--z); font-family: system-ui, -apple-system, sans-serif; color: #111827; line-height: 1.4; }
+  :host([position="bottom-right"]), :host(:not([position]))
+    { bottom: var(--offset-y); right: var(--offset-x); }
+  :host([position="bottom-left"])
+    { bottom: var(--offset-y); left: var(--offset-x); }
+  :host([position="top-right"])
+    { top: var(--offset-y); right: var(--offset-x); }
+  :host([position="top-left"])
+    { top: var(--offset-y); left: var(--offset-x); }
+    
+  .fab svg
+    {transform:scale(0.7) translate(-6px)}
+  .fab
+    { width:var(--width); height:var(--height); border-radius: 50%; background: var(--accent); color: #fff; border: none; cursor: pointer; display: grid; place-items: center; box-shadow: 0 4px 14px rgba(0,0,0,0.2); position: relative; transition: transform 0.15s ease; }
+  .fab:hover
+    { transform: scale(1.06); }
+    
+  .count
+    { position: absolute; top: -4px; right: -4px; background: #ef4444; color: #fff; font-size: 11px; font-weight: 700; min-width: 18px; height: 18px; border-radius: 9px; display: grid; place-items: center; padding: 0 4px; }
+  .count:empty
+    { display: none; }
+    
+  .panel
+    { position: absolute; width: 320px; max-width: calc(100vw - 40px); background: #fff; border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,0.18); border: 1px solid #e5e7eb; padding: 14px; box-sizing: border-box; }
+    
+  :host([position="bottom-right"]) .panel, :host(:not([position])) .panel
+    { bottom: 60px; right: 0; }
+  :host([position="bottom-left"]) .panel
+    { bottom: 60px; left: 0; }
+  :host([position="top-right"]) .panel
+    { top: 60px; right: 0; }
+  :host([position="top-left"]) .panel
+    { top: 60px; left: 0; }
+    
+  .header
+    { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .title
+    { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+  .badge
+    { font-size: 10px; background: #eef2ff; color: var(--accent); padding: 2px 6px; border-radius: 4px; font-family: monospace; }
+  .close-btn
+    { background: transparent; border: none; font-size: 18px; color: #6b7280; cursor: pointer; padding: 0 4px; line-height: 1; }
+  .close-btn:hover
+    { color: #111827; }
+  .error
+    { background: #fee2e2; color: #b91c1c; padding: 6px 8px; border-radius: 6px; font-size: 12px; margin-bottom: 10px; }
+  form
+    { display: flex; gap: 6px; margin-bottom: 10px; }
+  input[type="text"]
+    { flex: 1; padding: 6px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; min-width: 0; }
+  input[type="text"]:focus
+    { outline: 2px solid var(--accent); border-color: transparent; }
+  form button
+    { padding: 6px 12px; background: var(--accent); color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; }
+  ul
+    { list-style: none; padding: 0; margin: 0; max-height: 240px; overflow-y: auto; }
+  li
+    { display: flex; align-items: center; gap: 8px; padding: 6px 2px; border-bottom: 1px solid #f3f4f6; font-size: 13px; }
+  li:last-child
+    { border-bottom: none; }
+  li span
+    { flex: 1; word-break: break-word; }
+  li.done span
+    { text-decoration: line-through; color: #9ca3af; }
+  .del-btn
+    { background: transparent; border: none; color: #ef4444; cursor: pointer; font-size: 16px; padding: 0 4px; border-radius: 4px; }
+  .del-btn:hover
+    { background: #fee2e2; }
+  .empty
+    { color: #9ca3af; text-align: center; font-size: 12px; padding: 14px 0; justify-content: center; }
+    
+      </style>
+      
+      <button class="fab" type="button" aria-label="Toggle To-Do List" aria-expanded="false">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span class="count"></span>
+      </button>
+      
+      <div class="panel" hidden>
+            <div class="header">
+                  <div class="title">Tasks <span class="badge">${this.fileName}</span></div>
+                  <button class="close-btn" type="button" aria-label="Close">x</button>
+            </div>
+            <div class="error" hidden></div>
+            <form>
+                  <input type="text" placeholder="Add a task..." required />
+                  <button type="submit">Add</button>
+            </form>
+            <ul></ul>
+      </div>
+      
+        `;
+        
+        
+        class OpfsTodo extends HTMLElement {
+        
+              constructor() {
+              
+                    super();
+                    this.attachShadow({mode:'open'});
+                    this.todos        = [];
+                    this.fileHandle   = null;
+                    this.writeQueue   = Promise.resolve();
+                    this.isOpen       = false;
+              }//constructor
+              
+              get fileName() {return this.getAttribute('file')||'todos.json';}
+              get position() {return this.getAttribute('position')||'bottom-right';}
+              
+              async connectedCallback() {
+              
+                    this.renderSkeleton();
+                    await this.initOPFS();
+                    await this.loadTodos();
+                    this.renderList();
+                    
+              }//connectedCallback
+              
+              async initOPFS() {
+              
+                    try{
+                    
+                          if(!('storage' in navigator && 'getDirectory' in navigator.storage)){
+                                throw new Error('OPFS requires HTTPS or localhost.');
+                          }
+                          const root        = await navigator.storage.getDirectory();
+                          this.fileHandle   = await root.getFileHandle(this.fileName,{create:true});
+                          
+                    }//try
+                    catch (err) {
+                    
+                          this.showError(err.message);
+                          
+                    }//catch
+                    
+              }//initOPFS
+              
+              async loadTodos() {
+              
+                    if (!this.fileHandle) return;
+                    try {
+                      const file = await this.fileHandle.getFile();
+                      const text = await file.text();
+                      this.todos = text ? JSON.parse(text) : [];
+                    } catch {
+                      this.todos = [];
+                    }
+                    
+              }//loadTodos
+              
+              saveTodos() {
+              
+                    if (!this.fileHandle) return;
+                    this.writeQueue = this.writeQueue.then(async () => {
+                      try {
+                        const writable = await this.fileHandle.createWritable();
+                        await writable.write(JSON.stringify(this.todos, null, 2));
+                        await writable.close();
+                      } catch (err) {
+                        this.showError('Save failed: ' + err.message);
+                      }
+                    });
+                    
+              }//saveTodos
+              
+              toggleOpen(force) {
+              
+                    this.isOpen = typeof force === 'boolean' ? force : !this.isOpen;
+                    this.shadowRoot.querySelector('.panel').hidden = !this.isOpen;
+                    this.shadowRoot.querySelector('.fab').setAttribute('aria-expanded', this.isOpen);
+                    if (this.isOpen) this.shadowRoot.querySelector('input[type="text"]').focus();
+                    
+              }//toggleOpen
+              
+              addTodo(text) {
+              
+                    const trimmed = text.trim();
+                    if (!trimmed) return;
+                    this.todos.push({ id: crypto.randomUUID(), text: trimmed, done: false });
+                    this.saveTodos();
+                    this.renderList();
+                    
+              }//addTodo
+              
+              toggleTodo(id) {
+              
+                    const todo = this.todos.find(t => t.id === id);
+                    if (todo) {
+                      todo.done = !todo.done;
+                      this.saveTodos();
+                      this.renderList();
+                    }
+                    
+              }//toggleTodo
+              
+              deleteTodo(id) {
+              
+                    this.todos = this.todos.filter(t => t.id !== id);
+                    this.saveTodos();
+                    this.renderList();
+                    
+              }//deleteTodo
+              
+              showError(msg) {
+              
+                    const errEl = this.shadowRoot.querySelector('.error');
+                    if (errEl) { errEl.textContent = msg; errEl.hidden = false; }
+                    
+              }//showError
+              
+              renderSkeleton() {
+              
+                    this.shadowRoot.innerHTML = html;
+                    this.shadowRoot.querySelector('.fab').addEventListener('click', () => this.toggleOpen());
+                    this.shadowRoot.querySelector('.close-btn').addEventListener('click', () => this.toggleOpen(false));
+                    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.isOpen) this.toggleOpen(false); });
+                    
+                    const form = this.shadowRoot.querySelector('form');
+                    const input = this.shadowRoot.querySelector('input');
+                    form.addEventListener('submit', (e) => {
+                      e.preventDefault();
+                      this.addTodo(input.value);
+                      input.value = '';
+                    });
+                    
+              }//renderSkeleton
+              
+              renderList() {
+              
+                    const ul = this.shadowRoot.querySelector('ul');
+                    const countEl = this.shadowRoot.querySelector('.count');
+                    const remaining = this.todos.filter(t => !t.done).length;
+                    countEl.textContent = remaining > 0 ? remaining : '';
+                    
+                    ul.innerHTML = '';
+                    if (this.todos.length === 0) {
+                      ul.innerHTML = `<li class="empty">No tasks saved yet.</li>`;
+                      return;
+                    }
+                    
+                    for (const todo of this.todos) {
+                    
+                          const li = document.createElement('li');
+                          if (todo.done) li.classList.add('done');
+                          
+                          const checkbox = document.createElement('input');
+                          checkbox.type = 'checkbox';
+                          checkbox.checked = todo.done;
+                          checkbox.addEventListener('change', () => this.toggleTodo(todo.id));
+                          
+                          const span = document.createElement('span');
+                          span.textContent = todo.text;
+                          
+                          const delBtn = document.createElement('button');
+                          delBtn.type = 'button';
+                          delBtn.className = 'del-btn';
+                          delBtn.textContent = 'x';
+                          delBtn.addEventListener('click', () => this.deleteTodo(todo.id));
+                          
+                          li.append(checkbox, span, delBtn);
+                          ul.appendChild(li);
+                          
+                    }//for
+                    
+              }//renderList
+              
+        }//OpfsTodo
+        
+        
+        customElements.define('opfs-todo',OpfsTodo);
+        
+        
+})();
+
+</script>
+
+
+
+
+
 </html>
 
 
