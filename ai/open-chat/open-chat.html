@@ -1134,7 +1134,7 @@ function historymod(mod){
         
         class OpfsTodo extends HTMLElement {
         
-              constructor() {
+              constructor(){
               
                     super();
                     this.attachShadow({mode:'open'});
@@ -1145,10 +1145,12 @@ function historymod(mod){
                     
               }//constructor
               
+              
               get fileName(){return this.getAttribute('file')||'todos.json';}
               get position(){return this.getAttribute('position')||'bottom-right';}
               
-              async connectedCallback() {
+              
+              async connectedCallback(){
               
                     this.renderSkeleton();
                     await this.initOPFS();
@@ -1157,7 +1159,8 @@ function historymod(mod){
                     
               }//connectedCallback
               
-              async initOPFS() {
+              
+              async initOPFS(){
               
                     try{
                     
@@ -1168,7 +1171,7 @@ function historymod(mod){
                           this.fileHandle   = await root.getFileHandle(this.fileName,{create:true});
                           
                     }//try
-                    catch (err) {
+                    catch(err){
                     
                           this.showError(err.message);
                           
@@ -1176,7 +1179,8 @@ function historymod(mod){
                     
               }//initOPFS
               
-              async loadTodos() {
+              
+              async loadTodos(){
               
                     if(!this.fileHandle)return;
                     try {
@@ -1185,29 +1189,30 @@ function historymod(mod){
                           const text = await file.text();
                           this.todos = text ? JSON.parse(text) : [];
                           
-                    }
+                    }//try
                     catch{
                     
                           this.todos = [];
                           
-                    }
+                    }//catch
                     
               }//loadTodos
               
-              saveTodos() {
+              
+              saveTodos(){
               
                     if(!this.fileHandle)return;
                     
                     this.writeQueue   = this.writeQueue.then(async()=>{
                     
-                          try {
+                          try{
                           
                                 const writable = await this.fileHandle.createWritable();
                                 await writable.write(JSON.stringify(this.todos, null, 2));
                                 await writable.close();
                                 
-                          }
-                          catch (err) {
+                          }//try
+                          catch(err){
                           
                                 this.showError('Save failed: ' + err.message);
                                 
@@ -1216,7 +1221,8 @@ function historymod(mod){
                     
               }//saveTodos
               
-              toggleOpen(force) {
+              
+              toggleOpen(force){
               
                     this.isOpen   = typeof force==='boolean' ? force : !this.isOpen;
                     this.shadowRoot.querySelector('.panel').hidden    = !this.isOpen;
@@ -1225,7 +1231,8 @@ function historymod(mod){
                     
               }//toggleOpen
               
-              addTodo(text) {
+              
+              addTodo(text){
               
                     const trimmed   = text.trim();
                     if(!trimmed)return;
@@ -1235,7 +1242,8 @@ function historymod(mod){
                     
               }//addTodo
               
-              toggleTodo(id) {
+              
+              toggleTodo(id){
               
                     const todo    = this.todos.find(t=>t.id===id);
                     if(todo){
@@ -1246,7 +1254,8 @@ function historymod(mod){
                     
               }//toggleTodo
               
-              deleteTodo(id) {
+              
+              deleteTodo(id){
               
                     this.todos    = this.todos.filter(t=>t.id!==id);
                     this.saveTodos();
@@ -1254,17 +1263,19 @@ function historymod(mod){
                     
               }//deleteTodo
               
-              showError(msg) {
+              
+              showError(msg){
               
                     const errEl   = this.shadowRoot.querySelector('.error');
                     if(errEl){
                           errEl.textContent   = msg;
-                          errEl.hidden    = false;
+                          errEl.hidden        = false;
                     }
                     
               }//showError
               
-              renderSkeleton() {
+              
+              renderSkeleton(){
               
                     this.shadowRoot.innerHTML   = html;
                     this.shadowRoot.querySelector('.fab').addEventListener('click',()=>this.toggleOpen());
@@ -1272,8 +1283,10 @@ function historymod(mod){
                     document.addEventListener('keydown',e=>{
                     
                           e.stopPropagation();
-                          if(e.key==='Escape' && this.isOpen)
+                          if(e.key==='Escape' && this.isOpen){
                                 this.toggleOpen(false);
+                          }
+                          
                     });
                     
                     const form    = this.shadowRoot.querySelector('form');
@@ -1283,13 +1296,14 @@ function historymod(mod){
                     
                           e.preventDefault();
                           this.addTodo(input.value);
-                          input.value = '';
+                          input.value   = '';
                           
                     });
                     
               }//renderSkeleton
               
-              renderList() {
+              
+              renderList(){
               
                     const ul              = this.shadowRoot.querySelector('ul');
                     const countEl         = this.shadowRoot.querySelector('.count');
