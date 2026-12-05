@@ -161,6 +161,9 @@
   //vars:
   
   
+        var files     = filesmod();
+        
+        
         var status    = false;
         var width     = '200px';
         
@@ -183,6 +186,9 @@
         obj.init    = async function(){
                                                                                 debug=eval(debug.mod);
                                                                                 debug('init',obj.version);
+              await files.init();
+              
+              
         }//init
         
         
@@ -213,9 +219,7 @@
               ui.history.item                     = $(ui.history,'.item');
               ui.history.item.remove();
               
-              ui.files                            = $(view,'#files');
-              ui.files.item                       = $(ui.files,'.item');
-              ui.files.item.remove();
+              files.initdom(shadow);
               
               
               
@@ -267,8 +271,8 @@
   
   
         show.view   = function(name){
-          console.log(name);
-          
+                                                                                //console.log(name);
+                                                                                
               $.all(view.hdr,':scope>*').forEach(node=>node.style.display='none');
               $(view.hdr,'#'+name).style.display    = '';
               
@@ -359,10 +363,190 @@
         
         
         
+function filesmod(){
+
+  var obj   = {};
+  
+  
+        var ui      = {};
+        
+        var path    = window.location.pathname;
+        var i1      = path.lastIndexOf('/');
+        var i2      = path.lastIndexOf('.');
+        path        = path.slice(i1+1,i2);
+        var dir     = path+'-files';
+                                                                                console.log(dir);
+                                                                                
+        var btn     = {};
+        
+        
+  //:
+  
+  
+        obj.init    = async function(){
+        
+              try{
+              
+                    var root    = await navigator.storage.getDirectory();
+                    dir         = await root.getDirectoryHandle(dir,{create:true});
+                    
+              }//try
+              catch (err) {
+              
+                    log.red(err.message);
+                    
+              }//catch
+              
+        }//init
+        
+        
+  //:
+  
+  
+        obj.initdom   = async function(shadow){
+        
+              $(view.hdr,'#files #load').onclick    = btn.load;
+              
+              ui.files                              = $(view,'#files');
+              ui.files.item                         = $(ui.files,'.item');
+              ui.files.item.remove();
+              
+        }//initdom
+        
+        
+  //:
+  
+  
+        btn.load    = function(){
+        
+              var input         = document.createElement('input');
+              input.type        = 'file';
+              input.multiple    = 'multiple';
+              input.onchange    = onchange;
+              input.click();
+              
+              
+              function onchange(){
+              
+                    await Promise.all(
+                          input.files.map(async file=>{
+                          
+                                await save(file.name,file);
+                                
+                          })
+                          
+                    );
+                    display();
+                    
+              }//onchange
+              
+        }//load
+        
+        
+  //:
+  
+  
+        obj.display   = display;
+        
+        async function display(){
+        
+              ui.files.replaceChildren();
+              
+              var list    = await read();
+              
+              list.forEach(o=>{
+              
+                    var nitem   = ui.files.item.cloneNode(true);
+                    
+                    $(nitem,'.delete').onclick      = e=>del(nitem,o.name);
+                    
+                    $(nitem,'.name').textContent    = o.name;
+                    $(nitem,'.size').textContent    = o.size;
+                    
+                    ui.files.append(nitem);
+                    
+              });
+              
+              
+              async function del(item,name){
+              
+                    await dir.removeEntry(name);
+                    item.remove();
+                    
+              }//del
+              
+        }//display
+        
+        
+  //:
+  
+  
+        function read(){
+        
+              var entries   = [];
+              
+              for await (var [name,handle] of dir.entries()){
+              
+                    var kind    = handle.kind;
+                    var o       = {name,kind,handle};
+                    
+                    if(kind==='file'){
+                          var file    = await handle.getFile();
+                          o.size      = file.size;
+                          
+                    }
+                    
+                    entries.push(o);
+                    
+              }//for
+              
+              return entries;
+              
+        }//read
+        
+        
+        obj.save    = save;
+        
+        function save(name,v){
+        
+              var file    = await dir.getFileHandle(name,{create:true});
+              file        = await file.createWritable();
+              await file.write(v);
+              await file.close();
+              
+        }//save
+        
+        
+        obj.load    = load;
+        
+        function load(name){
+        
+              var file    = await dir.getFileHandle(name,{create:false});
+              file        = await fileHandle.getFile();
+              return file;
+              //var txt     = await file.text();
+              //return txt;
+              
+        }//load
+        
+        
+        load.txt    = async function(name){
+        
+              var file    = await load(name);
+              var txt     = await file.text();
+              return txt;
+              
+        }//txt
         
         
         
-        
+  return obj;
+  
+//filesmod
+}
+
+
+
   return obj;
   
 //side-bar
