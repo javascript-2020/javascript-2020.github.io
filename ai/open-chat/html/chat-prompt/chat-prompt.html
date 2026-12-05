@@ -266,11 +266,48 @@ data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAMAAAAM7l6QAAAA81BMVEVHcE
         btn.paste   = async function(){
         
               var txt   = await navigator.clipboard.readText();
-              write(txt);
+              
+              
+              const { selection, range } = getRangeInEditor();
+              
+              // Deletes highlighted text if any; does nothing if collapsed to a cursor
+              range.deleteContents();
+              
+              const node = document.createTextNode(text);
+              range.insertNode(node);
+              
+              // Move cursor right after the pasted text
+              range.setStartAfter(node);
+              range.collapse(true);
+              selection.removeAllRanges();
+              selection.addRange(range);
               
         }//paste
         
-        
+function getRangeInEditor() {
+  const selection = window.getSelection();
+  if (selection && selection.rangeCount > 0) {
+    const range = selection.getRangeAt(0);
+    if (editor.contains(range.commonAncestorContainer)) {
+      return { selection, range };
+    }
+  }
+  
+  // No selection inside the editor: put the cursor at the end
+  editor.focus();
+  const range = document.createRange();
+  range.selectNodeContents(editor);
+  range.collapse(false);
+  
+  const fallbackSelection = window.getSelection();
+  fallbackSelection.removeAllRanges();
+  fallbackSelection.addRange(range);
+  
+  return { selection: fallbackSelection, range };
+}
+
+
+
         btn.settings    = function(){
         
               settings.toggle();
