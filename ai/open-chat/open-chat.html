@@ -667,77 +667,34 @@ function listmod(mod){
         }//remove
         
         
-        obj.messages    = function(){
+        obj.find    = function(id,ret){
         
-              var types       = ['system','user','assistant'];
-              var messages    = [];
+              var o   = list.find(o=>o.id===id);
               
-              list.forEach(o=>{
-              
-                    if(!types.includes(o.role))return;
-                    if(!o.status)return;
-                    if(o.node){
-                          var chk   = $(o.node,'[type=checkbox]');
-                          if(chk){
-                                if(!chk.checked)return;
-                          }
-                    }
-                    
-                    var {role,content}    = o;
-                    messages.push({role,content});
-                    
-              });
-              
-              return messages;
-              
-        }//messages
-        
-        
-        obj.import    = function(list2){
-        
-              list2           = structuredClone(list2);
-              
-              list            = [];
-              list.history    = list2.history;
-              list.name       = list2.name;
-              list.date       = list2.date;
-              
-              list2.forEach(o=>{
-              
-                    var {id,role,content,status}    = o;
-                    list.push({id,role,content,status});
-                    
-              });
-              
-        }//import
-        
-        
-        obj.export    = function(id,name,date){
-        
-              var list2       = [];
-              
-              if(id){
-                    list.history    = id;
-                    list.name       = name;
-                    list.date       = date;
+              if(!o){
+                    return null;
               }
-              list2.history   = list.history;
-              list2.name      = list.name;
-              list2.date      = list.date;
               
-              list.forEach(o=>{
+              var result    = o;
               
-                    var {id,role,content,status}    = o;
-                    list2.push({id,role,content,status});
-                    
-              });
+              switch(ret){
               
-              list2   = structuredClone(list2);
-              return list2;
+                case 'node'   : result    = o.node;       break;
+                
+              }//switch
               
-        }//export
+              return result;
+              
+        }//find
         
         
+        obj.findIndex   = function(id){
+        }//findIndex
+        
+        
+  //:
+  
+  
         obj.id    = new_id;
         
         function new_id(){
@@ -822,6 +779,9 @@ function listmod(mod){
         }//date
         
         
+  //:
+  
+  
         obj.length    = function(){
         
               return list.length;
@@ -836,6 +796,9 @@ function listmod(mod){
         }//read
         
         
+  //:
+  
+  
         obj.content   = function(id,content){
         
               var index   = list.findIndex(o=>o.id===id);
@@ -859,6 +822,96 @@ function listmod(mod){
               
         }//status
         
+        
+  //:
+  
+  
+        obj.ephem   = function(){
+        
+              list.forEach(o=>{
+              
+                    if(!o.role)return;
+                    if(o.role=='system')return;
+                    o.status    = false;
+                    
+              });
+              
+        }//ephem
+        
+        
+        
+        obj.messages    = function(){
+        
+              var types       = ['system','user','assistant'];
+              var messages    = [];
+              
+              list.forEach(o=>{
+              
+                    if(!types.includes(o.role))return;
+                    if(!o.status)return;
+                    if(o.node){
+                          var chk   = $(o.node,'[type=checkbox]');
+                          if(chk){
+                                if(!chk.checked)return;
+                          }
+                    }
+                    
+                    var {role,content}    = o;
+                    messages.push({role,content});
+                    
+              });
+              
+              return messages;
+              
+        }//messages
+        
+        
+  //:
+  
+  
+        obj.import    = function(list2){
+        
+              list2           = structuredClone(list2);
+              
+              list            = [];
+              list.history    = list2.history;
+              list.name       = list2.name;
+              list.date       = list2.date;
+              
+              list2.forEach(o=>{
+              
+                    var {id,role,content,status}    = o;
+                    list.push({id,role,content,status});
+                    
+              });
+              
+        }//import
+        
+        
+        obj.export    = function(id,name,date){
+        
+              var list2       = [];
+              
+              if(id){
+                    list.history    = id;
+                    list.name       = name;
+                    list.date       = date;
+              }
+              list2.history   = list.history;
+              list2.name      = list.name;
+              list2.date      = list.date;
+              
+              list.forEach(o=>{
+              
+                    var {id,role,content,status}    = o;
+                    list2.push({id,role,content,status});
+                    
+              });
+              
+              list2   = structuredClone(list2);
+              return list2;
+              
+        }//export
         
         
         
