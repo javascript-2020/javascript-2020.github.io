@@ -1309,6 +1309,9 @@ const config = {
         send.control.free   = function(){return send.control('/free')}
         
         
+  //:
+  
+/*
         function parse(raw){
         
               const memMatch = raw.match(/^Mem:\s+(\d+)\s+(\d+)/m);
@@ -1330,6 +1333,39 @@ const config = {
               };
               
         }//parse
+*/
+
+
+        function parse(raw){
+        
+              var KIB         = 1024;
+              var MIB         = 1024*1024;
+              
+              var memMatch    = raw.match(/^Mem:\s+(\d+)\s+(\d+)/m);
+              var swapMatch   = raw.match(/^Swap:\s+(\d+)\s+(\d+)/m);
+              var vramMatch   = raw.match(/(\d+)\s*MiB\s*\/\s*(\d+)\s*MiB/i);
+              
+              
+              var llamaProcs    = [
+                    ...raw.matchAll(/^\|\s+\d+\s+\S+\s+\S+\s+(\d+)\s+\S+\s+(.*?llama[^\s]*.*?)\s+(\d+)MiB\s*\|$/gmi),
+              ].map((m) => ({
+                    pid         : Number(m[1]),
+                    name        : m[2].trim(),
+                    vramBytes   : Number(m[3]) * MIB,
+              }));
+              
+              var ram     = memMatch ? { total: Number(memMatch[1]) * KIB, used: Number(memMatch[2]) * KIB } : null;
+              var swap    = swapMatch ? { total: Number(swapMatch[1]) * KIB, used: Number(swapMatch[2]) * KIB } : null;
+              var vram    = vramMatch ? { used: Number(vramMatch[1]) * MIB, total: Number(vramMatch[2]) * MIB } : null;
+              
+              return {ram,swap,vram};
+              
+        }//parse
+        
+        
+        
+        
+        
         
         
   return obj;
