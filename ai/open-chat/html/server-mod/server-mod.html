@@ -651,7 +651,9 @@ const config = {
                     console.log(error);
                     return;
               }
-              console.log(txt);
+              var result    = parse(txt);
+              console.json(result);
+              //console.log(txt);
               
         }//nvidia-smi
         
@@ -663,7 +665,9 @@ const config = {
                     console.log(error);
                     return;
               }
-              console.log(txt);
+              var result    = parse(txt);
+              console.json(result);
+              //console.log(txt);
               
         }//free
         
@@ -1305,6 +1309,27 @@ const config = {
         send.control.free   = function(){return send.control('/free')}
         
         
+        function parse(raw){
+        
+              const memMatch = raw.match(/^Mem:\s+(\d+)\s+(\d+)/m);
+              const swapMatch = raw.match(/^Swap:\s+(\d+)\s+(\d+)/m);
+              const vramMatch = raw.match(/(\d+)\s*MiB\s*\/\s*(\d+)\s*MiB/i);
+              
+              const llamaProcs = [...raw.matchAll(/^\|\s+\d+\s+\S+\s+\S+\s+(\d+)\s+\S+\s+(.*?llama[^\s]*.*?)\s+(\d+)MiB\s*\|$/gmi)]
+                .map((m) => ({
+                  pid: Number(m[1]),
+                  name: m[2].trim(),
+                  vramMiB: Number(m[3]),
+                }));
+                
+              return {
+                ramKiB: memMatch ? { total: Number(memMatch[1]), used: Number(memMatch[2]) } : null,
+                swapKiB: swapMatch ? { total: Number(swapMatch[1]), used: Number(swapMatch[2]) } : null,
+                vramMiB: vramMatch ? { used: Number(vramMatch[1]), total: Number(vramMatch[2]) } : null,
+                llamaProcs,
+              };
+              
+        }//parse
         
         
   return obj;
