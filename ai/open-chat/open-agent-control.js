@@ -324,7 +324,7 @@ process.on('exit',()=>{
                     
               });
               
-              nvidia.process.stdout.on(data=>{
+              nvidia.process.stdout.on('data',data=>{
               
                     res.write(`stdout: ${data}`);
                     
@@ -366,7 +366,7 @@ process.on('exit',()=>{
                     
               });
               
-              free.process.stdout.on(data=>{
+              free.process.stdout.on('data',data=>{
               
                     res.write(`stdout: ${data}`);
                     
