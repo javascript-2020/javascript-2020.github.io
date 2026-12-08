@@ -504,7 +504,6 @@ const config = {
               ui.control_url.value                                  = control_url;
               $(shadow,'#server #ping').onclick                     = btn.ping;
               
-              
           //engine
           
               engine.path                                           = $(shadow,'#engine #path [value]');
@@ -546,6 +545,18 @@ const config = {
   //:
   
   
+        btn.ping    = async function(){
+        
+              var {txt,error}    = sebd.control.ping();
+              if(error){
+                    chat.create.log({content:error});
+                    return;
+              }
+              chat.create.log({content:txt});
+              
+        }//ping
+        
+        
         btn.more    = function(){
         
               if(hdr.root.style.height=='0px'){
@@ -1213,30 +1224,56 @@ const config = {
         }//messaage
         
         
-        send.props    = async function(){
+        send.url    = async function(path,body){
         
               var url       = new URL(server.value);
-              url           = url.origin+'/props';
+              url           = url.origin+path;
               
-              var res       = await fetch(url);
-              var data      = await res.json();
-                                                                                //console.json(data);
-              return data;
+              var err;
+              try{
               
-        }//props
+                    var res   = await fetch(url);
+                    
+              }//try
+              catch(err2){
+              
+                    err   = err2;
+                    
+              }//catch
+              if(err){
+                    var error   = err.message;
+                    return {error};
+              }
+              if(!res.ok){
+                    var error   = await res.text();
+                    return {error};
+              }
+              var txt   = await res.text();
+              return {txt};
+              
+        }//url
         
         
+        send.url.json   = async function(path,body){
+        
+              var {txt,error}   = await send.url('/props');
+              if(error)return {error};
+              var data    = JSON.parse(txt);
+              return {data};
+              
+        }//json
+        
+        
+        send.props    = async function(){return send.url.json('/props')}
         send.models   = async function(){
         
-              var url         = new URL(server.value);
-              url             = url.origin+'/v1/models';
-              
-              var res         = await fetch(url);
-              var payload     = await res.json();
-                                                                                //console.json(data);
+              var {data,error}    = await send.url.json('/v1/models');
+              if(error)return {error};
+              var payload     = data;
+                                                                                //console.json(payload);
               activeModelId   = payload.data?.[0]?.id ?? payload.models?.[0]?.model ?? 'default';
                                                                                 //console.log('activeModelId',activeModelId);
-              return payload;
+              return {payload};
               
         }//models
         
@@ -1274,13 +1311,6 @@ const config = {
               return {txt};
               
         }//control
-        
-        
-        send.control.status   = async function(){
-        
-              return send.control('/status');
-              
-        }//status
         
         
         send.control.start    = async function(payload){
@@ -1329,15 +1359,14 @@ const config = {
         }//start
         
         
-        send.control.quit   = async function(){
         
-              return send.control('/quit');
-              
-        }//quit
-        
-        
+        send.control.status           = function(){return send.control('/status')}
+        send.control.quit             = function(){return send.control('/quit')}
         send.control['nvidia-smi']    = function(){return send.control('/nvidia-smi')}
-        send.control.free   = function(){return send.control('/free')}
+        send.control.free             = function(){return send.control('/free')}
+        send.control.ping             = function(){return send.control('/ping')}
+        
+        
         
         
   //:
