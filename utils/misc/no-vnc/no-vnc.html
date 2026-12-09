@@ -1,152 +1,174 @@
+
+
+
 <!DOCTYPE html>
+
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Remote Laptop (noVNC via esm.sh)</title>
-  <style>
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      height: 100%;
-      background: #121212;
-      color: #f0f0f0;
-      font-family: system-ui, -apple-system, sans-serif;
-      display: flex;
-      flex-direction: column;
-    }
-    #toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      padding: 10px 14px;
-      background: #1e1e1e;
-      border-bottom: 1px solid #333;
-    }
-    input {
-      background: #2a2a2a;
-      color: #fff;
-      border: 1px solid #444;
-      border-radius: 4px;
-      padding: 6px 10px;
-      font-size: 14px;
-    }
-    button {
-      background: #2563eb;
-      color: #fff;
-      border: none;
-      border-radius: 4px;
-      padding: 6px 14px;
-      font-size: 14px;
-      cursor: pointer;
-    }
-    button:hover { background: #1d4ed8; }
-    button#disconnect-btn { background: #4b5563; }
-    button#disconnect-btn:hover { background: #374151; }
-    #status {
-      margin-left: auto;
-      font-size: 13px;
-      color: #9ca3af;
-    }
-    #screen {
-      flex: 1;
-      width: 100%;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-#screen canvas {
-  cursor: default !important;
-}
-  </style>
-</head>
-<body>
-  <div id="toolbar">
-    <!--
-          wss://192.168.8.104:6080
-          wss://10.224.30.202:6080
-    -->
-    <input id="ws-url" type="text" value="wss://10.224.30.202:6080" size="26" placeholder="ws://<laptop-ip>:6080" />
-    <input id="vnc-pass" type="" placeholder="TightVNC Password" value='vnc-2026'>
-    <button id="connect-btn">Connect</button>
-    <button id="disconnect-btn" disabled>Disconnect</button>
-    <button id="cad-btn" disabled>Ctrl+Alt+Del</button>
-    <span id="status">Disconnected</span>
-  </div>
-  
-  <div id="screen"></div>
-  
-  <script type="module">
-  import RFB from 'https://esm.run/@novnc/novnc/core/rfb.js';
-  
-    //import RFB from 'https://esm.sh/@novnc/novnc/lib/rfb.js';
+
+      <head>
+            <meta charset=utf-8>
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <title>
+                  VNC
+            </title>
+            <style>
+            
+  *
+    {box-sizing:border-box}
     
-    let rfb = null;
+  html, body
+    {margin:0;padding:0;height:100%;background:#121212;color:#f0f0f0;font-family:system-ui, -apple-system, sans-serif;
+      display:flex;flex-direction: column}
+      
+  #toolbar
+    {display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:#1e1e1e;border-bottom:1px solid #333}
     
-    const urlInput = document.getElementById('ws-url');
-    const passInput = document.getElementById('vnc-pass');
-    const connectBtn = document.getElementById('connect-btn');
-    const disconnectBtn = document.getElementById('disconnect-btn');
-    const cadBtn = document.getElementById('cad-btn');
-    const statusEl = document.getElementById('status');
-    const screenEl = document.getElementById('screen');
+  input
+    {background:#2a2a2a;color:#fff;border:1px solid #444;border-radius:4px;padding:6px 10px;font-size:16px}
     
-    function setConnectedUI(connected) {
-      connectBtn.disabled = connected;
-      disconnectBtn.disabled = !connected;
-      cadBtn.disabled = !connected;
-    }
+  button
+    {background:#2563eb;color:#fff;border:none;border-radius:4px;padding:6px 14px;font-size:16px;cursor:pointer}
+  button:hover
+    {background:#1d4ed8}
+  button#disconnect-btn
+    {background:#4b5563}
+  button#disconnect-btn:hover
+    {background:#374151}
     
-    connectBtn.addEventListener('click', () => {
-      if (rfb) {
-        rfb.disconnect();
-        rfb = null;
-      }
-      
-      const url = urlInput.value.trim();
-      const password = passInput.value;
-      
-      statusEl.textContent = 'Connecting...';
-      
-      rfb = new RFB(screenEl, url, {
-        credentials: { password }
-      });
-      
-      rfb.scaleViewport = true;
-      rfb.resizeSession = false;
-      rfb.focusOnClick = true;
-      rfb.showDotCursor = true;
-      rfb.viewOnly = false;
-      
-      rfb.addEventListener('connect', () => {
-        statusEl.textContent = `Connected to ${url}`;
-        setConnectedUI(true);
-      });
-      
-      rfb.addEventListener('disconnect', (e) => {
-        statusEl.textContent = e.detail.clean ? 'Disconnected' : 'Connection lost (check IP, firewall, or password)';
-        setConnectedUI(false);
-        rfb = null;
-      });
-      
-      rfb.addEventListener('credentialsrequired', () => {
-        const pw = prompt('Enter TightVNC password:');
-        if (pw !== null) {
-          rfb.sendCredentials({ password: pw });
-        }
-      });
-    });
+  #status
+    {margin-left:auto;font-size:13px;color:#9ca3af}
     
-    disconnectBtn.addEventListener('click', () => {
-      if (rfb) rfb.disconnect();
-    });
+  #screen
+    {flex:1;width:100%;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  #screen canvas
+    {cursor:default !important}
     
-    cadBtn.addEventListener('click', () => {
-      if (rfb) rfb.sendCtrlAltDel();
-    });
-  </script>
-</body>
+            </style>
+            
+      </head>
+      
+      
+      <body>
+      
+            <div id=toolbar>
+            
+                  <!--
+                        wss://192.168.8.104:6080
+                        wss://10.224.30.202:6080
+                  -->
+                  
+                  <input id=ws-url type=text value='wss://10.224.30.202:6080' size=26 placeholder='ws://<laptop-ip>:6080'>
+                  <input id=vnc-pass type="" placeholder='TightVNC Password' value='vnc-2026'>
+                  
+                  <button id=connect-btn>Connect</button>
+                  <button id=disconnect-btn disabled>Disconnect</button>
+                  <button id=cad-btn disabled>Ctrl+Alt+Del</button>
+                  
+                  <span id=status>Disconnected</span>
+                  
+            </div>
+            
+            <div id="screen"></div>
+            
+      </body>
+      
+      
+      
+      <script type=module>
+      
+      
+        import RFB from 'https://esm.run/@novnc/novnc/core/rfb.js';
+        
+        
+        var rfb   = null;
+        
+        var urlInput        = document.getElementById('ws-url');
+        var passInput       = document.getElementById('vnc-pass');
+        var connectBtn      = document.getElementById('connect-btn');
+        var disconnectBtn   = document.getElementById('disconnect-btn');
+        var cadBtn          = document.getElementById('cad-btn');
+        var statusEl        = document.getElementById('status');
+        var screenEl        = document.getElementById('screen');
+        
+        
+        function setConnectedUI(connected){
+        
+              connectBtn.disabled       = connected;
+              disconnectBtn.disabled    = !connected;
+              cadBtn.disabled           = !connected;
+              
+        }//setConnectedUI
+        
+        
+        connectBtn.addEventListener('click',()=>{
+        
+              if(rfb){
+                    rfb.disconnect();
+                    rfb   = null;
+              }
+              
+              var url         = urlInput.value.trim();
+              var password    = passInput.value;
+              
+              statusEl.textContent    = 'Connecting...';
+              
+              rfb                 = new RFB(screenEl,url,{credentials:{password}});
+              
+              rfb.scaleViewport   = true;
+              rfb.resizeSession   = false;
+              rfb.focusOnClick    = true;
+              rfb.showDotCursor   = true;
+              rfb.viewOnly        = false;
+              
+              rfb.addEventListener('connect',()=>{
+              
+                    statusEl.textContent    = `Connected to ${url}`;
+                    setConnectedUI(true);
+                    
+              });
+              
+              rfb.addEventListener('disconnect',e=>{
+              
+                    statusEl.textContent    = e.detail.clean ? 'Disconnected' : 'Connection lost (check IP, firewall, or password)';
+                    setConnectedUI(false);
+                    rfb   = null;
+                    
+              });
+              
+              rfb.addEventListener('credentialsrequired',()=>{
+              
+                    var pw    = prompt('Enter TightVNC password:');
+                    if(pw!==null){
+                          rfb.sendCredentials({ password: pw });
+                    }
+                    
+              });
+              
+        });
+        
+        disconnectBtn.addEventListener('click',()=>{
+        
+              if(rfb)rfb.disconnect();
+              
+        });
+        
+        cadBtn.addEventListener('click',()=>{
+        
+              if(rfb)rfb.sendCtrlAltDel();
+              
+        });
+        
+        
+        
+      </script>
+      
 </html>
+
+
+
+
+
+
+
+
+
