@@ -27,6 +27,7 @@
         var version   = 'v1.0'
         
         
+        
         function ready(){
         
         
@@ -88,6 +89,7 @@
                   <button id=connect-btn>Connect</button>
                   <button id=disconnect-btn disabled>Disconnect</button>
                   <button id=cad-btn disabled>Ctrl+Alt+Del</button>
+                  <button id=download-vnc-proxy>download vnc-proxy</button>
                   
                   <span id=status>Disconnected</span>
                   
@@ -101,21 +103,76 @@
       
       <script type=module>
       
-      
         import RFB from 'https://esm.run/@novnc/novnc/core/rfb.js';
         
         
         var rfb   = null;
         
-        var urlInput        = document.getElementById('ws-url');
-        var passInput       = document.getElementById('vnc-pass');
-        var connectBtn      = document.getElementById('connect-btn');
-        var disconnectBtn   = document.getElementById('disconnect-btn');
-        var cadBtn          = document.getElementById('cad-btn');
-        var statusEl        = document.getElementById('status');
-        var screenEl        = document.getElementById('screen');
+        
+        var urlInput;
+        var passInput;
+        var connectBtn;
+        var disconnectBtn;
+        var cadBtn;
+        var statusEl;
+        var screenEl;
         
         
+        var btn   = {};
+        
+        
+  //:
+  
+  
+        window.initdom    = function(){
+        
+        
+              urlInput                                = document.getElementById('ws-url');
+              passInput                               = document.getElementById('vnc-pass');
+              
+              
+              connectBtn                              = document.getElementById('connect-btn');
+              connectBtn.onclick                      = btn.connect;
+              
+              disconnectBtn                           = document.getElementById('disconnect-btn');
+              btn.disconnectBtn.onclick               = btn.disconnect;
+              
+              cadBtn                                  = document.getElementById('cad-btn');
+              cadBtn.onclick                          = btn.cad;
+              
+              statusEl                                = document.getElementById('status');
+              
+              
+              screenEl                                = document.getElementById('screen');
+              
+              
+              
+              $('#download-vnc-proxy').onclick        = btn['download-vnc-proxy'];
+              
+              
+        }//initdom
+        
+        
+  //:
+  
+  
+        btn['download-vnc-proxy']   = async function(){
+        
+              var res       = await fetch('vnc-proxy/vnc-proxy.js');
+              var blob      = await res.blob();
+              var url       = window.URL.createObjectURL(blob);
+              
+              var a         = document.createElement('a');
+              a.href        = url;
+              a.download    = 'vnc-proxy.js';
+              a.click();
+              
+        }//download-vnc-proxy
+        
+        
+  //:
+  
+  
         function setConnectedUI(connected){
         
               connectBtn.disabled       = connected;
@@ -125,7 +182,7 @@
         }//setConnectedUI
         
         
-        connectBtn.addEventListener('click',()=>{
+        btn.connect   = function(){
         
               if(rfb){
                     rfb.disconnect();
@@ -171,13 +228,13 @@
               
         });
         
-        disconnectBtn.addEventListener('click',()=>{
+        btn.disconnect    = function(){
         
               if(rfb)rfb.disconnect();
               
         });
         
-        cadBtn.addEventListener('click',()=>{
+        btn.cad   = function(){
         
               if(rfb)rfb.sendCtrlAltDel();
               
