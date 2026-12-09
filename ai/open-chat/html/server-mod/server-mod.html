@@ -1197,7 +1197,9 @@ const config = {
         
         
         
-        
+  //:
+  
+  
         obj.consolidate   = consolidate;
         
         async function consolidate(messages,keepRecent=2){
@@ -1268,6 +1270,7 @@ const config = {
               
               var endpoint          = server.value+'/v1/chat/completions';
               
+              
               var res       = await fetch(endpoint,{method:'post',headers,body});
               var data      = await res.json();
               
@@ -1277,6 +1280,10 @@ const config = {
         }//messaage
         
         
+        
+  //:
+  
+  
         send.url    = async function(path,body){
         
               var url       = new URL(server.value);
@@ -1470,9 +1477,24 @@ const config = {
                     vramBytes   : Number(m[3]) * MIB,
               }));
               
-              var ram     = memMatch ? { total: Number(memMatch[1]) * KIB, used: Number(memMatch[2]) * KIB } : null;
-              var swap    = swapMatch ? { total: Number(swapMatch[1]) * KIB, used: Number(swapMatch[2]) * KIB } : null;
-              var vram    = vramMatch ? { used: Number(vramMatch[1]) * MIB, total: Number(vramMatch[2]) * MIB } : null;
+              var ram     = null;
+              if(memMatch){
+                    var total   = Number(memMatch[1])*KIB;
+                    var user    = Number(memMatch[2])*KIB;
+                    ram         = {total,used};
+              }
+              var swap    = null;
+              if(swapMatch){
+                    var total   = Number(swapMatch[1])*KIB;
+                    var user    = Number(swapMatch[2])*KIB;
+                    swap        = {total,used};
+              }
+              var vram    = null;
+              if(vramMatch){
+                    var total   = Number(vramMatch[2])*MIB;
+                    var used    = Number(vramMatch[1])*MIB;
+                    vram        = {total,used};
+              }
               
               return {ram,swap,vram};
               
