@@ -1,5 +1,9 @@
 
 
+
+# vnc-viewer help
+
+
 To control your Windows laptop from vnc-viewer, a VNC server is required running on Windows (such as TightVNC Server) listening on TCP port 5900,
 
 plus the vnc-proxy translating WebSocket traffic from your browser into VNC traffic on that port.
