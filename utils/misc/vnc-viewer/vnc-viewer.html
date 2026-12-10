@@ -177,7 +177,7 @@
     {white-space:nowrap}
     
     
-  #vnc-proxy-docs
+  .open
     {width:32px;height:32px;padding:5px;
       content:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAfCAMAAADHso01AAAAUVBMVEVHcEwCAvgAAP0BAvkAAPwEBe8CAvEEBO8BAfsBAfsNC9gCAvkDA/UAAPwCAvQBAfwDBPEFBfMJCeQCAvEGBucDA/QCAvUBAvgBAvgBAfkAAP52crO/AAAAGnRSTlMAivyV7hUtJNPaBp5Y+YPmRGEOUBx6krSsxqlGResAAAD6SURBVCjPpdNRjoUgDAVQRAQpFhFQn93/QgfHh6ijicncH0wOwYotY68CwVpbnTPKnTtBf7PEzBO1U32OERgy11Rd39e0fMjPJnN0W+Itw4enIPIZvhyVUnLObNtWa07U+l+GUfcpmA+HpolTYSdIpGApDUbkOnPA3kkpPzsnpXoorJtj5WCRjO8eeNXaswdOyifPmMNl+7DuyGtVqzIf5HYtHT9w7HkFh0vtzgzDAOyZr7/kH+xPbOQlTheuCMU1JFxmNfclmPamRY+QmXlVUtMs07I2YuZjLH32Dr5l85IDCnNp8GkpHJeb8cC9g5kaz5OVZs0GeDeZP9SHF/p6kkOdAAAAAElFTkSuQmCC);
     }
@@ -222,6 +222,7 @@
                         <img class='more-add icon'>
                         <img id=url-paste class=icon>
                         <input id=ws-url type=text value='wss://192.168.8.104:6080' size=26 placeholder='ws://<laptop-ip>:6080'>
+                        <img id=open-url class='open icon'>
                   </div>
                   
                   
@@ -262,7 +263,7 @@
                   </div>
                   
                   <button id=download-vnc-proxy class=btn>download vnc-proxy</button>
-                  <img id=vnc-proxy-docs class=icon>
+                  <img id=vnc-proxy-docs class='open icon'>
                   
             </div>
             
@@ -334,7 +335,8 @@
                                                               urlInput.value    = txt;
                                                               
                                                         }//url-paste
-                                                        
+              $('.open-url').onclick                  = btn['open-url'];
+              
               $('.more-add').onclick                  = btn['more-add'];
               popover.menu                            = $('#more-menu');
               list                                    = $('.more-list');
@@ -384,6 +386,14 @@
   //:
   
   
+        btn['open-url']   = function(){
+        
+              var url   = url_http();
+              window.open();
+              
+        }//open-url
+        
+        
         btn['more-add']   = function(){
         
               var {value,error}   = ls.read.list;
@@ -430,7 +440,7 @@
               
                     [...input.files].forEach(async file=>{
                     
-                          var url       = 'https'+urlInput.value.slice(3)+'/upload';
+                          var url       = url_http('/upload');
                           var headers   = {'x-filename':file.name};
                           
                           var res       = await fetch(url,{method:'post',headers,body:file});
@@ -472,7 +482,7 @@
         async function download_list(){
                                                                                 console.log('download_list');
                                                                                 
-              var url       = 'https'+urlInput.value.slice(3)+'/files-list';
+              var url       = url_http('/files-list');
               var res       = await fetch(url);
               var files     = await res.json();
                                                                                 console.json(files);
@@ -496,7 +506,7 @@
               
               async function download(name){
                                                                                 console.log('download',name);
-                    var url       = 'https'+urlInput.value.slice(3)+'/download/'+name;
+                    var url       = url_http('/download/'+name);
                     var res       = await fetch(url);
                     var blob      = await res.blob();
                     var url       = window.URL.createObjectURL(blob);
@@ -567,6 +577,8 @@
               }//rem
               
         }//display_list
+        
+        
   //:
   
   
@@ -672,6 +684,14 @@
               
         }//paste
         
+        
+        function url_http(path=''){
+        
+              var url     = urlInput.value.slice(3);
+              var http    = 'https'+url+path;
+              return http;
+              
+        }//url_http
         
         
       </script>
