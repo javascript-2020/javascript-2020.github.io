@@ -263,6 +263,8 @@
         var rfb   = null;
         
         
+        var ui                = {};
+        
         var urlInput;
         
         var menu;
@@ -328,11 +330,17 @@
               
               
               $('#upload-files').onclick              = btn['upload-files'];
+              
               $('#download-files').onclick            = e=>download_list()
+              
               $('.download-list').onclick             = btn['download-files'];
+              ui.download.list                        = $('.download-list');
+              ui.download.empty                       = $(ui.download.list,'.empty');
+              ui.download.item                        = $(ui.download.list,'.item');
+              ui.download.item.remove();
+              
               $('#download-vnc-proxy').onclick        = btn['download-vnc-proxy'];
               
-              download_list();
               
         }//initdom
         
@@ -417,7 +425,22 @@
               var url       = 'https'+urlInput.value.slice(3)+'/files-list';
               var res       = await fetch(url);
               var files     = await res.json();
-              console.json(files);
+              
+              ui.download.list.replaceChildren();
+              
+              if(files.length==0){
+                    ui.download.list.append(ui.download.empty);
+              }
+              
+              files.forEach(name=>{
+              
+                    var nitem   = ui.download.item.cloneNode(true);
+                    
+                    $(nitem,'.name').textContent    = name;
+                    
+                    ui.download.list.append(nitem);
+                    
+              });
               
         }//download
         
