@@ -3,7 +3,7 @@
 
 # vnc-viewer help
 
-(nb:this window can be dragged, right-drag resize )
+( nb :  this window can be dragged, right-drag resize )
 
 <br>
 
