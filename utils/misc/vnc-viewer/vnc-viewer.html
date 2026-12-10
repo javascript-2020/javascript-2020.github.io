@@ -48,6 +48,11 @@
               vm.initmod({mod});
               await vm.initdom();
               
+              mod.base.add({vm});
+              
+              
+              await mod.auto();
+              
               
               initdom();
               
@@ -77,34 +82,30 @@
     {box-sizing:border-box}
     
   html, body
-    {margin:0;padding:0;height:100%;background:#121212;color:#f0f0f0;font-family:system-ui, -apple-system, sans-serif;
+    {margin:0;padding:0;height:100%;font-family:arial;background:whitesmoke;
       display:flex;flex-direction: column}
       
   misc-hdr
-    {background:whitesmoke}
+    {}
+  misc-hdr[slot=title]
+    {z-index:1}
     
   #toolbar
-    {display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:#1e1e1e;border-bottom:1px solid #333}
+    {display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;/*background:#1e1e1e;*/border-bottom:1px solid #333;
+    /*background:#121212;*/color:#f0f0f0;font-family:system-ui, -apple-system, sans-serif;}
     
   input
-    {background:#2a2a2a;color:#fff;border:1px solid #444;border-radius:4px;padding:6px 10px;font-size:16px}
+    {/*background:#2a2a2a;color:#fff;*/border:1px solid #444;border-radius:4px;padding:6px 10px;font-size:16px}
     
-  button#connect
+  .btn
     {background:#2563eb;color:#fff;border:none;border-radius:4px;padding:6px 14px;font-size:16px;cursor:pointer}
-  button#connect:hover
+  .btn:hover
     {background:#1d4ed8}
+    
   button#disconnect
-    {background:#4b5563;color:#fff;border:none;border-radius:4px;padding:6px 14px;font-size:16px;cursor:pointer}
+    {background:#4b5563;}
   button#disconnect:hover
     {background:#374151}
-  button#cad
-    {background:#2563eb;color:#fff;border:none;border-radius:4px;padding:6px 14px;font-size:16px;cursor:pointer}
-  button#cad:hover
-    {background:#1d4ed8}
-  button#download-vnc-proxy
-    {background:#2563eb;color:#fff;border:none;border-radius:4px;padding:6px 14px;font-size:16px;cursor:pointer}
-  button#download-vnc-proxy:hover
-    {background:#1d4ed8}
     
   #status
     {margin-left:auto;font-size:13px;color:#9ca3af;height:30px;padding:5px 10px}
@@ -131,15 +132,18 @@
       background-repeat:no-repeat;background-position:center;
     }
     
-  #more-menu[popover]
-    {position-anchor:--more-icon;
-      position-area:bottom right;position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline,flip-start;margin:0.25rem 0 0;
+  #more-menu
+    {position-anchor:--more-icon;position-area:bottom right;}
+    
+  [popover]
+    {
+      position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline,flip-start;margin:0.25rem 0 0;
       inset:auto;opacity:0;transform:translateY(-6px) scale(0.98);transform-origin:top right;
       transition:opacity 160ms ease-out,transform 160ms ease-out,overlay 160ms ease-out allow-discrete,
         display 160ms ease-out allow-discrete;}
-  #more-menu[popover]:popover-open
+  [popover]:popover-open
     {opacity:1;transform:translateY(0) scale(1);}
-  #more-menu[popover]
+  [popover]
     {border:1px solid rgb(0 0 0 / 0.12);border-radius:8px;padding:0.375rem;outline:none;background:#fff;box-shadow:0 10px 25px -5px rgb(0 0 0 / 0.15)}
     
     
@@ -153,6 +157,16 @@
     {width:20px;height:20px;padding:4px;
       content:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAMAAAAM7l6QAAAB8lBMVEVHcEyOHRhsWl2aJyJxHx6bFQ16MTNlLy+cGBGUJSKEGxWbHxmAIBu/HxSWFhGFJyJuHh1MNjeWFAyVMCyaGhGiGhGfGBCPHBeVGBOHHBeWHxifJiGZKCGyJh2KGRiBIByJGxe9MijIQTiZEw10HR2gMSywKCDLOjGpGg+oGxSnFg6oHBSiHxekHhajHhaMHRurHRSwKSCfGRKPFxCaGhSxHRLDQzmbFRB+IBuwJh2rJh6bJiK+Iha9NiuzKSCNFxKPFhC8KyGvIReFGBLCMSSTEwyLFBCJFg+hJR7FNy6OFA27NCqNFhWoGA+tHxWdFxCnIBWrIReoKCHMSD+5MCXYRz2/MSmuKyOsKiOwJx6XJh+3KyTQPDLYQDevLSK3KCG+Jx/PMSXRST3bcGfRSj+yMCXEQDWzGQ6uGA2pFw7QJxy/GxGkFQyqEwufFQy4Fw28GA/OIxmtFQzaZFnFNSnCJxy0Fg2wFQzGHRTKIBbVKh7da2ClEgvgPjTri4O6HRPPTUPKQjbiOjDidW3UWU/YRTvvpqHYW1PfcWbMRjzcLSPgMynIPTLlenPZNy7TMifnhX3ng3roSD7pWE7oUkzuVEvuoJn0ubbxq6fDGxG4Gw/WWE7ecGTMSUDqg4DrlY7tT0TuYVbfSUDzYFnyXVXytLG4Q/qNAAAAZ3RSTlMATgIcCvIIBc0aPl44/q4UDwT+CtXX3lV/aoY3I6JJHkPw8PYYDbL59LL3q5aZeSrf0sKQo/T45iq2gijv01Kcs9rHdrP3xKuS1+aVW+3s6d/Rr+WO9KxOPmFxj+v3wEmt8PX282vL3D9FWAAAAhFJREFUKM9jUE1NS0ny9JZmYkAHwvEJNgzeyTOmL53WHBwigyqpaueSWOrEoD5t+oy2trb5xbZ2SAYIh7vEtipKqTCotdTV1U2YOKGuQ8lKFSrJFBEWOrk1TgGoXt5DqXrivN7mOR3VjbKcYFmZ6JjJC5Ws+MEcQYUgs+Le5uri9pYeNWaguZGeixZPsWWEW8XCaGlWXF08u6GzxJLZWlZ9ypJWNQtkZwpwG3a2tzQ0lpQ6OdZOnaruwY/mSRkdxbkg6azaBZMUo9gwAoFd3LCkp6S/aVKtIyMDNqAfWNrXVNtXKiuITVZYz6aqu6mfN92UG4ssvy5vVVd3VX16erqBNIYspzZvVlVXloEYUDrDiBlNllkzuzCrKiuAi0s0Awh02FH1amZXFmZl+YkzMPCIAKU1UKzn155VUVlYaCoJ4vCIZGZkilojZFl007MrKivrpSBGAuUzM03gIcOkl1Ews6Kynk8AKsAllpmpBTee0Te/ILuCVxQRC4z+OTkc8lBHc5QDpbM1xJEcI8makyMFYUpklgGl042R/SIokZdjDg4cfbEioHQ6zCyYa+3z8sCuk8gpKi/L1/JBD0WjPFY5IM1Rk1teVsTHgh7KXOZCDkBB5ZrconKwQjTgLKTMCJHO5cNMHgwCDkJ8wgxuebm5rArYEgCPF9BQSdeaPGOs6QNovDuDgL2ruwpWWQYVNy8AZ7mGL3iyyLYAAAAASUVORK5CYII=);
     }
+    
+    
+  #download-files
+    {anchor-name:--download-files}
+  #download-menu
+    {position-anchor:--download-files;position-area:bottom left}
+  #download-menu .list
+    {display:flex;flex-direction:column;gap:5px}
+  #download-menu item
+    {display:flex;gap:10px}
     
     
   .icon
@@ -170,6 +184,12 @@
       <body>
       
             <misc-hdr component=grp>
+                  <h1 slot=title style='font-style:italic'>
+                        open-agent
+                  </h1>
+                  <date slot=date datetime=26-12-09>
+                        09 Dec 2026
+                  </date>
             </misc-hdr>
             
             <div id=toolbar>
@@ -200,19 +220,36 @@
                   
                   <input id=vnc-pass type="" placeholder='TightVNC Password' value='vnc-2026'>
                   
-                  <button id=connect>Connect</button>
-                  <button id=disconnect disabled>Disconnect</button>
-                  <button id=cad disabled>Ctrl+Alt+Del</button>
+                  <button id=connect class=btn>Connect</button>
+                  <button id=disconnect class=btn disabled>Disconnect</button>
+                  <button id=cad class=btn disabled>Ctrl+Alt+Del</button>
                   
                   <div class=spc></div>
                   
-                  <button id=download-vnc-proxy>download vnc-proxy</button>
+                  <button id=upload-files class=btn>upload files</button>
+                  
+                  <button id=download-files popovertarget=download-menu class=btn>download files</button>
+                  <div id=download-menu popover>
+                        <div class=download-list>
+                              <div class=empty>
+                                    [ Empty ]
+                              </div>
+                              <div class=item>
+                                    <img class=rem>
+                                    <div class=name></div>
+                              </div>
+                        </div>
+                  </div>
+                  
+                  <button id=download-vnc-proxy class=btn>download vnc-proxy</button>
                   
             </div>
             
             <div id=screen></div>
             
             <span id=status>Disconnected</span>
+            
+            <log-mod component></log-mod>
             
       </body>
       
@@ -242,6 +279,7 @@
         
         var statusEl;
         
+        var popover           = {};
         
         
         var btn               = {};
@@ -263,7 +301,7 @@
                                                         }//url-paste
                                                         
               $('.more-add').onclick                  = btn['more-add'];
-              menu                                    = $('[popover]');
+              popover.menu                            = $('#more-menu');
               list                                    = $('.more-list');
               list.empty                              = $(list,'.empty');
               list.empty.remove();
@@ -289,7 +327,8 @@
               screenEl                                = document.getElementById('screen');
               
               
-              
+              $('#upload-files').onclick              = btn['upload-files'];
+              $('.download-list').onclick             = btn['download-files'];
               $('#download-vnc-proxy').onclick        = btn['download-vnc-proxy'];
               
               
@@ -332,6 +371,47 @@
         }//download-vnc-proxy
         
         
+        btn['upload-files']   = function(){
+        
+              var input         = document.createElement('input');
+              input.type        = 'file';
+              input.onchange    = onchange;
+              input.click();
+              
+              
+              async function onchange(){
+              
+                    var file      = input.files[0];
+                    
+                    var url       = 'https'+urlInput.value.slice(3)+'/upload';
+                    var headers   = {'x-filename':file.name};
+                    
+                    var res       = await fetch(url,{method:'post',headers,body:file});
+                    var txt       = await res.text();
+                    log.ok(txt);
+                    
+              }//onchange
+              
+        }//upload-files
+        
+        
+        btn['download-list']    = function(e){
+        
+              if(!e.target.classList.contains('item'))return;
+              var name    = $(e.target,'.name').textContent.trim();
+              
+        }//download-list
+        
+        
+        async function download(){
+        
+              var url       = 'https'+urlInput.value.slice(3)+'/files-list';
+              var res       = await fetch(url);
+              var files     = await res.json();
+              console.json(files);
+              
+        }//download
+        
   //:
   
   
@@ -367,8 +447,8 @@
               
                     urlInput.value    = value;
                     
-                    if(menu.matches(':popover-open')){
-                          menu.hidePopover();
+                    if(popover.menu.matches(':popover-open')){
+                          popover.menu.hidePopover();
                     }
                     
               }//click
@@ -412,6 +492,7 @@
               var password    = passInput.value;
               
               statusEl.textContent    = 'Connecting...';
+              
               
               rfb                 = new RFB(screenEl,url,{credentials:{password}});
               
