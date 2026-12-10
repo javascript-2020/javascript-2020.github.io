@@ -51,7 +51,7 @@ if another device is connecting over the network.
 
 **Add an Inbound Firewall Rule for TCP Port 6080 (WebSocket Proxy)**
 
-On remote computer, in Windows Defender Firewall with Advanced Security
+On remote computer, in Windows Defender Firewall with Advanced Security ` Control Panel \ Windows Defender Firewall \ advanced settings `
 
 - click Inbound Rules > New Rule...
 
