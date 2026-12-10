@@ -225,6 +225,8 @@
                   <button id=connect class=btn>Connect</button>
                   <button id=disconnect class=btn disabled>Disconnect</button>
                   <button id=cad class=btn disabled>Ctrl+Alt+Del</button>
+                  <button id=copy-remote class=btn>copy remote</button>
+                  <button id=paste-remote class=btn>paste remote</button>
                   
                   <div class=spc></div>
                   
@@ -266,7 +268,7 @@
         
         
         var rfb   = null;
-        
+        var clipboard;
         
         var ui                = {};
         ui.download           = {};
@@ -292,6 +294,7 @@
         
         
         var btn               = {};
+        btn.remote            = {};
         
         
   //:
@@ -329,6 +332,8 @@
               
               cadBtn                                  = document.getElementById('cad');
               cadBtn.onclick                          = btn.cad;
+              $('#copy-remote').onclick               = btn.remote.copy;
+              $('#paste-remote').onclick              = btn.remote.paste;
               
               statusEl                                = document.getElementById('status');
               
@@ -422,12 +427,24 @@
         }//download-files
         
         
+        
+        btn.remote.copy   = function(){
+        }//copy
+        
+        
+        btn.remote.paste    = function(){
+        }//paste
+        
+        
+  //:
+  
+  
         async function download_list(){
                                                                                 console.log('download_list');
                                                                                 
               var url       = 'https'+urlInput.value.slice(3)+'/files-list';
               var res       = await fetch(url);
-              var files   = await res.json();
+              var files     = await res.json();
                                                                                 console.json(files);
               ui.download.list.replaceChildren();
               
@@ -577,6 +594,12 @@
                     
               });
               
+              rfb.addEventListener('clipboard',e=>{
+                                                                                console.log('rfb.clipboard');
+                    clipboard   = e.detail.text || '';
+                    
+              });
+              
         }//connect
         
         
@@ -591,6 +614,25 @@
               if(rfb)rfb.sendCtrlAltDel();
               
         }//cad
+        
+        
+        remote.copy   = async function(){
+        
+              if(!clipboard)return;
+              await navigator.clipboard.writeText(clipboard);
+              
+        }//copyRemoteText
+        
+        
+        async function paste_remote(){
+        
+              if(!rfb)return;
+              var text    = await navigator.clipboard.readText();
+              if(text){
+                    rfb.clipboardPasteFrom(text);
+              }
+              
+        }//paste
         
         
         
