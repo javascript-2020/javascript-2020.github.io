@@ -22,6 +22,12 @@
         
         function request(req, res){
         
+              if(req.method=='GET' && req.url=='/files-list'){
+                    var files   = fs.readdirSync(transferDir);
+                    var txt     = JSON.stringify(files);
+                    res.write(txt);
+                    return;
+              }
               if(req.method==='GET' && req.url==='/files'){
                     var files   = fs.readdirSync(transferDir);
                     var links   = files.map((f) => `<li><a href="/download/${encodeURIComponent(f)}">${f}</a></li>`).join('');
