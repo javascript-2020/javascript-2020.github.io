@@ -413,23 +413,13 @@
         }//download-files
         
         
-        function download(e){
-        
-              if(!e.target.classList.contains('item'))return;
-              var name    = $(e.target,'.name').textContent.trim();
-              
-        }//download-list
-        
-        
         async function download_list(){
                                                                                 console.log('download_list');
                                                                                 
               var url       = 'https'+urlInput.value.slice(3)+'/files-list';
               var res       = await fetch(url);
-              var files     = await res.json();
+              var files   = await res.json();
                                                                                 console.json(files);
-              debugger;
-              
               ui.download.list.replaceChildren();
               
               if(files.length==0){
@@ -438,13 +428,29 @@
               
               files.forEach(name=>{
               
-                    var nitem   = ui.download.item.cloneNode(true);
+                    var nitem                       = ui.download.item.cloneNode(true);
+                    nitem.onclick                   = e=>download(name);
                     
                     $(nitem,'.name').textContent    = name;
                     
                     ui.download.list.append(nitem);
                     
               });
+              
+              
+              function download(name){
+                                                                                console.log('download',name);
+                    var url       = 'https'+urlInput.value.slice(3)+'/download/'+name;
+                    var res       = await fetch(url);
+                    var blob      = await res.blob();
+                    var url       = window.URL.createObjectURL(blob);
+                    
+                    var a         = document.createElement('a');
+                    a.href        = url;
+                    a.download    = name;
+                    a.click();
+                    
+              }//download-list
               
         }//download
         
