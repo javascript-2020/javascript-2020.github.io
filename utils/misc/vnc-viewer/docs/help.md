@@ -37,6 +37,8 @@ Enable Loopback Connections in TightVNC Server Configuration
 
 2. **download vnc-proxy**
 
+[vnc-proxy [ext-code.com]](code/nodejs/servers/vnc-proxy/vnc-proxy.html)
+
 *remote computer*
 
 From the vnc-viewer, download vnc-proxy server, you will need nodejs installed.  Its a standalone script, no dependencies.
