@@ -35,7 +35,7 @@
               var {request}   = event;
               var url         = new URL(request.url);
               
-              if(!url.pathname.startsWith(url.jsdelivr))return;
+              if(!url.pathname.startsWith(asset_url))return;
               event.respondWith(cache(request,url,event));
               
         });
