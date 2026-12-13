@@ -14,6 +14,10 @@
                     
                     
 */
+
+
+
+
                                                                                 console.log('remove-background---service-worker.js');
                                                                                 console.log();
                                                                                 
@@ -87,7 +91,7 @@
         }//cache
         
         
-        function get(url,fn){
+        async function get(url,fn){
                                                                                 console.log('[ sw ] get',url);
               var err;
               try{
@@ -115,15 +119,19 @@
         }//get
         
         
-        file.read   = async function(dir,filename){
+        file.read   = async function(dir,fn){
         
               var err;
               try{
-                    var handle    = await dir.getFileHandle(filename, { create: false });
+              
+                    var handle    = await dir.getFileHandle(fn,{create:false});
                     var blob      = await fileHandle.getFile();
+                    
               }//try
               catch(err2){
+              
                     err   = err2;
+                    
               }//catch
               if(err){
                     return null;
@@ -154,6 +162,13 @@
               return res;
               
         }//build
+        
+        
+        
+        
+        
+        
+        
         
         
         
