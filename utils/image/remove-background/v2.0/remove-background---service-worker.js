@@ -29,12 +29,9 @@
         urls.github       = 'https://raw.githubusercontent.com/javascript-2020/storage/main/imgly/1.5.5/';
         
         
-        self.addEventListener('install',event=>event.waitUntil(install));
+        self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
+        self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
         
-self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
-});
-
         self.addEventListener('fetch',event=>{
         
               var {request}   = event;
@@ -53,29 +50,25 @@ self.addEventListener('activate', (event) => {
         var file    = {};
         
         
-        
-        
-        async function install(){
-        
-              await self.skipWaiting();
-              
-        }//install
-        
-        
         async function cache(request,url,event){
         
               var i           = url.lastIndexOf('/');
               var fn          = url.slice(i+1);
               
               var root        = await navigator.storage.getDirectory();
-              var dpath       = '/imgly/1.5.5/';
-              var dir         = root;
-              var arr         = dpath.split('/').filter(Boolean);
-              for(var dn of arr){
+              var imgly       = root.getDirectoryHandle('imgly',{create:true});
+              var dir         = imgly.getDirectoryHandle('1.5.5',{create:true});
               
-                    dir   = await dir.getDirectoryHandle(dn,{create:true});
-                    
-              }//for
+              var one_year    = 31_536_000;
+              
+              
+              switch(fn){
+              
+                case 'list-cache'     : return list_cache(dir);
+                case 'delete-cache'   : return delete_cache(imgly);
+                
+              }//switch
+              
               
               var blob        = await file.read(dir,fn);
               if(blob){
@@ -92,7 +85,12 @@ self.addEventListener('activate', (event) => {
                     await file.write(dir,fn,blob);
               }
               
-              var res   = build(blob);
+              
+              var headers   = new Headers({
+                    'content-length'  : blob.size,
+                    'cache-control'   : `public, max-age=${one_year}, immutable`,
+              });
+              var res   =  new Response(blob,{status:200,statusText:'ok',headers});
               return res;
               
         }//cache
@@ -159,70 +157,42 @@ self.addEventListener('activate', (event) => {
         }//write
         
         
-        function build(blob){
         
-              var headers   = new Headers({
-                    'content-length'  : blob.size,
-                    'cache-control'   : 'public, max-age=31536000, immutable',
-              });
+        
+        
+        
+        async function list_cache(dir){
+        
+              var results   = [];
               
-              var res   =  new Response(blob,{status:200,statusText:'ok',headers});
+              for await(var [name,handle] of dir.entries()){
+              
+                    var file    = await handle.getFile();
+                    var size    = file.size;
+                    results.push({name,size});
+                    
+              }//for
+              
+              var str         = JSON.stringify(results);
+              var headers     = new Headers({'cache-control':'no-store'});
+              var res         =  new Response(txt,{status:200,statusText:'ok',headers});
               return res;
               
-        }//build
+        }//list_cache
         
         
         
         
-async function listOPFSDir(path = "", { recursive = false } = {}) {
-  const root = await navigator.storage.getDirectory();
-  const dir = await walkOPFSDir(root, path, { create: false });
-  if (!dir) return [];
-  
-  const results = [];
-  
-  for await (const [name, handle] of dir.entries()) {
-    const entryPath = path ? `${path.replace(/^\/+|\/+$/g, "")}/${name}` : name;
-    
-    if (handle.kind === "file") {
-      const file = await handle.getFile();
-      results.push({ kind: "file", name, path: entryPath, size: file.size });
-    } else if (handle.kind === "directory") {
-      results.push({ kind: "directory", name, path: entryPath });
-      if (recursive) {
-        const nested = await listOPFSDir(entryPath, { recursive: true });
-        results.push(...nested);
-      }
-    }
-  }
-  
-  return results;
-}
-
-async function deleteOPFSDir(path, { recursive = true } = {}) {
-  const parts = path.split("/").filter(Boolean);
-  if (parts.length === 0) {
-    throw new Error("Refusing to delete OPFS root directly; specify a subdirectory.");
-  }
-  
-  const targetName = parts.pop();
-  const root = await navigator.storage.getDirectory();
-  const parent = await walkOPFSDir(root, parts.join("/"), { create: false });
-  if (!parent) return false;
-  
-  try {
-    await parent.removeEntry(targetName, { recursive });
-    return true;
-  } catch (err) {
-    if (err.name === "NotFoundError") return false;
-    throw err;
-  }
-}
-
-
-
-
-
+        async function delete_cache(root){
+        
+            await parent.removeEntry('/imgly/1.5.5/',{recursive:true});
+            
+        }//list_cache
+        
+        
+        
+        
+        
 /*
 
 (async()=>{
