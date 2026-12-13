@@ -36,8 +36,8 @@
         
               var {request}   = event;
               var url         = request.url;
-                                                                                console.log('[ sw ] fetch',request.url);
-              if(!request.url.startsWith(asset_url))return;
+                                                                                console.log('[ sw ] fetch',url);
+              if(!url.startsWith(asset_url))return;
               event.respondWith(cache(request,url,event));
               
         });
