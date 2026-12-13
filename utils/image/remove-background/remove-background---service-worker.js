@@ -14,7 +14,10 @@
                     
                     
 */
-
+                                                                                console.log('remove-background---service-worker.js');
+                                                                                console.log();
+                                                                                
+                                                                                
         var urls        = {};
         url.jsdelivr    = 'https://cdn.jsdelivr.net/gh/javascript-2020/storage@main/imgly/1.5.5/';
         url.github      = 'https://raw.githubusercontent.com/javascript-2020/storage/main/imgly/1.5.5/';
@@ -145,8 +148,8 @@
         function build(blob){
         
               var headers   = new Headers({
-                    'Content-Length'  : blob.size,
-                    'Cache-Control'   : 'public, max-age=31536000, immutable',
+                    'content-length'  : blob.size,
+                    'cache-control'   : 'public, max-age=31536000, immutable',
               });
               
               var res   =  new Response(blob,{status:200,statusText:'ok',headers});
