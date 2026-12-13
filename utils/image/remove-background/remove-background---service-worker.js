@@ -71,10 +71,9 @@
                                                                                 console.log('cache hit',fn);
               }else{
               
-                    var url             = url.jsdelivr+fn;
-                    var {blob,error}    = await get(url);
+                    var {blob,error}    = await get(urls.jsdelivr+fn);
                     if(error){
-                          var {blob,error}    = await get(url.github+fn);
+                          var {blob,error}    = await get(urls.github+fn);
                           if(error){
                                 return;
                           }
