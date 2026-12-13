@@ -18,22 +18,26 @@
 
 
 
-                                                                                console.log('remove-background---service-worker.js');
+                                                                                console.log('remove-background---service-worker.js','v2.0.4');
                                                                                 console.log();
                                                                                 
                                                                                 
-        var urls        = {};
-        url.jsdelivr    = 'https://cdn.jsdelivr.net/gh/javascript-2020/storage@main/imgly/1.5.5/';
-        url.github      = 'https://raw.githubusercontent.com/javascript-2020/storage/main/imgly/1.5.5/';
+        var asset_url     = 'https://ext-code.com/utils/image/remove-background/imgly/';
+        
+        var urls          = {};
+        urls.jsdelivr     = 'https://cdn.jsdelivr.net/gh/javascript-2020/storage@main/imgly/1.5.5/';
+        urls.github       = 'https://raw.githubusercontent.com/javascript-2020/storage/main/imgly/1.5.5/';
         
         
-        self.addEventListener('install',event=>event.waitUntil(install));
+        self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
+        self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+        
         self.addEventListener('fetch',event=>{
         
               var {request}   = event;
-              var url         = new URL(request.url);
-              
-              if(!url.pathname.startsWith(url.jsdelivr))return;
+              var url         = request.url;
+                                                                                console.log('[ sw ] fetch',url);
+              if(!url.startsWith(asset_url))return;
               event.respondWith(cache(request,url,event));
               
         });
@@ -46,37 +50,33 @@
         var file    = {};
         
         
-        
-        
-        async function install(){
-        
-              await self.skipWaiting();
-              
-        }//install
-        
-        
         async function cache(request,url,event){
         
               var i           = url.lastIndexOf('/');
               var fn          = url.slice(i+1);
               
               var root        = await navigator.storage.getDirectory();
-              var dpath       = '/imgly/1.5.5/';
-              var dir         = root;
-              var arr         = dpath.split('/').filter(Boolean);
-              for(var dn of arr){
+              var imgly       = await root.getDirectoryHandle('imgly',{create:true});
+              var dir         = await imgly.getDirectoryHandle('1.5.5',{create:true});
               
-                    dir   = await dir.getDirectoryHandle(dn,{create:true});
-                    
-              }//for
+              var one_year    = 31_536_000;
+              
+              
+              switch(fn){
+              
+                case 'list-cache'     : return list_cache(dir);
+                case 'delete-cache'   : return delete_cache(imgly);
+                
+              }//switch
+              
               
               var blob        = await file.read(dir,fn);
               if(blob){
                                                                                 console.log('[ sw ] cache hit',fn);
               }else{
-                    var {blob,error}          = await get(urls.jsdelivr+fn);
+                    var {blob,error}          = await get(urls.jsdelivr,fn);
                     if(error){
-                          var {blob,error}    = await get(urls.github+fn);
+                          var {blob,error}    = await get(urls.github,fn);
                           if(error){
                                                                                 console.log('[ sw ] error');
                                 return;
@@ -85,14 +85,19 @@
                     await file.write(dir,fn,blob);
               }
               
-              var res   = build(blob);
-              return blob;
+              
+              var headers   = new Headers({
+                    'content-length'  : blob.size,
+                    'cache-control'   : `public, max-age=${one_year}, immutable`,
+              });
+              var res   =  new Response(blob,{status:200,statusText:'ok',headers});
+              return res;
               
         }//cache
         
         
         async function get(url,fn){
-                                                                                console.log('[ sw ] get',url);
+                                                                                console.log('[ sw ] get',url,fn);
               var err;
               try{
               
@@ -125,7 +130,7 @@
               try{
               
                     var handle    = await dir.getFileHandle(fn,{create:false});
-                    var blob      = await fileHandle.getFile();
+                    var blob      = await handle.getFile();
                     
               }//try
               catch(err2){
@@ -134,6 +139,7 @@
                     
               }//catch
               if(err){
+                                                                                console.error(err);
                     return null;
               }
               return blob;
@@ -151,22 +157,37 @@
         }//write
         
         
-        function build(blob){
         
-              var headers   = new Headers({
-                    'content-length'  : blob.size,
-                    'cache-control'   : 'public, max-age=31536000, immutable',
-              });
+        
+        
+        
+        async function list_cache(dir){
+        
+              var results   = [];
               
-              var res   =  new Response(blob,{status:200,statusText:'ok',headers});
+              for await(var [name,handle] of dir.entries()){
+              
+                    var file    = await handle.getFile();
+                    var size    = file.size;
+                    results.push({name,size});
+                    
+              }//for
+              
+              var str         = JSON.stringify(results);
+              var headers     = new Headers({'cache-control':'no-store'});
+              var res         =  new Response(txt,{status:200,statusText:'ok',headers});
               return res;
               
-        }//build
+        }//list_cache
         
         
         
         
+        async function delete_cache(root){
         
+            await parent.removeEntry('/imgly/1.5.5/',{recursive:true});
+            
+        }//list_cache
         
         
         
@@ -206,4 +227,3 @@
 
 
 */
-
