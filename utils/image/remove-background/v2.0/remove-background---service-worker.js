@@ -132,7 +132,7 @@ self.addEventListener('activate', (event) => {
               try{
               
                     var handle    = await dir.getFileHandle(fn,{create:false});
-                    var blob      = await fileHandle.getFile();
+                    var blob      = await handle.getFile();
                     
               }//try
               catch(err2){
