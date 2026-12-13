@@ -34,7 +34,7 @@
         self.addEventListener('fetch',event=>{
         
               var {request}   = event;
-              //var url         = new URL(request.url);
+              var url         = request.url;
                                                                                 console.log('[ sw ] fetch',request.url);
               if(!request.url.startsWith(asset_url))return;
               event.respondWith(cache(request,url,event));
