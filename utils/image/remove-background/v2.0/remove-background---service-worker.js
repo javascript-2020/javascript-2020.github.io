@@ -77,9 +77,9 @@
               if(blob){
                                                                                 console.log('[ sw ] cache hit',fn);
               }else{
-                    var {blob,error}          = await get(urls.jsdelivr+fn);
+                    var {blob,error}          = await get(urls.jsdelivr,fn);
                     if(error){
-                          var {blob,error}    = await get(urls.github+fn);
+                          var {blob,error}    = await get(urls.github,fn);
                           if(error){
                                                                                 console.log('[ sw ] error');
                                 return;
