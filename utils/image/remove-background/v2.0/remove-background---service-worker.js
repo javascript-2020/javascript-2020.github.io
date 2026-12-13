@@ -56,8 +56,8 @@
               var fn          = url.slice(i+1);
               
               var root        = await navigator.storage.getDirectory();
-              var imgly       = root.getDirectoryHandle('imgly',{create:true});
-              var dir         = imgly.getDirectoryHandle('1.5.5',{create:true});
+              var imgly       = await root.getDirectoryHandle('imgly',{create:true});
+              var dir         = await imgly.getDirectoryHandle('1.5.5',{create:true});
               
               var one_year    = 31_536_000;
               
