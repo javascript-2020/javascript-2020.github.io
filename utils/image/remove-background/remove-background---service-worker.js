@@ -68,12 +68,13 @@
               
               var blob        = await file.read(dir,fn);
               if(blob){
-                                                                                console.log('cache hit',fn);
+                                                                                console.log('[ sw ] cache hit',fn);
               }else{
                     var {blob,error}          = await get(urls.jsdelivr+fn);
                     if(error){
                           var {blob,error}    = await get(urls.github+fn);
                           if(error){
+                                                                                console.log('[ sw ] error');
                                 return;
                           }
                     }
@@ -87,7 +88,7 @@
         
         
         function get(url,fn){
-                                                                                console.log('get',url);
+                                                                                console.log('[ sw ] get',url);
               var err;
               try{
               
