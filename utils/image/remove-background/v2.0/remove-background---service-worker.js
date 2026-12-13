@@ -30,6 +30,7 @@
         
         
         self.addEventListener('install',event=>event.waitUntil(install));
+        
         self.addEventListener('fetch',event=>{
         
               var {request}   = event;
