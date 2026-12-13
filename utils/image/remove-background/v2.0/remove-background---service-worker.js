@@ -22,9 +22,9 @@
                                                                                 console.log();
                                                                                 
                                                                                 
-        var urls        = {};
-        url.jsdelivr    = 'https://cdn.jsdelivr.net/gh/javascript-2020/storage@main/imgly/1.5.5/';
-        url.github      = 'https://raw.githubusercontent.com/javascript-2020/storage/main/imgly/1.5.5/';
+        var urls          = {};
+        urls.jsdelivr     = 'https://cdn.jsdelivr.net/gh/javascript-2020/storage@main/imgly/1.5.5/';
+        urls.github       = 'https://raw.githubusercontent.com/javascript-2020/storage/main/imgly/1.5.5/';
         
         
         self.addEventListener('install',event=>event.waitUntil(install));
