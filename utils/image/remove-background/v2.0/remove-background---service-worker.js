@@ -99,7 +99,7 @@ self.addEventListener('activate', (event) => {
         
         
         async function get(url,fn){
-                                                                                console.log('[ sw ] get',url);
+                                                                                console.log('[ sw ] get',url,fn);
               var err;
               try{
               
@@ -173,12 +173,55 @@ self.addEventListener('activate', (event) => {
         
         
         
-        
-        
-        
-        
-        
-        
+async function listOPFSDir(path = "", { recursive = false } = {}) {
+  const root = await navigator.storage.getDirectory();
+  const dir = await walkOPFSDir(root, path, { create: false });
+  if (!dir) return [];
+  
+  const results = [];
+  
+  for await (const [name, handle] of dir.entries()) {
+    const entryPath = path ? `${path.replace(/^\/+|\/+$/g, "")}/${name}` : name;
+    
+    if (handle.kind === "file") {
+      const file = await handle.getFile();
+      results.push({ kind: "file", name, path: entryPath, size: file.size });
+    } else if (handle.kind === "directory") {
+      results.push({ kind: "directory", name, path: entryPath });
+      if (recursive) {
+        const nested = await listOPFSDir(entryPath, { recursive: true });
+        results.push(...nested);
+      }
+    }
+  }
+  
+  return results;
+}
+
+async function deleteOPFSDir(path, { recursive = true } = {}) {
+  const parts = path.split("/").filter(Boolean);
+  if (parts.length === 0) {
+    throw new Error("Refusing to delete OPFS root directly; specify a subdirectory.");
+  }
+  
+  const targetName = parts.pop();
+  const root = await navigator.storage.getDirectory();
+  const parent = await walkOPFSDir(root, parts.join("/"), { create: false });
+  if (!parent) return false;
+  
+  try {
+    await parent.removeEntry(targetName, { recursive });
+    return true;
+  } catch (err) {
+    if (err.name === "NotFoundError") return false;
+    throw err;
+  }
+}
+
+
+
+
+
 /*
 
 (async()=>{
