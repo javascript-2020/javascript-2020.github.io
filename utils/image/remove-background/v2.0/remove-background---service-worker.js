@@ -31,6 +31,10 @@
         
         self.addEventListener('install',event=>event.waitUntil(install));
         
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
         self.addEventListener('fetch',event=>{
         
               var {request}   = event;
