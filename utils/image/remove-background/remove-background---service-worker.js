@@ -16,10 +16,10 @@
 */
 
 
-
-
-                                                                                console.log('remove-background---service-worker.js','v2.0.4');
-                                                                                console.log();
+        var df=false;
+        
+                                                                                df && console.log('remove-background---service-worker.js','v2.0.4');
+                                                                                df && console.log();
                                                                                 
                                                                                 
         var asset_url     = 'https://ext-code.com/utils/image/remove-background/imgly/';
@@ -36,7 +36,7 @@
         
               var {request}   = event;
               var url         = request.url;
-                                                                                console.log('[ sw ] fetch',url);
+                                                                                df && console.log('[ sw ] fetch',url);
               if(!url.startsWith(asset_url))return;
               event.respondWith(cache(request,url,event));
               
@@ -72,13 +72,13 @@
               
               var blob        = await file.read(dir,fn);
               if(blob){
-                                                                                console.log('[ sw ] cache hit',fn);
+                                                                                df && console.log('[ sw ] cache hit',fn);
               }else{
                     var {blob,error}          = await get(urls.jsdelivr,fn);
                     if(error){
                           var {blob,error}    = await get(urls.github,fn);
                           if(error){
-                                                                                console.log('[ sw ] error');
+                                                                                df && console.log('[ sw ] error');
                                 return;
                           }
                     }
@@ -97,7 +97,7 @@
         
         
         async function get(url,fn){
-                                                                                console.log('[ sw ] get',url,fn);
+                                                                                df && console.log('[ sw ] get',url,fn);
               var err;
               try{
               
@@ -139,7 +139,7 @@
                     
               }//catch
               if(err){
-                                                                                console.error(err);
+                                                                                df && console.error(err);
                     return null;
               }
               return blob;
@@ -183,9 +183,9 @@
         
         
         
-        async function delete_cache(root){
+        async function delete_cache(parent,dir){
         
-            await parent.removeEntry('/imgly/1.5.5/',{recursive:true});
+            await parent.removeEntry(dir,{recursive:true});
             
         }//list_cache
         
@@ -227,3 +227,4 @@
 
 
 */
+
