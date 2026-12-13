@@ -141,6 +141,7 @@ self.addEventListener('activate', (event) => {
                     
               }//catch
               if(err){
+                                                                                console.error(err);
                     return null;
               }
               return blob;
