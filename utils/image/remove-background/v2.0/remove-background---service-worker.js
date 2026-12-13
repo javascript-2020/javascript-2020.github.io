@@ -18,7 +18,7 @@
 
 
 
-                                                                                console.log('remove-background---service-worker.js','v2.0.1');
+                                                                                console.log('remove-background---service-worker.js','v2.0.2');
                                                                                 console.log();
                                                                                 
                                                                                 
