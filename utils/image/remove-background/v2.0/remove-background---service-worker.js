@@ -89,7 +89,7 @@
               }
               
               var res   = build(blob);
-              return blob;
+              return res;
               
         }//cache
         
