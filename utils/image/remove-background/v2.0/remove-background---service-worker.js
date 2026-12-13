@@ -22,6 +22,8 @@
                                                                                 console.log();
                                                                                 
                                                                                 
+        var asset_url     = 'https://example.com/';
+        
         var urls          = {};
         urls.jsdelivr     = 'https://cdn.jsdelivr.net/gh/javascript-2020/storage@main/imgly/1.5.5/';
         urls.github       = 'https://raw.githubusercontent.com/javascript-2020/storage/main/imgly/1.5.5/';
