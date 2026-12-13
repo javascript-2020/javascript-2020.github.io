@@ -22,7 +22,7 @@
                                                                                 console.log();
                                                                                 
                                                                                 
-        var asset_url     = 'https://example.com/';
+        var asset_url     = 'https://ext-code.com/utils/image/remove-background/imgly/';
         
         var urls          = {};
         urls.jsdelivr     = 'https://cdn.jsdelivr.net/gh/javascript-2020/storage@main/imgly/1.5.5/';
