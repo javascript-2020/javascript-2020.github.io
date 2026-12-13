@@ -70,15 +70,13 @@
               if(blob){
                                                                                 console.log('cache hit',fn);
               }else{
-              
-                    var {blob,error}    = await get(urls.jsdelivr+fn);
+                    var {blob,error}          = await get(urls.jsdelivr+fn);
                     if(error){
                           var {blob,error}    = await get(urls.github+fn);
                           if(error){
                                 return;
                           }
                     }
-                    
                     await file.write(dir,fn,blob);
               }
               
