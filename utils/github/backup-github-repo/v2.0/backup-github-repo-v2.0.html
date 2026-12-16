@@ -107,7 +107,51 @@
               initdom(document.body);
               
               
+              events();
+              
+              
+              window.parent?.postMessage({type:'load-complete'},'*');
+              
         }//init
+        
+        
+        
+        function events(){
+        
+              window.addEventListener('message',e=>{
+              
+                    var source    = e.source;
+                    var id        = e.data.id;
+                    var payload   = e.data.payload;
+                    
+                    switch(payload.type){
+                    
+                      case 'set.token'          : set.token(payload.token);              break;
+                      case 'set.owner'          : set.owner(payload.owner);              break;
+                      case 'set.password'       : set.password(payload.password);        break;
+                      case 'set.password.chk'   : set.password.chk(payload.chk);         break;
+                      
+                      case 'read.list'          :
+                                                  var list    = read.list();
+                                                  reply(list);
+                                                  break;
+                                                  
+                      case 'read.archive'       : reply(archive);       break;
+                      case 'read.blob'          : reply(blob);          break;
+                      
+                    }//switch
+                    
+                    
+                    function reply(result){
+                    
+                          source.postMessage({id,result},'*');
+                          
+                    }//reply
+                    
+              });
+              
+        }//events
+        
         
         
 (async()=>{
@@ -422,10 +466,24 @@
       <script>
       
       
+        var config        = {};
+        config.download   = true;
+        
+        
+        var archive;
+        var blob;
+        
+        
+        
         var ui    = {};
         
         
-        var btn   = {};
+        
+        var btn         = {};
+        var set         = {};
+        obj.set         = set;
+        var read        = {};
+        read            = {};
         
         
   //:
@@ -480,7 +538,141 @@
   
         btn.list    = async function(){
         
+              list();
+              
+        }//list
+        
+        
+        btn.backup    = async function(){
+        
+              var list    = read.list();
+              backup(list);
+              
+        }//backup
+        
+        
+        btn.clear   = function(){
+        
+              var list    = $.all(ui.list,'.repo');
+              list.forEach(root=>{
+              
+                    var chk       = $(root,'[type=checkbox]')
+                    chk.checked   = false;
+                    
+              });
+              con.clear();
+              
+        }//clear
+        
+        
+        btn.all   = function(){
+        
+              var list    = $.all(ui.list,'.repo');
+              list.forEach(root=>{
+              
+                    var chk       = $(root,'[type=checkbox]')
+                    chk.checked   = !chk.checked
+                    
+              });
+              
+        }//all
+        
+        
+        btn.public    = function(){
+        
+              var list    = $.all(ui.list,'.repo');
+              list.forEach(root=>{
+              
+                    var type      = $(root,'.type').textContent;
+                    if(type==='public'){
+                          var chk       = $(root,'[type=checkbox]')
+                          chk.checked   = !chk.checked
+                    }
+                    
+              });
+              
+        }//public
+        
+        
+        btn.private   = function(){
+        
+              var list    = $.all(ui.list,'.repo');
+              list.forEach(root=>{
+              
+                    var type      = $(root,'.type').textContent;
+                    if(type==='private'){
+                          var chk       = $(root,'[type=checkbox]')
+                          chk.checked   = !chk.checked
+                    }
+                    
+              });
+              
+        }//private
+        
+        
+        
+  //:
+  
+  
+        set.token   = function(token){
+        
+              ui.token.value    = token;
+              
+        }//token
+        
+        
+        set.password    = function(password){
+        
+              ui.password.value   = password;
+              
+        }//password
+        
+        
+        set.password.chk    = function(chk){
+        
+              ui.password.chk.checked   = !!chk;
+              
+        }//chk
+        
+        
+        read.list   = function(){
+        
+              var list    = $.all(ui.list,'.repo');
+              list        = list.filter(root=>$(root,'[type=checkbox]').checked);
+              list        = list.map(root=>{
+              
+                    var name      = $(root,'.name').textContent;
+                    var branch    = $(root,'.branch').textContent;
+                    var type      = $(root,'.type').textContent;
+                    return {name,branch,type}
+                    
+              });
+              return list;
+              
+        }//list
+        
+        
+        read.archive    = function(){
+        
+              return archive;
+              
+        }//archive
+        
+        
+        read.blob   = function(){
+        
+              return blob;
+              
+        }//blob
+        
+        
+  //:
+  
+  
+        async function list(){
+        
               $.show(ui.spinner);
+              
               ui.list.replaceChildren();
               
               var token       = ui.token.value;
@@ -512,22 +704,13 @@
         }//list
         
         
-        btn.backup    = async function(){
+        
+        obj.backup    = backup;
+        
+        async function backup(list){
         
               await setup();
-              
-              var list    = $.all(ui.list,'.repo');
-              list        = list.filter(root=>$(root,'[type=checkbox]').checked);
-              list        = list.map(root=>{
-              
-                    var name      = $(root,'.name').textContent;
-                    var branch    = $(root,'.branch').textContent;
-                    var type      = $(root,'.type').textContent;
-                    return {name,branch,type}
-                    
-              });
                                                                                 //console.log(list);
-                                                                                
               var ct              = 1;
               var total           = list.length+2;
               track.style.width   = ((ct/total)*100)+'%';
@@ -596,11 +779,23 @@
               }//setup
               
               
-              function complete({buf,archive}){
+              function complete(args){
               
+                    var buf;
+                    ({buf,archive}   = args);
+                    
+                    
                     track.style.width   = '100%';
                     
-                    var blob        = new Blob([buf],{type:'application/octet-stream'});
+                    blob        = new Blob([buf],{type:'application/octet-stream'});
+                    
+                    if(window.parent){
+                    
+                          window.parent.postMessage({type:'complete',archive,blob},'*');
+                          
+                    }
+                    
+                    if(!config.download)return;
                     
                     var url         = window.URL.createObjectURL(blob);
                     var a           = document.createElement('a');
@@ -685,69 +880,7 @@
         }//backup
         
         
-        btn.clear   = function(){
-        
-              var list    = $.all(ui.list,'.repo');
-              list.forEach(root=>{
-              
-                    var chk       = $(root,'[type=checkbox]')
-                    chk.checked   = false;
-                    
-              });
-              con.clear();
-              
-        }//clear
-        
-        
-        btn.all   = function(){
-        
-              var list    = $.all(ui.list,'.repo');
-              list.forEach(root=>{
-              
-                    var chk       = $(root,'[type=checkbox]')
-                    chk.checked   = !chk.checked
-                    
-              });
-              
-        }//all
-        
-        
-        btn.public    = function(){
-        
-              var list    = $.all(ui.list,'.repo');
-              list.forEach(root=>{
-              
-                    var type      = $(root,'.type').textContent;
-                    if(type==='public'){
-                          var chk       = $(root,'[type=checkbox]')
-                          chk.checked   = !chk.checked
-                    }
-                    
-              });
-              
-        }//public
-        
-        
-        btn.private   = function(){
-        
-              var list    = $.all(ui.list,'.repo');
-              list.forEach(root=>{
-              
-                    var type      = $(root,'.type').textContent;
-                    if(type==='private'){
-                          var chk       = $(root,'[type=checkbox]')
-                          chk.checked   = !chk.checked
-                    }
-                    
-              });
-              
-        }//private
-        
-        
-        
   //:
-  
-  
   
       </script>
       
