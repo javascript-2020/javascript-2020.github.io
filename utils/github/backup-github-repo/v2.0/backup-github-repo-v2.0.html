@@ -118,8 +118,8 @@
         
         function events(){
         
-              window.addEventListener('message',e=>{
-                                                                                console.log(e);
+              window.addEventListener('message',async e=>{
+                                                                                //console.log(e);
                     var source    = e.source;
                     var id        = e.data.id;
                     var type      = e.data.type;
@@ -140,6 +140,14 @@
                       case 'read.archive'       : reply(archive);       break;
                       case 'read.blob'          : reply(blob);          break;
                       
+                      
+                      case 'backup'             :
+                                                  var resolve,promise=new Promise(res=>resolve=res);
+                                                  backup(payload,{download:false,resolve});
+                                                  var result    = await promise;
+                                                  reply(result);
+                                                  break;
+                                                  
                     }//switch
                     
                     
@@ -711,8 +719,9 @@
         
         
         
-        async function backup(list){
-        
+        async function backup(list,{download=true,resolve}={}){
+                                                                                console.log('backup');
+                                                                                
               await setup();
                                                                                 //console.log(list);
               var ct              = 1;
@@ -760,6 +769,8 @@
               
               worker.postMessage({type:'compress',password});
               
+              return promise;
+              
               
               async function setup(){
               
@@ -793,13 +804,11 @@
                     
                     blob        = new Blob([buf],{type:'application/octet-stream'});
                     
-                    if(window.parent){
-                    
-                          window.parent.postMessage({type:'complete',archive,blob},'*');
-                          
+                    if(resolve){
+                          resolve({archive,blob});
                     }
                     
-                    if(!config.download)return;
+                    if(!download)return;
                     
                     var url         = window.URL.createObjectURL(blob);
                     var a           = document.createElement('a');
