@@ -552,8 +552,17 @@
         
         btn.backup    = async function(){
         
+              var token     = ui.token.value;
+              var owner     = ui.owner.value;
+              var password;
+              if(ui.password.chk.checked){
+                                                                                con.log('password',ui.password.value);
+                    password    = ui.password.value;
+              }
+              
               var list    = read.list();
-              backup(list);
+              
+              backup({list,token,owner,password});
               
         }//backup
         
@@ -719,7 +728,7 @@
         
         
         
-        async function backup(list,{download=true,resolve}={}){
+        async function backup({list,owner,token,password,download=true,resolve}={}){
                                                                                 console.log('backup');
                                                                                 
               await setup();
@@ -736,8 +745,8 @@
               await Promise.all(
                     list.map(async ({branch,name,type})=>{
                     
-                          var token     = ui.token.value;
-                          var owner     = ui.owner.value;
+                          //var token     = ui.token.value;
+                          //var owner     = ui.owner.value;
                           var repo      = name;
                                                                                 //console.log(repo,type,type==='public');
                           if(type==='public'){
@@ -761,11 +770,13 @@
                     })
               );
               
+              /*
               var password;
               if(ui.password.chk.checked){
                                                                                 con.log('password',ui.password.value);
                     password    = ui.password.value;
               }
+              */
               
               worker.postMessage({type:'compress',password});
               
@@ -788,6 +799,7 @@
                     }//onmessage
                     
                     worker.postMessage({type:'create'});
+                    
                     await promise;
                     
               }//setup
