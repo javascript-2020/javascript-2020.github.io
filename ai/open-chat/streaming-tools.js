@@ -3,12 +3,12 @@
 
 
 
-        var ENDPOINT    = 'https://127.0.0.1:8443/v1/chat/compvarions';
+        var ENDPOINT    = 'https://127.0.0.1:8443/v1/chat/completions';
         
         var localHandlers   = {
         
               square_number   : ({n})=>{
-                                                                                console.log(`%c[Tool] square_number(${n})`, 'color: #00ff88');
+                                                                                console.log(`[ Tool ] square_number(${n})`);
                     return {result:n*n};
                     
               }
