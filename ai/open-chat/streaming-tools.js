@@ -3,81 +3,123 @@
 
 
 
-        const ENDPOINT    = "https://127.0.0.1:8443/v1/chat/completions";
+        var ENDPOINT    = 'https://127.0.0.1:8443/v1/chat/compvarions';
         
-        const localHandlers   = {
+        var localHandlers   = {
         
               square_number   : ({n})=>{
-                                                                                console.log(`%c[Tool] square_number(${n})`, "color: #00ff88");
+                                                                                console.log(`%c[Tool] square_number(${n})`, 'color: #00ff88');
                     return {result:n*n};
                     
               }
               
         };
         
-        const tools   = [
+        var tools   = [
               {
-                    type: "function",
+                    type: 'function',
                     function: {
-                          name: "square_number",
-                          description: "Returns the exact square of a number.",
+                          name: 'square_number',
+                          description: 'Returns the exact square of a number.',
                           parameters: {
-                                type: "object",
-                                properties: { n: { type: "number" } },
-                                required: ["n"]
+                                type: 'object',
+                                properties: { n: { type: 'number' } },
+                                required: ['n']
                           }
                     }
               }
         ];
         
+        
+        await runStreamingTool('What is the square of 64?');
+        
+        
+        
+                                                                                // Multi-step streaming tool loop
+        async function runStreamingTool(userPrompt){
+        
+              var messages    = [
+                    {role:'system',content:'Use provided tools when asked to calculate.'},
+                    {role:'user',content:userPrompt}
+              ];
+              
+              for(var step=1;step<=4;step++){
+              
+                    var {message,usage}    = await streamTurn(messages,tools);
+                                                                                console.log(`Step ${step} | Prompt: ${usage?.prompt_tokens} | Compvarion: ${usage?.compvarion_tokens}`);
+                                                                                
+                    if(!message.tool_calls){
+                                                                                console.log(message.content);
+                          return message.content;
+                    }
+                    
+                    messages.push(message);
+                    
+                    for(var call of message.tool_calls){
+                    
+                          var args      = JSON.parse(call.function.arguments);
+                          var result    = localHandlers[call.function.name](args);
+                          messages.push({
+                                role            : 'tool',
+                                tool_call_id    : call.id,
+                                content         : JSON.stringify(result)
+                          });
+                          
+                    }//for
+                    
+              }//for
+              
+        }//runStreamingTool
+        
+        
+        
+        
                                                                                 // Single streamed API turn that reassembles text + fragmented tool_calls
         async function streamTurn(messages,activeTools){
         
-              const res   = await fetch(ENDPOINT,{
-                    method    : "POST",
-                    headers   : {"Content-Type":"application/json"},
-                    body      : JSON.stringify({
-                                      messages,
-                                      tools             : activeTools,
-                                      temperature       : 0.2,
-                                      stream            : true,
-                                      stream_options    : {include_usage:true}
-                                })
+              var body    = JSON.stringify({
+                    messages,
+                    tools             : activeTools,
+                    temperature       : 0.2,
+                    stream            : true,
+                    stream_options    : {include_usage:true}
               });
+              var res             = await fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body});
               
-              const reader    = res.body.getReader();
-              const decoder   = new TextDecoder("utf-8");
+              var reader          = res.body.getReader();
+              var decoder         = new TextDecoder('utf-8');
               
-              let buffer      = "";
-              let content     = "";
-              let usage       = null;
+              var buffer          = '';
+              var content         = '';
+              var usage           = null;
                                                                                 // Map of tool_call index -> assembled tool_call object
-              const toolCallsMap    = new Map();
+              var toolCallsMap    = new Map();
+              
               
               while(true){
               
-                    const {value,done}    = await reader.read();
+                    var {value,done}    = await reader.read();
                     if(done)break;
                     
                     buffer       += decoder.decode(value,{stream:true});
-                    const lines   = buffer.split("\n");
+                    var lines     = buffer.split('\n');
                     buffer        = lines.pop();
                     
-                    for(const line of lines){
+                    for(var line of lines){
                     
-                          const trimmed   = line.trim();
-                          if(!trimmed.startsWith("data: "))continue;
+                          var trimmed   = line.trim();
+                          if(!trimmed.startsWith('data: '))continue;
                           
-                          const payload   = trimmed.slice(6);
-                          if(payload==="[DONE]")break;
+                          var payload   = trimmed.slice(6);
+                          if(payload==='[DONE]')break;
                           
-                          const chunk   = JSON.parse(payload);
+                          var chunk   = JSON.parse(payload);
                           if(chunk.usage){
                                 usage   = chunk.usage;
                                 continue;
                           }
                           
-                          const delta   = chunk.choices?.[0]?.delta;
+                          var delta   = chunk.choices?.[0]?.delta;
                           if(!delta)continue;
                           
                                                                                 // 1. Accumulate regular text tokens
@@ -87,19 +129,19 @@
                           
                                                                                 // 2. Reassemble fragmented tool_calls by index
                           if(delta.tool_calls){
-                                for(const tc of delta.tool_calls){
+                                for(var tc of delta.tool_calls){
                                 
-                                      const idx   = tc.index ?? 0;
+                                      var idx   = tc.index ?? 0;
                                       
                                       if(!toolCallsMap.has(idx)){
                                             toolCallsMap.set(idx,{
-                                                  id          : tc.id || "",
-                                                  type        : "function",
-                                                  function    : {name:"",arguments:""}
+                                                  id          : tc.id || '',
+                                                  type        : 'function',
+                                                  function    : {name:'',arguments:''}
                                             });
                                       }
                                       
-                                      const entry   = toolCallsMap.get(idx);
+                                      var entry   = toolCallsMap.get(idx);
                                       
                                       if(tc.id){
                                             entry.id    = tc.id;
@@ -118,52 +160,26 @@
                     
               }//while
               
-              const tool_calls    = Array.from(toolCallsMap.values());
-              const message       = {role:"assistant",content:content || null};
+              
+              var tool_calls    = Array.from(toolCallsMap.values());
+              var message       = {role:'assistant',content:content || null};
               
               if(tool_calls.length>0){
                     message.tool_calls    = tool_calls;
               }
               
-              return { message, usage };
+              
+              return {message,usage};
               
         }//streamTurn
         
         
-                                                                                // Multi-step streaming tool loop
-        async function runStreamingTool(userPrompt) {
         
-              const messages    = [
-                    {role:"system",content:"Use provided tools when asked to calculate."},
-                    {role:"user",content:userPrompt}
-              ];
-              
-              for (let step=1;step<=4;step++){
-              
-                    const {message,usage}    = await streamTurn(messages, tools);
-                    console.log(`Step ${step} | Prompt: ${usage?.prompt_tokens} | Completion: ${usage?.completion_tokens}`);
-                    
-                    if(!message.tool_calls){
-                          console.log(message.content);
-                          return message.content;
-                    }
-                    
-                    messages.push(message);
-                    
-                    for(const call of message.tool_calls){
-                    
-                          const args      = JSON.parse(call.function.arguments);
-                          const result    = localHandlers[call.function.name](args);
-                          messages.push({
-                                role            : "tool",
-                                tool_call_id    : call.id,
-                                content         : JSON.stringify(result)
-                          });
-                          
-                    }//for
-                    
-              }//for
-              
-        }//runStreamingTool
         
-        await runStreamingTool("What is the square of 64?");
+        
+        
+        
+        
+        
+        
+        
