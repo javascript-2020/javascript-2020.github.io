@@ -1150,11 +1150,12 @@ const config = {
                     var {value,done}    = await reader.read();
                     if(done)break;
                     
-                    buffer     += decoder.decode(value,{stream:true});
                     
-                    var lines   = buffer.split('\n');
                                                                                 // Keep any incomplete trailing line in the buffer for the next chunk
+                    buffer     += decoder.decode(value,{stream:true});
+                    var lines   = buffer.split('\n');
                     buffer      = lines.pop();
+                    
                     
                     for(var line of lines){
                     
@@ -1165,6 +1166,7 @@ const config = {
                           var payload   = trimmed.slice(6);
                           if(payload==='[DONE]')break;
                           
+                          
                           var chunk     = JSON.parse(payload);
                           
                           if(chunk.usage){
@@ -1173,6 +1175,7 @@ const config = {
                                 main_hdr.total_tokens.textContent    = chunk.usage.total_tokens;
                           }
                           
+                          
                           var choice    = chunk.choices[0];
                           if(choice){
                                                                                 // Capture why generation stopped ('stop' vs 'length')
@@ -1180,12 +1183,49 @@ const config = {
                                       finishReason    = choice.finish_reason;
                                 }
                                                                                 // Extract the new token text (or reasoning_content if Qwen3 emits <think>)
-                                var delta   = choice.delta?.content;
-                                if(delta){
-                                      content                          += delta;
+                                if(choice.delta?.content){
+                                      content                          += choice.delta.content;
                                       callback.content(content);
-                                }
+                                }//content
+                                
+                                
+                                
+                                /*
+                                
+                                if(choice.delta?.tool_calls){
+                                      for(var tc of delta.tool_calls){
+                                      
+                                            var idx   = tc.index ?? 0;
+                                            
+                                            if(!toolCallsMap.has(idx)){
+                                                  toolCallsMap.set(idx,{
+                                                        id          : tc.id || '',
+                                                        type        : 'function',
+                                                        function    : {name:'',arguments:''}
+                                                  });
+                                            }
+                                            
+                                            var entry   = toolCallsMap.get(idx);
+                                            
+                                            if(tc.id){
+                                                  entry.id    = tc.id;
+                                            }
+                                            if(tc.function?.name){
+                                                  entry.function.name  += tc.function.name;
+                                            }
+                                            if(tc.function?.arguments){
+                                                  entry.function.arguments   += tc.function.arguments;
+                                            }
+                                            
+                                      }//for
+                                }//tool_calls
+                                
+                                */
+                                
+                                
+                                
                           }
+                          
                           
                     }//for
                     
