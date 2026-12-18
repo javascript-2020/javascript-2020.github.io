@@ -16,10 +16,10 @@
 */
 
 
-
-
-                                                                                console.log('remove-background---service-worker.js','v2.0.4');
-                                                                                console.log();
+        var version='v2.0.5';
+        var df=false,did='remove-background---service-worker';
+                                                                                df && console.log(did,version);
+                                                                                df && console.log();
                                                                                 
                                                                                 
         var asset_url     = 'https://ext-code.com/utils/image/remove-background/imgly/';
@@ -36,7 +36,7 @@
         
               var {request}   = event;
               var url         = request.url;
-                                                                                console.log('[ sw ] fetch',url);
+                                                                                df && console.log('[ sw ] fetch',url);
               if(!url.startsWith(asset_url))return;
               event.respondWith(cache(request,url,event));
               
@@ -72,13 +72,13 @@
               
               var blob        = await file.read(dir,fn);
               if(blob){
-                                                                                console.log('[ sw ] cache hit',fn);
+                                                                                df && console.log('[ sw ] cache hit',fn);
               }else{
                     var {blob,error}          = await get(urls.jsdelivr,fn);
                     if(error){
                           var {blob,error}    = await get(urls.github,fn);
                           if(error){
-                                                                                console.log('[ sw ] error');
+                                                                                df && console.log('[ sw ] error');
                                 return;
                           }
                     }
@@ -97,7 +97,7 @@
         
         
         async function get(url,fn){
-                                                                                console.log('[ sw ] get',url,fn);
+                                                                                df && console.log('[ sw ] get',url,fn);
               var err;
               try{
               
@@ -139,7 +139,7 @@
                     
               }//catch
               if(err){
-                                                                                console.error(err);
+                                                                                df && console.error(err);
                     return null;
               }
               return blob;
@@ -193,38 +193,5 @@
         
         
         
-/*
-
-(async()=>{
-
-
-        var jszip   = (await import('https://cdn.jsdelivr.net/npm/jszip/+esm')).default;
-        var {'file-server':fs}      = await import('https://libs.ext-code.com/js/io/file-server/file-server.m.js');
-        
-        fs.auth   = 'auth-123';
-        fs.url    = 'https://localhost:3013/';
-        var path    = 'imgly/package/dist/';
-        
-        var {dir,files,error}   = await fs.dir.read({path});
-        var txt   = JSON.stringify(files);
-        await navigator.clipboard.writeText(txt);
-        console.log('done');
-        return;
         
         
-        var fn    = files[0];
-        
-        var {blob}    = await fs.file.load(path+fn);
-        console.log(blob.size);
-        
-        var zip   = new jszip();
-        zip.file(path+fn,blob);
-        var blob2      = await zip.generateAsync({type:'blob'});
-        console.log(blob2.size);
-        
-        
-})();
-
-
-*/
-
