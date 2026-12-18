@@ -65,7 +65,9 @@
               
         ];
         
-        var prompt    = 'what is the contents of test.txt?';
+        
+        
+        var prompt    = 'wwrite a tool definition for : '+localHandlers.read_file;
                                                                                 console.log(prompt);
         var msg       = await runStreamingTool(prompt);
                                                                                 console.log(msg);
