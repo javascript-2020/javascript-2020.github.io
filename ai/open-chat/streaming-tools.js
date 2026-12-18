@@ -11,7 +11,17 @@
                                                                                 console.log(`[ Tool ] square_number(${n})`);
                     return {result:n*n};
                     
-              }
+              },
+              read_file       : ({name})=>{
+                                                                                console.log('[ read_file ]',name);
+                    return 'hello world';
+                    
+              },
+              list_files       : ()=>{
+                                                                                console.log('[ list_files ]');
+                    return ['test.txt'];
+                    
+              },
               
         };
         
@@ -27,11 +37,37 @@
                                 required: ['n']
                           }
                     }
-              }
+              },
+              {
+                    type        : 'function',
+                    function    : {
+                          name          : 'read_file',
+                          description   : 'read file contents',
+                          parameters    : {
+                                type          : 'object',
+                                properties    : {name:{type:'string'}},
+                                required      : ['name']
+                          }
+                    }
+              },
+              {
+                    type        : 'function',
+                    function    : {
+                          name          : 'list_files',
+                          description   : 'list file names available',
+                          parameters    : {
+                                type          : 'object',
+                                properties    : {},
+                                required      : []
+                          }
+                    }
+              },
+              
         ];
         
-        
-        var msg   = await runStreamingTool('What is the square of 64?');
+        var prompt    = 'what is the contents of test.txt?';
+                                                                                console.log(prompt);
+        var msg       = await runStreamingTool(prompt);
                                                                                 console.log(msg);
                                                                                 
                                                                                 
@@ -47,10 +83,9 @@
               for(var step=1;step<=4;step++){
               
                     var {message,usage}    = await streamTurn(messages,tools);
-                                                                                console.log(`Step ${step} | Prompt: ${usage?.prompt_tokens} | Compvarion: ${usage?.compvarion_tokens}`);
+                                                                                console.log(`Step ${step} | Prompt: ${usage?.prompt_tokens} | Completion: ${usage?.completion_tokens}`);
                                                                                 
                     if(!message.tool_calls){
-                                                                                console.log(message.content);
                           return message.content;
                     }
                     
