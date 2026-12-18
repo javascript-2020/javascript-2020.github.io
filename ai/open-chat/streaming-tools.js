@@ -31,10 +31,11 @@
         ];
         
         
-        await runStreamingTool('What is the square of 64?');
-        
-        
-        
+        var msg   = await runStreamingTool('What is the square of 64?');
+                                                                                console.log(msg);
+                                                                                
+                                                                                
+                                                                                
                                                                                 // Multi-step streaming tool loop
         async function runStreamingTool(userPrompt){
         
