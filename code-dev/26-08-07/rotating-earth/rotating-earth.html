@@ -1,0 +1,281 @@
+
+
+
+<!DOCTYPE html>
+
+
+<html lang=en>
+
+      <head>
+            <meta charset=utf-8>
+            
+            <meta name=viewport content='width=device-width, initial-scale=1.0'>
+            
+            <title>
+                  Rotating Earth
+            </title>
+            
+            
+            <style>
+            
+  html, body
+    {
+      margin        : 0;
+      height        : 100%;
+      overflow      : hidden;
+      background    : radial-gradient(circle at 65% 35%, #12264a 0%, #091326 55%, #040812 100%);
+    }
+    
+  canvas
+    {display:block}
+    
+            </style>
+            
+            
+            <script type=importmap>
+              {
+                    "imports"   : {
+                          "three"           : "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+                          "three/addons/"   : "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+                    }
+              }
+            </script>
+            
+      </head>
+      
+      
+      <body>
+      
+      
+            <script type=module>
+            
+            
+            
+        import * as THREE from 'three';
+        import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+        
+        
+        
+                                                                                    // Scene, camera, renderer
+        var scene                       = new THREE.Scene();
+        var camera                      = new THREE.PerspectiveCamera(45,innerWidth/innerHeight,0.1,100);
+        camera.position.set(0,0.85,5.2);
+        
+        
+        var renderer                    = new THREE.WebGLRenderer({antialias:true,alpha:true});
+        renderer.setClearColor(0x000000,0);
+        renderer.outputColorSpace       = THREE.SRGBColorSpace;
+        renderer.toneMapping            = THREE.ACESFilmicToneMapping;
+        renderer.setSize(innerWidth,innerHeight);
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        
+        document.body.appendChild(renderer.domElement);
+        
+        
+        var controls                    = new OrbitControls(camera,renderer.domElement);
+        controls.enableDamping          = true;
+        controls.enablePan              = false;
+        controls.minDistance            = 1.5;
+        controls.maxDistance            = 14;
+        
+        
+        var loader                      = new THREE.TextureLoader();
+        var base                        = 'https://127.0.0.1:3002/images';
+        
+        
+        
+                                                                                    // Axial tilt group (Earth rotates around its tilted axis)
+        var earthGroup                  = new THREE.Group();
+        earthGroup.rotation.z           = THREE.MathUtils.degToRad(23.44);
+        scene.add(earthGroup);
+        
+        
+        var albedoMap                   = loader.load(base+'/earth/2k_earth_daymap.jpg');
+        albedoMap.colorSpace            = THREE.SRGBColorSpace;
+        
+        var bumpMap                     = loader.load(base+'/earth/2k_earth_normal_map.tif');
+        var roughnessMap                = loader.load(base+'/earth/2k_earth_specular_map.tif');
+        
+        var earthMaterial               = new THREE.MeshStandardMaterial({
+                                                map             : albedoMap,
+                                                bumpMap,
+                                                bumpScale       : 0.03,
+                                                roughnessMap,
+                                                roughness       : 0.85,
+                                                metalness       : 0.05,
+                                          });
+                                          
+        var earth                       = new THREE.Mesh(new THREE.SphereGeometry(1,96,96),earthMaterial);
+        earthGroup.add(earth);
+        
+        
+        
+                                                                                    // Separate cloud layer slightly above the surface
+        var cloudsMap                   = loader.load(base+'/earth/2k_earth_clouds.jpg');
+        cloudsMap.colorSpace            = THREE.SRGBColorSpace;
+        
+        var clouds                      = new THREE.Mesh(
+                                                new THREE.SphereGeometry(1.015,96,96),
+                                                new THREE.MeshStandardMaterial({
+                                                      map           : cloudsMap,
+                                                      transparent   : true,
+                                                      opacity       : 0.3,
+                                                      depthWrite    : false,
+                                                })
+                                          );
+        //clouds.scale.setScalar(1.045);
+        earthGroup.add(clouds);
+        
+        
+        
+        
+                                                                                    // Lighting (directional sun + soft fill)
+        var sun                         = new THREE.DirectionalLight(0xffffff,2.8);
+        sun.position.set(5,2.5,4);
+        scene.add(sun);
+        
+        
+        scene.add(new THREE.AmbientLight(0x667799,2.0));
+        
+        
+        var hemiLight                   = new THREE.HemisphereLight(0x3a6ea5,0x0b101b,0.6);
+        scene.add(hemiLight);
+        
+                                                                                    // Optional: a faint cool bounce light from behind/opposite the sun
+        /*
+        var backFill = new THREE.DirectionalLight(0x4a77b5, 0.7);
+        backFill.position.set(-5, -1, -4);
+        scene.add(backFill);
+        */
+        
+        
+        
+        
+        
+        var nightMap                    = loader.load(base+'/earth/2k_earth_nightmap.jpg');
+        nightMap.colorSpace             = THREE.SRGBColorSpace;
+        
+        var sunDirLocal                 = new THREE.Vector3();
+        var sunUniform                  = {value:sun.position.clone().normalize()};
+        
+        earthMaterial.onBeforeCompile   = shader=>{
+        
+              shader.uniforms.uNightMap         = {value:nightMap};
+              shader.uniforms.uSunDir           = sunUniform;
+              shader.uniforms.uNightStrength    = {value:1.65};
+              
+                                                                                // Pass object-space position & normal so the terminator stays locked to the sun
+              shader.vertexShader   = shader.vertexShader
+                    .replace(
+                      '#include <common>',
+                      `#include <common>
+                      varying vec3 vObjPos;
+                      varying vec3 vObjNormal;`
+                    )
+                    .replace(
+                      '#include <begin_vertex>',
+                      `#include <begin_vertex>
+                      vObjPos = position;
+                      vObjNormal = normalize(normal);`
+                    );
+                    
+                                                                                // Add city lights only where NdotL is negative (with a soft twilight blend)
+              shader.fragmentShader   = shader.fragmentShader
+                    .replace(
+                      '#include <common>',
+                      `#include <common>
+                      uniform sampler2D uNightMap;
+                      uniform vec3 uSunDir;
+                      uniform float uNightStrength;
+                      varying vec3 vObjPos;
+                      varying vec3 vObjNormal;`
+                    )
+                    .replace(
+                      '#include <emissivemap_fragment>',
+                      `#include <emissivemap_fragment>
+                      vec3 n = normalize(vObjNormal);
+                      float ndotl = dot(n, normalize(uSunDir));
+                      // 1.0 deep in shadow, 0.0 on the sunlit side, smooth band across twilight
+                      float nightMask = 1.0 - smoothstep(-0.18, 0.12, ndotl);
+                      vec3 cityLights = texture2D(uNightMap, vMapUv).rgb * uNightStrength;
+                      totalEmissiveRadiance += cityLights * nightMask;`
+                    );
+                    
+        };//onbeforecompile
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        var clock   = new THREE.Clock();
+        setTimeout(animate,100);
+        
+        
+        
+                                                                                    // Resize handling
+        addEventListener('resize',()=>{
+        
+              camera.aspect   = innerWidth/innerHeight;
+              camera.updateProjectionMatrix();
+              renderer.setSize(innerWidth,innerHeight);
+              
+        });
+        
+                                                                                    // Animation loop
+                                                                                    
+                                                                                    
+                                                                                    
+                                                                                    
+                                                                                    
+                                                                                    
+                                                                                    
+                                                                                    
+        function animate() {
+        
+              requestAnimationFrame(animate);
+              var dt    = clock.getDelta();
+              
+              earth.rotation.y    += dt*0.08;
+                                                                                // slightly faster drift than surface
+              clouds.rotation.y   += dt*0.105;
+              
+              controls.update();
+              
+                                                                                // Transform world sun direction into earth's local coordinate space
+              sunDirLocal.copy(sun.position).normalize();
+              earth.updateMatrixWorld();
+              var invEarthQuat    = earth.getWorldQuaternion(new THREE.Quaternion()).invert();
+              sunUniform.value.copy(sunDirLocal).applyQuaternion(invEarthQuat).normalize();
+              
+              
+              renderer.render(scene,camera);
+              
+              
+              
+        }//animate
+        
+        
+        
+        
+            </script>
+            
+      </body>
+      
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
