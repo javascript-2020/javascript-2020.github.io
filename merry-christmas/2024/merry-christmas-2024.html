@@ -73,10 +73,13 @@
     
     
     
+  #user
+    {position:absolute;left:0;right:0;top:300px;bottom:0}
+    
     
     
   #overlay
-    {text-align:center;display:none;}
+    {text-align:center;display:none;position:absolute;left:0;right:0;top:300px;bottom:0}
     
   #credit
     {position:absolute;top:3px;left:3px;right:3px;text-align:center;z-index:9;font-family:sans-serif;font-size:16px;}
@@ -277,6 +280,8 @@
                                 
         var listener          = new THREE.AudioListener();
         var audio             = new THREE.Audio(listener);
+        analyser    = new THREE.AudioAnalyser(audio,fftSize);
+        
         var index             = 0;
         var loading;
         
@@ -316,6 +321,7 @@
   //:
   
         user_start();
+        start();
         
         function user_start(){
         
@@ -326,7 +332,7 @@
         
         function ready(){
         
-              document.onpointerdown    = null;
+              document.onclick          = e=>fn.toggle();
               document.onkeydown        = keydown;
               
               if(mode=='mobile'){
@@ -938,16 +944,36 @@
               
         }//keydown
         
-        fn.toggle=function(){
+        
+        fn.toggle=function(stop=true){
         
               if(!audio)return;
+              
+              if(stop){
+                    if(audio.isPlaying){
+                          fn.stop();
+                    }else{
+                          fn.play();
+                    }
+                    return;
+              }
               if(audio.isPlaying){
-                    fn.stop();
+                    fn.pause();
               }else{
                     fn.play();
               }
               
         }//toggle
+        
+        
+        fn.pause    = function(){
+        
+              if(audio.isPlaying){
+                    audio.pause();
+              }
+              
+        }//pause
+        
         
         fn.play=function(){
         
