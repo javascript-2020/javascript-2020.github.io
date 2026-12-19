@@ -74,6 +74,8 @@
   h2
     {position:absolute;left:0;right:0;top:var(--top-title);text-align:center;font-size:var(--fs-title)}
     
+  a
+    {text-decoration:none}
     
   #info
     {position:absolute;bottom:0;left:0;right:0;margin:auto;text-align:center}
@@ -97,12 +99,16 @@
             <canvas></canvas>
             
             
-            <a id=link href='https://javascript-2020.github.io'>
-                  javascript-2020.github.io
+            <a id=link href='https://ext-code.com'>
+                  ext-code.com
             </a>
             
-            <a id=xmas-2024 href='https://javascript-2020.github.io/merry-christmas/2024/merry-christmas-2024.html'>
+            <a id=xmas-2024 href='https://ext-code.com/merry-christmas/2024/merry-christmas-2024.html'>
                   2024
+            </a>
+            
+            <a id=xmas-2025 href='https://ext-code.com/merry-christmas/2025/merry-christmas-2025.html'>
+                  2025
             </a>
             
             
@@ -142,6 +148,9 @@
         
         var canvas            = $('canvas');
         
+        var {PI,sin,cos}    = Math;
+        var TAU             = 2*PI;
+        
         var fieldOfView       = 75;
         var nearPlane         = 0.1;
         var farPlane          = 100;
@@ -168,6 +177,7 @@
         var camera             = new THREE.PerspectiveCamera(fieldOfView,aspectRatio,nearPlane,farPlane);
         camera.position.set(cameraPosition.x,cameraPosition.y,cameraPosition.z);
         scene.add(camera);
+        
         var renderer           = new THREE.WebGLRenderer({
                                         canvas,
                                         powerPreference   : 'high-performance',
@@ -268,8 +278,10 @@
         function start(){
         
               addSpiral();
+              addTrees();
               addSnow();
-              addStar();
+              //addStar();
+              addPlane();
               
               loop(0);
               
@@ -352,11 +364,6 @@ function postProcessing() {
 
 
 
-
-
-
-
-
               function loop(time2){
               
                     time.elapsed    = clock.getElapsedTime();
@@ -382,6 +389,7 @@ function postProcessing() {
                     }
                     
                     
+                    camera.position.set(cameraPosition.x,cameraPosition.y,cameraPosition.z);
                     
                     camera.lookAt(scene.position);
                     
@@ -402,16 +410,16 @@ function postProcessing() {
                     var intensity   = avg/256.0;
                     
                     
-                    starMaterial.uniforms.uSize.value       = 0.1+intensity*0.7;
-                    starMaterial.uniforms.uOpacity.value    = 0.5+intensity*0.5;
-                    starMaterial.uniforms.uTime.value       = time.elapsed;
+                    //starMaterial.uniforms.uSize.value       = 0.1+intensity*0.7;
+                    //starMaterial.uniforms.uOpacity.value    = 0.5+intensity*0.5;
+                    //starMaterial.uniforms.uTime.value       = time.elapsed;
                     
                     
                     spiralMaterial.uniforms.uSize.value     = 0.045+intensity*0.05;
                     spiralMaterial.uniforms.uAudio.value    = intensity;
                     
                     
-                    starMesh2.rotation.y+=0.01;
+                    //starMesh2.rotation.y+=0.01;
                     
                     
                     
@@ -444,6 +452,184 @@ function postProcessing() {
               
               
               
+              
+              
+              
+              
+              
+              
+              
+              
+              
+              
+              
+        function addTrees(){
+        
+              //vertex:-
+              const vertexShader    = `
+              
+                    attribute float mIndex;
+                    
+                    varying vec3 vColor;
+                    varying float opacity;
+                    
+                    uniform sampler2D tAudioData;
+                    uniform float test;
+                    
+                    float norm(float value,float min,float max){
+                    
+                          return (value-min)/(max-min);
+                          
+                    }//norm
+                    
+                    float lerp(float norm,float min,float max){
+                    
+                          return (max-min)*norm+min;
+                          
+                    }//lerp
+                    
+                    float map(float value,float sourceMin,float sourceMax,float destMin,float destMax){
+                    
+                          return lerp(norm(value,sourceMin,sourceMax),destMin,destMax);
+                          
+                    }//map
+                    
+                    
+                    void main(){
+                    
+                            vColor                    = color;
+                            vec3 p                    = position;
+                            
+                            vec4 mvPosition           = modelViewMatrix*vec4(p,1.0);
+                            opacity                   = map(mvPosition.z,-200.0,15.0,0.0,1.0);
+                            
+                            float amplitude           = texture2D(tAudioData,vec2(mIndex,0.1)).r;
+                            float amplitudeClamped    = clamp(amplitude-0.4,test,0.6);
+                            float sizeMapped          = map(amplitudeClamped,0.0,0.6,1.0,2.0);
+                            
+                            gl_PointSize              = sizeMapped*(100.0/-mvPosition.z);
+                            gl_Position               = projectionMatrix*mvPosition;
+                            
+                    }//main
+                    
+              `;
+              
+              //frag:-
+              const fragmentShader = `
+              
+                    varying vec3 vColor;
+                    varying float opacity;
+                    
+                    uniform sampler2D pointTexture;
+                    
+                    
+                    void main() {
+                    
+                          gl_FragColor    = vec4(vColor,opacity);
+                          gl_FragColor    = gl_FragColor*texture2D(pointTexture,gl_PointCoord);
+                          
+                    }//main
+                    
+              `;
+              
+              for(var i=0;i<5;i++){
+              
+                    //for(j=0;j<10;j++){
+                    
+                          for(var k=0;k<3;k++){
+                          
+                                if(i==1 && k==1)continue;
+                                create({x:-35+i*14,y:-(3-k),z:-40+-20*k});
+                                
+                          }
+                    //}
+              }
+              
+              
+              function create(pos){
+              
+                    var value               = new THREE.TextureLoader().load(spark);
+                    var pointTexture        = {value};
+                    const shaderMaterial    = new THREE.ShaderMaterial({
+                          vertexShader,
+                          fragmentShader,
+                          uniforms        : {...uniforms,pointTexture},
+                          blending        : THREE.AdditiveBlending,
+                          depthTest       : false,
+                          transparent     : true,
+                          vertexColors    : true,
+                    });
+                    
+                    
+                    var totalPoints   = 4000;
+                    var positions     = [];
+                    var colors        = [];
+                    var sizes         = [];
+                    var phases        = [];
+                    var mIndexs       = [];
+                    var color         = new THREE.Color();
+                    
+                    for(let i=0;i<totalPoints;i++){
+                    
+                          const t       = Math.random();
+                          const y       = map(t,0,1,-8,10);
+                          const ang     = map(t,0,1,0,6*TAU)+(TAU/2)*(i%2);
+                          const [z,x]   = polar(ang,map(t,0,1,5,0));
+                          
+                          const modifier    = map(t,0,1,1,0);
+                          positions.push(x+rand(-0.3*modifier,0.3*modifier));
+                          positions.push(y+rand(-0.3*modifier,0.3*modifier));
+                          positions.push(z+rand(-0.3*modifier,0.3*modifier));
+                          
+                          color.setHSL(map(i,0,totalPoints,1.0,0.0),1.0,0.5);
+                          
+                          colors.push(color.r,color.g,color.b);
+                          phases.push(rand(1000));
+                          sizes.push(1);
+                          const mIndex    = map(i,0,totalPoints,1.0,0.0);
+                          mIndexs.push(mIndex);
+                          
+                    }//for
+                    
+                    
+                    const geometry    = new THREE.BufferGeometry();
+                    var attr;
+                    
+                    attr    = new THREE.Float32BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage);
+                    geometry.setAttribute('position',attr);
+                    
+                    attr    = new THREE.Float32BufferAttribute(colors,3);
+                    geometry.setAttribute('color',attr);
+                    
+                    attr    = new THREE.Float32BufferAttribute(sizes,1);
+                    geometry.setAttribute('size',attr);
+                    
+                    attr    = new THREE.Float32BufferAttribute(phases,1);
+                    geometry.setAttribute('phase',attr);
+                    
+                    attr    = new THREE.Float32BufferAttribute(mIndexs,1);
+                    geometry.setAttribute('mIndex',attr);
+                    
+                    const tree            = new THREE.Points(geometry,shaderMaterial);
+                    tree.position.x       = pos.x;
+                    tree.position.y       = pos.y;
+                    tree.position.z       = pos.z;
+                    
+                    scene.add(tree);
+                    
+              }//create
+              
+        }//addTree
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
         function addSpiral(world){
         
               var vertexShader    = `
@@ -470,7 +656,7 @@ function postProcessing() {
                             float rand      = (random-0.5)*0.05*pow(angle,0.75);
                             vec3 myOffset   = vec3(
                                                     radius*cos(angle)+rand,
-                                                    2.9-2.7*radius+rand+0.1*(random-0.5)*pow(angle,0.25)*sin(2.0*uTime)+2.0,
+                                                    2.0-1.5*radius+rand+0.0*(random-0.5)*pow(angle,0.25)*sin(1.0*uTime)+0.0,
                                                     radius*sin(angle)+rand-5.0
                                               );
                             vec3 myPosition       = myOffset;
@@ -506,9 +692,9 @@ function postProcessing() {
                             strength         *= 2.0;
                             strength          = 1.0-strength;
                             
-                            float sparkle     = 0.75+0.25*sin(uTime*30.0+vRandom*20.0);
+                            float sparkle     = 0.75+0.5*sin(uTime*30.0+vRandom*20.0);
                             //sparkle          *= (0.5+uAudio);
-                            sparkle           = pow(sparkle, 2.0);
+                            sparkle           = pow(sparkle,2.0);
                             
                             vec3 color        = vColor*strength*sparkle;
                             gl_FragColor      = vec4(color,1.0);
@@ -547,7 +733,7 @@ function postProcessing() {
                     var color           = new THREE.Color(colorChoices[colorIndex]);
                     phis[i]             = Math.random()*parameters.max;
                     randoms[i]          = Math.random();
-                    scales[i]           = Math.random()*3;
+                    scales[i]           = Math.random()*15;
                     colors[i3+0]        = color.r;
                     colors[i3+1]        = color.g;
                     colors[i3+2]        = color.b;
@@ -561,10 +747,16 @@ function postProcessing() {
               
               spiral   = new THREE.Mesh(instancedGeometry,spiralMaterial);
               
-              spiral.position.set(0,-1,0);
+spiral.position.set(-30,2,-90);
+// spiral.rotation.y = Math.PI / 4;
+spiral.scale.set(3,10,1);
+
+/*
+              spiral.position.set(-0.5,0,4.0);
               //spiral.rotation.y = Math.PI/4;
-              spiral.scale.set(1,1,1);
-              
+              spiral.scale.set(0.15,0.15,0.15);
+*/
+
               scene.add(spiral);
               
         }//addSprial
@@ -970,6 +1162,9 @@ var starMesh2;
         }//addPlane
         
         
+        function range(n,m=0){return Array(n).fill(m).map((i,j)=>i+j)}
+        function map(value,sMin,sMax,dMin,dMax){return dMin+((value-sMin)/(sMax-sMin))*(dMax-dMin)}
+        function polar(ang,r=1){return [r*cos(ang),r*sin(ang)]}
         
         
         
