@@ -3,8 +3,12 @@
 ## Building a realistic rotating 3D Earth in Three.js
 
 
-Building a realistic rotating 3D Earth in Three.js starts with framing the scene so the planet feels like
-orbital photography rather than a close-up technical demo.
+Building a realistic rotating 3D Earth in 
+
+[Three.js [ threejs.org ]](https://threejs.org/)
+
+starts with framing the scene so the planet feels like orbital photography rather than a close-up technical demo.
+
 
 Pulling the camera back to around `z = 5.2` with a wider `OrbitControls` zoom range gives the globe
 breathing room, while pairing a transparent WebGL renderer (`alpha: true`) with a deep-navy radial
@@ -15,7 +19,7 @@ CSS gradient introduces the requested blue space atmosphere without flattening t
 The core surface relies on an equirectangular 2:1 projection mapped onto a high-resolution `SphereGeometry`,
 ideally sourced from matched packs like 
 
-[Solar System Scope [solarsystemscope.com]](https://www.solarsystemscope.com/textures/)
+[Solar System Scope [ solarsystemscope.com ]](https://www.solarsystemscope.com/textures/)
 
 so continents, oceans, and relief align cleanly.  
 
