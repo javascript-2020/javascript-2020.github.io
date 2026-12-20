@@ -632,7 +632,14 @@ function listmod(mod){
         
   //vars:
   
-        var list   = [];
+  
+        var def         = {};
+        def.list        = [];
+        def.history     = null;
+        def.name        = null;
+        def.date        = null;
+        
+        var list        = structuredClone(def);
         
         
         
@@ -645,23 +652,23 @@ function listmod(mod){
   
         obj.new   = function(){
         
-              list    = [];
+              list    = structuredClone(def);
               
         }//new
         
         
         obj.clear   = function(){
         
-              list.length   = 0;
+              list.list.length   = 0;
               
         }//clear
         
         
         obj.remove    = function(id){
         
-              var index   = list.findIndex(o=>o.id===id);
+              var index   = list.list.findIndex(o=>o.id===id);
               if(index==-1)return;
-              list.splice(index,1);
+              list.list.splice(index,1);
               history.add();
               
         }//remove
@@ -713,7 +720,7 @@ function listmod(mod){
         function add({id,role,content,node,status}){
         
               id    ||= new_id();
-              list.push({id,role,content,node,status});
+              list.list.push({id,role,content,node,status});
               history.add();
               return id;
               
@@ -774,6 +781,9 @@ function listmod(mod){
         
         obj.date    = function(){
         
+              if(date){
+                    list.date   = date;
+              }
               return list.date;
               
         }//date
@@ -784,14 +794,14 @@ function listmod(mod){
   
         obj.length    = function(){
         
-              return list.length;
+              return list.list.length;
               
         }//length
         
         
         obj.read      = function(index){
         
-              return list[index];
+              return list.list[index];
               
         }//read
         
@@ -801,23 +811,23 @@ function listmod(mod){
   
         obj.content   = function(id,content){
         
-              var index   = list.findIndex(o=>o.id===id);
+              var index   = list.list.findIndex(o=>o.id===id);
               
               if(content!==undefined){
-                    list[index].content   = content;
+                    list.list[index].content   = content;
                     history.add();
               }
               
-              return list[index].content;
+              return list.list[index].content;
               
         }//content
         
         
         obj.status    = function(id,status){
         
-              var index   = list.findIndex(o=>o.id===id);
+              var index   = list.list.findIndex(o=>o.id===id);
               
-              list[index].status    = status;
+              list.list[index].status    = status;
               history.add();
               
         }//status
@@ -828,7 +838,7 @@ function listmod(mod){
   
         obj.ephem   = function(){
         
-              list.forEach(o=>{
+              list.list.forEach(o=>{
               
                     if(!o.role)return;
                     if(o.role=='system')return;
@@ -845,7 +855,7 @@ function listmod(mod){
               var types       = ['system','user','assistant'];
               var messages    = [];
               
-              list.forEach(o=>{
+              list.list.forEach(o=>{
               
                     if(!types.includes(o.role))return;
                     if(!o.status)return;
@@ -873,7 +883,7 @@ function listmod(mod){
         
               list2           = structuredClone(list2);
               
-              list            = [];
+              list            = structuredClone(def);
               list.history    = list2.history;
               list.name       = list2.name;
               list.date       = list2.date;
@@ -881,7 +891,7 @@ function listmod(mod){
               list2.forEach(o=>{
               
                     var {id,role,content,status}    = o;
-                    list.push({id,role,content,status});
+                    list.list.push({id,role,content,status});
                     
               });
               
@@ -890,21 +900,22 @@ function listmod(mod){
         
         obj.export    = function(id,name,date){
         
-              var list2       = [];
+              var list2       = structuredClone(def);
               
               if(id){
                     list.history    = id;
                     list.name       = name;
                     list.date       = date;
               }
+              
               list2.history   = list.history;
               list2.name      = list.name;
               list2.date      = list.date;
               
-              list.forEach(o=>{
+              list.list.forEach(o=>{
               
                     var {id,role,content,status}    = o;
-                    list2.push({id,role,content,status});
+                    list2.list.push({id,role,content,status});
                     
               });
               
