@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Snippet Stash — Local Clipboard Vault</title>
+  <style>
+    /* =========================================
+       1. DESIGN TOKENS & THEMING
+       Light mode is the default (:root)
+    ========================================= */
+    :root {
+      --bg-page: #f4f6f9;
+      --bg-surface: #ffffff;
+      --bg-surface-2: #eef2f6;
+      --bg-surface-hover: #e2e8f0;
+      --bg-header: rgba(255, 255, 255, 0.92);
+      --border: #d8e0ea;
+      --border-strong: #b8c4d4;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --muted: #64748b;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --accent-soft: rgba(2, 132, 199, 0.12);
+      --accent-text: #ffffff;
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.1);
+      --ok: #16a34a;
+      --ok-soft: rgba(22, 163, 74, 0.12);
+      --amber: #d97706;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 8px 24px -8px rgba(15, 23, 42, 0.12);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    
+    [data-theme="dark"] {
+      --bg-page: #0b1120;
+      --bg-surface: #111827;
+      --bg-surface-2: #1e293b;
+      --bg-surface-hover: #283548;
+      --bg-header: rgba(17, 24, 39, 0.92);
+      --border: #263244;
+      --border-strong: #3a4b63;
+      --text: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --accent-soft: rgba(56, 189, 248, 0.16);
+      --accent-text: #082f49;
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.14);
+      --ok: #4ade80;
+      --ok-soft: rgba(74, 222, 128, 0.14);
+      --amber: #fbbf24;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 12px 28px -8px rgba(0, 0, 0, 0.55);
+    }
+    
+    /* =========================================
+       2. RESET & BASE
+    ========================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+    }
+    
+    body {
+      font-family: var(--sans);
+      background: var(--bg-page);
+      color: var(--text);
+      line-height: 1.45;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    
+    /* =========================================
+       3. STICKY HEADER
+    ========================================= */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--bg-header);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+    
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    
+    .brand {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    
+    .brand-logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.9rem;
+    }
+    
+    .brand-title {
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: -0.015em;
+    }
+    
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    
+    .badge.ok {
+      background: var(--ok-soft);
+      border-color: transparent;
+      color: var(--ok);
+    }
+    
+    .badge.warn {
+      background: var(--danger-soft);
+      border-color: transparent;
+      color: var(--danger);
+    }
+    
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    
+    /* =========================================
+       4. FORM CONTROLS & BUTTONS
+    ========================================= */
+    input, select, textarea {
+      font: inherit;
+      color: var(--text);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    
+    input[type="search"] {
+      min-width: 210px;
+      width: clamp(180px, 24vw, 280px);
+    }
+    
+    button, .btn-link {
+      font: inherit;
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 7px 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    
+    button:hover, .btn-link:hover {
+      background: var(--bg-surface-2);
+      border-color: var(--border-strong);
+    }
+    
+    button:active, .btn-link:active {
+      transform: scale(0.98);
+    }
+    
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: transparent;
+      font-weight: 600;
+    }
+    
+    button.primary:hover {
+      background: var(--accent-hover);
+      border-color: transparent;
+    }
+    
+    button.danger {
+      color: var(--danger);
+    }
+    
+    button.danger:hover {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+    }
+    
+    button.small, .btn-link.small {
+      padding: 4px 8px;
+      font-size: 0.78rem;
+      border-radius: 6px;
+    }
+    
+    /* =========================================
+       5. MAIN LAYOUT, FILTERS & DROPZONE
+    ========================================= */
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 18px 16px 40px;
+    }
+    
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    
+    .filters select {
+      font-size: 0.85rem;
+      padding: 6px 10px;
+    }
+    
+    .dropzone {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+    
+    /* =========================================
+       6. RESPONSIVE CARD GRID
+    ========================================= */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    
+    .card:hover {
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-md);
+    }
+    
+    .card.pinned {
+      border-color: var(--accent);
+    }
+    
+    .card-head {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    
+    .card-title-wrap {
+      min-width: 0;
+      flex: 1;
+    }
+    
+    .card-title {
+      font-weight: 650;
+      font-size: 0.94rem;
+      word-break: break-word;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 5px;
+    }
+    
+    .card-actions {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    
+    .card-body {
+      padding: 12px;
+      flex: 1;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: background-color 0.12s ease;
+    }
+    
+    .card-body:hover {
+      background: var(--bg-surface-2);
+    }
+    
+    pre.preview {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 140px;
+      overflow: auto;
+      color: var(--text-secondary);
+    }
+    
+    .swatch-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    
+    .swatch {
+      width: 46px;
+      height: 46px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+      flex-shrink: 0;
+    }
+    
+    .svg-preview {
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      min-height: 54px;
+      max-height: 110px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    
+    .svg-preview svg {
+      max-width: 100%;
+      max-height: 88px;
+      height: auto;
+    }
+    
+    .url-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    
+    .card-foot {
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-surface-2);
+      font-size: 0.76rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    
+    .empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 52px 20px;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      background: var(--bg-surface);
+      color: var(--muted);
+    }
+    
+    /* =========================================
+       7. MODAL DIALOGS & TOAST
+    ========================================= */
+    dialog {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--bg-surface);
+      color: var(--text);
+      width: min(620px, 94vw);
+      padding: 0;
+      box-shadow: var(--shadow-md);
+    }
+    
+    dialog::backdrop {
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+    }
+    
+    .modal-form {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    
+    .modal-form h3 {
+      margin: 0;
+      font-size: 1.08rem;
+    }
+    
+    .modal-form label {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    
+    .modal-form textarea {
+      min-height: 165px;
+      font-family: var(--mono);
+      font-size: 0.84rem;
+      resize: vertical;
+    }
+    
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    
+    @media (max-width: 520px) {
+      .row-2 {
+        grid-template-columns: 1fr;
+      }
+      input[type="search"] {
+        width: 100%;
+        min-width: 0;
+      }
+    }
+    
+    .checkbox-row {
+      flex-direction: row !important;
+      align-items: center;
+      gap: 8px !important;
+      font-weight: 500 !important;
+      cursor: pointer;
+    }
+    
+    .modal-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 60;
+      background: var(--text);
+      color: var(--bg-surface);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      pointer-events: none;
+    }
+    
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <!-- Sticky Header -->
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">{}</span>
+        <span class="brand-title">Snippet Stash</span>
+        <span id="storageBadge" class="badge">detecting...</span>
+        <span id="quotaBadge" class="badge">0 B</span>
+      </div>
+      <div class="toolbar">
+        <input id="searchInput" type="search" placeholder="Search title, tag, content... (/)" aria-label="Search snippets" />
+        <button id="newBtn" class="primary" type="button">+ New Snippet</button>
+        <button id="exportBtn" type="button">Export JSON</button>
+        <button id="importBtn" type="button">Import JSON</button>
+        <input id="importFile" type="file" accept=".json,application/json" hidden />
+        <button id="themeBtn" type="button" title="Toggle light/dark theme">Theme</button>
+      </div>
+    </div>
+  </header>
+  
+  <main>
+    <!-- Filter Bar -->
+    <div class="filters">
+      <select id="typeFilter" aria-label="Filter by type">
+        <option value="all">All types</option>
+        <option value="text">Plain Text</option>
+        <option value="code">Code / Command</option>
+        <option value="template">Template ({{vars}})</option>
+        <option value="url">URL / Link</option>
+        <option value="html">Rich HTML</option>
+        <option value="color">Color Swatch</option>
+        <option value="json">JSON</option>
+        <option value="svg">SVG / Icon</option>
+      </select>
+      
+      <select id="tagFilter" aria-label="Filter by tag">
+        <option value="all">All tags</option>
+      </select>
+      
+      <select id="importMode" aria-label="Import conflict mode">
+        <option value="merge">Import: Merge (skip existing IDs)</option>
+        <option value="overwrite">Import: Overwrite matching IDs</option>
+      </select>
+    </div>
+    
+    <!-- Drag-and-Drop JSON Import Zone -->
+    <div id="dropzone" class="dropzone">
+      <span>Click any card body to copy immediately (templates prompt for <code>{{placeholders}}</code>). Drop a JSON backup file here to import.</span>
+      <button id="wipeBtn" class="small danger" type="button">Wipe Local Data</button>
+    </div>
+    
+    <!-- Responsive Card Grid -->
+    <div id="grid" class="grid"></div>
+  </main>
+  
+  <!-- Create / Edit / Duplicate Modal -->
+  <dialog id="editorDialog">
+    <form id="editorForm" class="modal-form" method="dialog">
+      <h3 id="editorTitle">New Snippet</h3>
+      <label>
+        Title
+        <input id="fieldTitle" required placeholder="e.g. Home address or Docker cleanup" />
+      </label>
+      <div class="row-2">
+        <label>
+          Type
+          <select id="fieldType">
+            <option value="text">Plain Text</option>
+            <option value="code">Code / Command</option>
+            <option value="template">Template ({{vars}})</option>
+            <option value="url">URL / Link</option>
+            <option value="html">Rich HTML</option>
+            <option value="color">Color Swatch</option>
+            <option value="json">JSON</option>
+            <option value="svg">SVG / Icon</option>
+          </select>
+        </label>
+        <label>
+          Tags (comma-separated)
+          <input id="fieldTags" placeholder="work, cli, ops" />
+        </label>
+      </div>
+      <label>
+        Value / Content
+        <textarea id="fieldValue" required placeholder="Enter snippet content..."></textarea>
+      </label>
+      <label class="checkbox-row">
+        <input id="fieldPinned" type="checkbox" />
+        Pin to top
+      </label>
+      <div class="modal-foot">
+        <button type="button" id="cancelBtn">Cancel</button>
+        <button type="submit" class="primary">Save Snippet</button>
+      </div>
+    </form>
+  </dialog>
+  
+  <!-- Template Placeholder Prompt Modal -->
+  <dialog id="templateDialog">
+    <form id="templateForm" class="modal-form" method="dialog">
+      <h3 id="templateTitle">Fill Template Placeholders</h3>
+      <div id="templateFields" style="display:flex; flex-direction:column; gap:10px;"></div>
+      <div class="modal-foot">
+        <button type="button" id="templateCancelBtn">Cancel</button>
+        <button type="submit" class="primary">Copy Filled Text</button>
+      </div>
+    </form>
+  </dialog>
+  
+  <!-- Wipe Confirmation Modal (replaces native confirm()) -->
+  <dialog id="confirmDialog">
+    <div class="modal-form">
+      <h3>Wipe Local Data?</h3>
+      <p style="margin:0; font-size:0.9rem; color:var(--text-secondary);">
+        This will permanently delete all snippets stored in this stash. Export a JSON backup first if you want to keep them.
+      </p>
+      <div class="modal-foot">
+        <button type="button" id="confirmCancelBtn">Cancel</button>
+        <button type="button" id="confirmWipeBtn" class="danger">Yes, Wipe All</button>
+      </div>
+    </div>
+  </dialog>
+  
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  
+  <script>
+    (() => {
+      // =========================================
+      // CONSTANTS & STATE
+      // =========================================
+      const LS_PREFIX = "snippet_stash_item:";
+      const LS_THEME_KEY = "snippet_stash_theme";
+      const OPFS_DIR = "snippets";
+      
+      const state = {
+        items: [],
+        backend: "memory", // "opfs" | "localStorage" | "memory"
+        editingId: null,
+        memoryStore: new Map(),
+      };
+      
+      const el = {
+        grid: document.getElementById("grid"),
+        storageBadge: document.getElementById("storageBadge"),
+        quotaBadge: document.getElementById("quotaBadge"),
+        searchInput: document.getElementById("searchInput"),
+        typeFilter: document.getElementById("typeFilter"),
+        tagFilter: document.getElementById("tagFilter"),
+        importMode: document.getElementById("importMode"),
+        dropzone: document.getElementById("dropzone"),
+        newBtn: document.getElementById("newBtn"),
+        exportBtn: document.getElementById("exportBtn"),
+        importBtn: document.getElementById("importBtn"),
+        importFile: document.getElementById("importFile"),
+        wipeBtn: document.getElementById("wipeBtn"),
+        themeBtn: document.getElementById("themeBtn"),
+        toast: document.getElementById("toast"),
+        
+        editorDialog: document.getElementById("editorDialog"),
+        editorForm: document.getElementById("editorForm"),
+        editorTitle: document.getElementById("editorTitle"),
+        fieldTitle: document.getElementById("fieldTitle"),
+        fieldType: document.getElementById("fieldType"),
+        fieldTags: document.getElementById("fieldTags"),
+        fieldValue: document.getElementById("fieldValue"),
+        fieldPinned: document.getElementById("fieldPinned"),
+        cancelBtn: document.getElementById("cancelBtn"),
+        
+        templateDialog: document.getElementById("templateDialog"),
+        templateForm: document.getElementById("templateForm"),
+        templateTitle: document.getElementById("templateTitle"),
+        templateFields: document.getElementById("templateFields"),
+        templateCancelBtn: document.getElementById("templateCancelBtn"),
+        
+        confirmDialog: document.getElementById("confirmDialog"),
+        confirmCancelBtn: document.getElementById("confirmCancelBtn"),
+        confirmWipeBtn: document.getElementById("confirmWipeBtn"),
+      };
+      
+      // =========================================
+      // HELPERS
+      // =========================================
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add("show");
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => el.toast.classList.remove("show"), 2000);
+      }
+      
+      function escapeHtml(str) {
+        return String(str)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#39;");
+      }
+      
+      function makeId() {
+        if (window.crypto && typeof crypto.randomUUID === "function") {
+          return crypto.randomUUID();
+        }
+        return `snip_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+      }
+      
+      /** Race any async storage call against a timeout so init never hangs. */
+      function withTimeout(promise, ms, fallbackValue) {
+        return Promise.race([
+          promise,
+          new Promise((resolve) => setTimeout(() => resolve(fallbackValue), ms)),
+        ]);
+      }
+      
+      function safeReadTheme() {
+        try {
+          return localStorage.getItem(LS_THEME_KEY) === "dark" ? "dark" : "light";
+        } catch {
+          return "light";
+        }
+      }
+      
+      function safeWriteTheme(theme) {
+        try {
+          localStorage.setItem(LS_THEME_KEY, theme);
+        } catch {
+          // ignore in sandboxed iframes
+        }
+      }
+      
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        safeWriteTheme(theme);
+      }
+      
+      /** Reliable clipboard write with execCommand fallback for restricted iframes. */
+      async function writeClipboardText(text) {
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+        } catch {
+          // fall through to execCommand
+        }
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          const ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          return ok;
+        } catch {
+          return false;
+        }
+      }
+      
+      // =========================================
+      // STORAGE LAYER (OPFS -> localStorage -> memory)
+      // =========================================
+      function canUseLocalStorage() {
+        try {
+          const probeKey = "__snippet_stash_probe__";
+          localStorage.setItem(probeKey, "1");
+          localStorage.removeItem(probeKey);
+          return true;
+        } catch {
+          return false;
+        }
+      }
+      
+      async function detectBackend() {
+        // 1. Try OPFS with a 2-second timeout
+        if (
+          window.isSecureContext &&
+          navigator.storage &&
+          typeof navigator.storage.getDirectory === "function"
+        ) {
+          try {
+            const root = await withTimeout(navigator.storage.getDirectory(), 2000, null);
+            if (root) {
+              const dir = await withTimeout(
+                root.getDirectoryHandle(OPFS_DIR, { create: true }),
+                2000,
+                null
+              );
+              if (dir) return "opfs";
+            }
+          } catch {
+            // fall back below
+          }
+        }
+        
+        // 2. Try localStorage (handles SecurityError in sandboxed iframes)
+        if (canUseLocalStorage()) {
+          return "localStorage";
+        }
+        
+        // 3. Final fallback: in-memory Map
+        return "memory";
+      }
+      
+      async function getOpfsDir() {
+        const root = await navigator.storage.getDirectory();
+        return root.getDirectoryHandle(OPFS_DIR, { create: true });
+      }
+      
+      async function writeItem(item) {
+        if (state.backend === "opfs") {
+          const dir = await getOpfsDir();
+          const handle = await dir.getFileHandle(`${item.id}.json`, { create: true });
+          const writable = await handle.createWritable();
+          await writable.write(JSON.stringify(item, null, 2));
+          await writable.close();
+        } else if (state.backend === "localStorage") {
+          localStorage.setItem(LS_PREFIX + item.id, JSON.stringify(item));
+        } else {
+          state.memoryStore.set(item.id, structuredClone ? structuredClone(item) : JSON.parse(JSON.stringify(item)));
+        }
+      }
+      
+      async function removeItem(id) {
+        if (state.backend === "opfs") {
+          const dir = await getOpfsDir();
+          await dir.removeEntry(`${id}.json`).catch(() => {});
+        } else if (state.backend === "localStorage") {
+          localStorage.removeItem(LS_PREFIX + id);
+        } else {
+          state.memoryStore.delete(id);
+        }
+      }
+      
+      async function wipeAllItems() {
+        if (state.backend === "opfs") {
+          const dir = await getOpfsDir();
+          for await (const [name] of dir.entries()) {
+            await dir.removeEntry(name).catch(() => {});
+          }
+        } else if (state.backend === "localStorage") {
+          const keys = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(LS_PREFIX)) keys.push(k);
+          }
+          keys.forEach((k) => localStorage.removeItem(k));
+        } else {
+          state.memoryStore.clear();
+        }
+      }
+      
+      async function loadAllItems() {
+        const items = [];
+        if (state.backend === "opfs") {
+          const dir = await getOpfsDir();
+          for await (const [name, handle] of dir.entries()) {
+            if (handle.kind === "file" && name.endsWith(".json")) {
+              try {
+                const file = await handle.getFile();
+                items.push(JSON.parse(await file.text()));
+              } catch {
+                // skip unreadable/corrupt file
+              }
+            }
+          }
+        } else if (state.backend === "localStorage") {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(LS_PREFIX)) {
+              try {
+                items.push(JSON.parse(localStorage.getItem(k)));
+              } catch {
+                // skip malformed entry
+              }
+            }
+          }
+        } else {
+          for (const item of state.memoryStore.values()) {
+            items.push(item);
+          }
+        }
+        state.items = items;
+      }
+      
+      async function updateQuotaBadge() {
+        try {
+          if (state.backend === "opfs" && navigator.storage && typeof navigator.storage.estimate === "function") {
+            const est = await withTimeout(navigator.storage.estimate(), 1500, null);
+            if (est && typeof est.usage === "number") {
+              const fmt = (bytes) => {
+                if (bytes < 1024) return `${bytes} B`;
+                if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+                return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+              };
+              el.quotaBadge.textContent = est.quota ? `${fmt(est.usage)} / ${fmt(est.quota)}` : fmt(est.usage);
+              return;
+            }
+          }
+        } catch {
+          // fall back to approximate size
+        }
+        const approxBytes = state.items.reduce((sum, s) => sum + JSON.stringify(s).length * 2, 0);
+        el.quotaBadge.textContent = approxBytes < 1024
+          ? `${approxBytes} B`
+          : `~${(approxBytes / 1024).toFixed(1)} KB`;
+      }
+      
+      // =========================================
+      // TEMPLATE PROMPT & COPY LOGIC
+      // =========================================
+      function promptTemplateValues(title, raw) {
+        const keys = [];
+        const seen = new Set();
+        for (const match of raw.matchAll(/\{\{([^}]+)\}\}/g)) {
+          const key = match[1].trim();
+          if (key && !seen.has(key)) {
+            seen.add(key);
+            keys.push(key);
+          }
+        }
+        if (!keys.length) return Promise.resolve(raw);
+        
+        return new Promise((resolve) => {
+          el.templateTitle.textContent = `Fill Placeholders — ${title}`;
+          el.templateFields.innerHTML = keys
+            .map((k, idx) => `
+              <label>
+                {{${escapeHtml(k)}}}
+                <input type="text" data-key="${escapeHtml(k)}" ${idx === 0 ? "autofocus" : ""} placeholder="Enter value for ${escapeHtml(k)}" />
+              </label>
+            `)
+            .join("");
+            
+          const cleanup = () => {
+            el.templateForm.removeEventListener("submit", onSubmit);
+            el.templateCancelBtn.removeEventListener("click", onCancel);
+            el.templateDialog.removeEventListener("cancel", onCancel);
+          };
+          
+          const onSubmit = (e) => {
+            e.preventDefault();
+            const values = {};
+            el.templateFields.querySelectorAll("input").forEach((inp) => {
+              values[inp.dataset.key] = inp.value;
+            });
+            cleanup();
+            el.templateDialog.close();
+            resolve(raw.replace(/\{\{([^}]+)\}\}/g, (_, k) => values[k.trim()] ?? ""));
+          };
+          
+          const onCancel = () => {
+            cleanup();
+            el.templateDialog.close();
+            resolve(null);
+          };
+          
+          el.templateForm.addEventListener("submit", onSubmit);
+          el.templateCancelBtn.addEventListener("click", onCancel);
+          el.templateDialog.addEventListener("cancel", onCancel);
+          el.templateDialog.showModal();
+        });
+      }
+      
+      async function copySnippet(item) {
+        let text = item.value;
+        
+        if (item.type === "template") {
+          const resolved = await promptTemplateValues(item.title, item.value);
+          if (resolved === null) return;
+          text = resolved;
+        } else if (item.type === "json") {
+          try {
+            text = JSON.stringify(JSON.parse(item.value), null, 2);
+          } catch {
+            // copy raw text if JSON is invalid
+          }
+        }
+        
+        let copied = false;
+        if (item.type === "html" && window.ClipboardItem && navigator.clipboard?.write) {
+          try {
+            const plain = text.replace(/<[^>]+>/g, "");
+            await navigator.clipboard.write([
+              new ClipboardItem({
+                "text/html": new Blob([text], { type: "text/html" }),
+                "text/plain": new Blob([plain], { type: "text/plain" }),
+              }),
+            ]);
+            copied = true;
+            showToast(`Copied rich HTML: "${item.title}"`);
+          } catch {
+            copied = await writeClipboardText(text);
+            showToast(copied ? `Copied HTML source: "${item.title}"` : "Copy failed");
+          }
+        } else {
+          copied = await writeClipboardText(text);
+          showToast(copied ? `Copied "${item.title}"` : "Copy failed");
+        }
+        
+        if (copied) {
+          item.useCount = (item.useCount || 0) + 1;
+          item.lastUsedAt = new Date().toISOString();
+          await writeItem(item);
+          render();
+        }
+      }
+      
+      // =========================================
+      // RENDERING
+      // =========================================
+      function renderTagOptions() {
+        const tagSet = new Set();
+        state.items.forEach((s) => (s.tags || []).forEach((t) => tagSet.add(t)));
+        const prev = el.tagFilter.value;
+        el.tagFilter.innerHTML =
+          `<option value="all">All tags</option>` +
+          [...tagSet]
+            .sort()
+            .map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`)
+            .join("");
+        if (tagSet.has(prev)) el.tagFilter.value = prev;
+      }
+      
+      function renderPreview(item) {
+        if (item.type === "color") {
+          const color = escapeHtml(item.value.trim());
+          return `
+            <div class="swatch-row">
+              <div class="swatch" style="background:${color}"></div>
+              <pre class="preview">${color}</pre>
+            </div>
+          `;
+        }
+        if (item.type === "svg") {
+          const safeSvg = item.value.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "");
+          return `
+            <div class="svg-preview">${safeSvg}</div>
+            <pre class="preview">${escapeHtml(item.value)}</pre>
+          `;
+        }
+        if (item.type === "url") {
+          const rawUrl = item.value.trim();
+          const isSafeUrl = /^https?:\/\//i.test(rawUrl);
+          return `
+            <div class="url-row">
+              <pre class="preview" style="flex:1;">${escapeHtml(rawUrl)}</pre>
+              ${isSafeUrl ? `<a class="btn-link small" href="${escapeHtml(rawUrl)}" target="_blank" rel="noopener noreferrer" data-action="noop">Open ↗</a>` : ""}
+            </div>
+          `;
+        }
+        if (item.type === "json") {
+          let formatted = item.value;
+          try {
+            formatted = JSON.stringify(JSON.parse(item.value), null, 2);
+          } catch {
+            // show raw text
+          }
+          return `<pre class="preview">${escapeHtml(formatted)}</pre>`;
+        }
+        return `<pre class="preview">${escapeHtml(item.value)}</pre>`;
+      }
+      
+      function render() {
+        renderTagOptions();
+        
+        const q = el.searchInput.value.trim().toLowerCase();
+        const type = el.typeFilter.value;
+        const tag = el.tagFilter.value;
+        
+        const filtered = state.items
+          .filter((s) => {
+            if (type !== "all" && s.type !== type) return false;
+            if (tag !== "all" && !(s.tags || []).includes(tag)) return false;
+            if (!q) return true;
+            return (
+              (s.title || "").toLowerCase().includes(q) ||
+              (s.value || "").toLowerCase().includes(q) ||
+              (s.tags || []).some((t) => t.toLowerCase().includes(q))
+            );
+          })
+          .sort((a, b) => {
+            if (!!b.pinned !== !!a.pinned) return b.pinned ? 1 : -1;
+            return (b.useCount || 0) - (a.useCount || 0);
+          });
+          
+        if (!filtered.length) {
+          el.grid.innerHTML = `
+            <div class="empty">
+              No snippets found. Click <strong>+ New Snippet</strong> or drop a JSON backup above.
+            </div>
+          `;
+          updateQuotaBadge();
+          return;
+        }
+        
+        el.grid.innerHTML = filtered
+          .map((s) => `
+            <article class="card ${s.pinned ? "pinned" : ""}" data-id="${escapeHtml(s.id)}">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <div class="card-title">
+                    ${s.pinned ? '<span title="Pinned">📌</span>' : ""}
+                    <span>${escapeHtml(s.title)}</span>
+                  </div>
+                  <div class="meta">
+                    <span class="badge">${escapeHtml(s.type || "text")}</span>
+                    ${(s.tags || []).map((t) => `<span class="badge">#${escapeHtml(t)}</span>`).join("")}
+                  </div>
+                </div>
+                <div class="card-actions">
+                  <button class="small" type="button" data-action="edit">Edit</button>
+                  <button class="small" type="button" data-action="dup">Dup</button>
+                  <button class="small danger" type="button" data-action="del">Del</button>
+                </div>
+              </div>
+              <div class="card-body" data-action="copy" title="Click to copy">
+                ${renderPreview(s)}
+              </div>
+              <div class="card-foot">
+                <span>Used ${s.useCount || 0}×</span>
+                <span>${s.updatedAt ? new Date(s.updatedAt).toLocaleDateString() : ""}</span>
+              </div>
+            </article>
+          `)
+          .join("");
+          
+        updateQuotaBadge();
+      }
+      
+      // =========================================
+      // CRUD & EVENTS
+      // =========================================
+      function openEditor(item = null, duplicate = false) {
+        state.editingId = duplicate || !item ? null : item.id;
+        el.editorTitle.textContent = duplicate ? "Duplicate Snippet" : item ? "Edit Snippet" : "New Snippet";
+        el.fieldTitle.value = item ? (duplicate ? `${item.title} (copy)` : item.title) : "";
+        el.fieldType.value = item?.type || "text";
+        el.fieldTags.value = (item?.tags || []).join(", ");
+        el.fieldValue.value = item?.value || "";
+        el.fieldPinned.checked = !!item?.pinned;
+        el.editorDialog.showModal();
+      }
+      
+      el.editorForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const now = new Date().toISOString();
+        const existing = state.items.find((x) => x.id === state.editingId);
+        const item = {
+          id: existing ? existing.id : makeId(),
+          title: el.fieldTitle.value.trim(),
+          type: el.fieldType.value,
+          tags: el.fieldTags.value
+            .split(",")
+            .map((t) => t.trim())
+            .filter(Boolean),
+          value: el.fieldValue.value,
+          pinned: el.fieldPinned.checked,
+          useCount: existing?.useCount || 0,
+          createdAt: existing?.createdAt || now,
+          updatedAt: now,
+        };
+        await writeItem(item);
+        await loadAllItems();
+        el.editorDialog.close();
+        render();
+        showToast("Snippet saved");
+      });
+      
+      el.cancelBtn.addEventListener("click", () => el.editorDialog.close());
+      el.newBtn.addEventListener("click", () => openEditor());
+      
+      el.grid.addEventListener("click", async (e) => {
+        const card = e.target.closest(".card");
+        if (!card) return;
+        const item = state.items.find((x) => x.id === card.dataset.id);
+        if (!item) return;
+        
+        const actionEl = e.target.closest("[data-action]");
+        if (!actionEl) return;
+        const action = actionEl.dataset.action;
+        
+        if (action === "noop") return; // allow anchor click to open URL
+        if (action === "copy") await copySnippet(item);
+        else if (action === "edit") openEditor(item);
+        else if (action === "dup") openEditor(item, true);
+        else if (action === "del") {
+          await removeItem(item.id);
+          await loadAllItems();
+          render();
+          showToast("Deleted");
+        }
+      });
+      
+      // Export JSON
+      el.exportBtn.addEventListener("click", () => {
+        const bundle = {
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          items: state.items,
+        };
+        const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `snippet-stash-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast(`Exported ${state.items.length} snippet(s)`);
+      });
+      
+      // Import JSON
+      async function importJsonText(text) {
+        const parsed = JSON.parse(text);
+        const incoming = Array.isArray(parsed) ? parsed : parsed.items;
+        if (!Array.isArray(incoming)) throw new Error("Expected an array or { items: [...] }");
+        
+        const mode = el.importMode.value;
+        const existingIds = new Set(state.items.map((x) => x.id));
+        let count = 0;
+        
+        for (const raw of incoming) {
+          if (!raw || typeof raw.value !== "string") continue;
+          const id = raw.id || makeId();
+          if (mode === "merge" && existingIds.has(id)) continue;
+          await writeItem({
+            id,
+            title: raw.title || "Untitled",
+            type: raw.type || "text",
+            tags: Array.isArray(raw.tags) ? raw.tags : [],
+            value: raw.value,
+            pinned: !!raw.pinned,
+            useCount: Number(raw.useCount) || 0,
+            createdAt: raw.createdAt || new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          });
+          count++;
+        }
+        
+        await loadAllItems();
+        render();
+        showToast(`Imported ${count} snippet(s)`);
+      }
+      
+      el.importBtn.addEventListener("click", () => el.importFile.click());
+      el.importFile.addEventListener("change", async () => {
+        const file = el.importFile.files?.[0];
+        if (!file) return;
+        try {
+          await importJsonText(await file.text());
+        } catch (err) {
+          showToast(`Import failed: ${err.message}`);
+        }
+        el.importFile.value = "";
+      });
+      
+      ["dragenter", "dragover"].forEach((evt) => {
+        el.dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          el.dropzone.classList.add("dragover");
+        });
+      });
+      
+      ["dragleave", "drop"].forEach((evt) => {
+        el.dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          el.dropzone.classList.remove("dragover");
+        });
+      });
+      
+      el.dropzone.addEventListener("drop", async (e) => {
+        const file = e.dataTransfer?.files?.[0];
+        if (!file) return;
+        try {
+          await importJsonText(await file.text());
+        } catch (err) {
+          showToast(`Import failed: ${err.message}`);
+        }
+      });
+      
+      // Wipe Local Data (in-app confirmation dialog)
+      el.wipeBtn.addEventListener("click", () => el.confirmDialog.showModal());
+      el.confirmCancelBtn.addEventListener("click", () => el.confirmDialog.close());
+      el.confirmWipeBtn.addEventListener("click", async () => {
+        el.confirmDialog.close();
+        await wipeAllItems();
+        await loadAllItems();
+        render();
+        showToast("All snippets wiped");
+      });
+      
+      // Theme & Search / Filters / Shortcuts
+      el.themeBtn.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+      });
+      
+      [el.searchInput, el.typeFilter, el.tagFilter].forEach((node) => {
+        node.addEventListener("input", render);
+        node.addEventListener("change", render);
+      });
+      
+      window.addEventListener("keydown", (e) => {
+        if (
+          e.key === "/" &&
+          document.activeElement !== el.searchInput &&
+          !el.editorDialog.open &&
+          !el.templateDialog.open &&
+          !el.confirmDialog.open
+        ) {
+          e.preventDefault();
+          el.searchInput.focus();
+        }
+      });
+      
+      // =========================================
+      // BOOT (Guaranteed to finish & update badge)
+      // =========================================
+      (async function init() {
+        applyTheme(safeReadTheme());
+        try {
+          state.backend = await detectBackend();
+          await loadAllItems();
+        } catch (err) {
+          console.error("Snippet Stash init error:", err);
+          state.backend = "memory";
+          showToast("Storage unavailable; using memory mode");
+        } finally {
+          el.storageBadge.textContent =
+            state.backend === "opfs"
+              ? "OPFS"
+              : state.backend === "localStorage"
+                ? "localStorage"
+                : "memory";
+          el.storageBadge.classList.add(state.backend === "memory" ? "warn" : "ok");
+          render();
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>
