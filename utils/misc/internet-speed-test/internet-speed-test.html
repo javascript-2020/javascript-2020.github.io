@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en" class="">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseSpeed — Internet Speed Test</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#4f46e5',
+              600: '#4338ca',
+              700: '#3730a3',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom subtle polish for gauge arc & tabular numerals */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .gauge-arc {
+      transition: stroke-dashoffset 140ms cubic-bezier(0.22, 1, 0.36, 1), stroke 200ms ease;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(1.18); opacity: 0; }
+      100% { transform: scale(1.18); opacity: 0; }
+    }
+    .animate-pulse-ring {
+      animation: pulse-ring 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-indigo-500/20 selection:text-indigo-700 dark:selection:text-indigo-200 transition-colors duration-200">
+  <!-- App Container -->
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5">
+          <div class="relative flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-600/25">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold tracking-tight text-lg text-slate-900 dark:text-white">PulseSpeed</span>
+              <span id="badge-mode" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30">
+                Hybrid
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Remote CORS probes + transparent fallback</p>
+          </div>
+        </div>
+        
+        <!-- Header Actions -->
+        <div class="flex items-center gap-2">
+          <button
+            id="btn-share"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 text-slate-700 dark:text-slate-200 transition disabled:opacity-40 disabled:pointer-events-none"
+            disabled
+            title="Share test summary"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+            </svg>
+            <span class="hidden sm:inline">Share</span>
+          </button>
+          
+          <button
+            id="btn-theme"
+            type="button"
+            class="inline-flex items-center justify-center h-9 w-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 text-slate-700 dark:text-slate-200 transition"
+            aria-label="Toggle dark mode"
+            title="Toggle light/dark theme"
+          >
+            <!-- Sun (shown in dark mode) -->
+            <svg id="icon-sun" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <!-- Moon (shown in light mode) -->
+            <svg id="icon-moon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+    
+    <!-- Main Content -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <!-- Status / CORS Banner -->
+      <div id="status-banner" class="rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-950/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
+        <div class="flex items-start sm:items-center gap-2.5">
+          <span id="status-dot" class="mt-1 sm:mt-0 h-2.5 w-2.5 rounded-full bg-indigo-600 dark:bg-indigo-400 shrink-0"></span>
+          <p id="status-text" class="text-slate-700 dark:text-slate-200">
+            Ready. Remote browser tests require CORS headers; if a host blocks requests, PulseSpeed transparently falls back to simulated throughput.
+          </p>
+        </div>
+        <button id="btn-toggle-guide" type="button" class="text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:underline shrink-0 self-start sm:self-center">
+          Self-hosting notes
+        </button>
+      </div>
+      
+      <!-- Collapsible Self-Hosting Guide -->
+      <div id="guide-panel" class="hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300 space-y-2">
+        <div class="font-semibold text-slate-900 dark:text-white">Using a real remote backend (LibreSpeed / OpenSpeedTest / Cloudflare)</div>
+        <p>
+          Browsers enforce <strong>CORS</strong> on <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-xs">fetch()</code>. Public speed portals often block third-party origins or use proprietary tokens. For 100% real measurements:
+        </p>
+        <ul class="list-disc pl-5 space-y-1">
+          <li><strong>Self-hosted LibreSpeed / Nginx:</strong> Serve static <code class="font-mono text-xs">garbage.php</code> (download), <code class="font-mono text-xs">empty.php</code> (ping/upload) with <code class="font-mono text-xs">Access-Control-Allow-Origin: *</code>.</li>
+          <li><strong>OpenSpeedTest:</strong> Run their Docker container on your LAN/VPS and point custom URLs to your endpoints.</li>
+          <li><strong>Cloudflare Speed preset:</strong> Uses <code class="font-mono text-xs">speed.cloudflare.com/__down</code> &amp; <code class="font-mono text-xs">/__up</code>; depending on network/CORS policies, probes may partially or fully fall back to simulation (clearly badged).</li>
+        </ul>
+      </div>
+      
+      <!-- Top Grid: Hero Gauge + Controls -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Hero Gauge Card -->
+        <div class="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-7 shadow-sm flex flex-col justify-between">
+          <!-- Phase & Source Badges -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Phase</span>
+              <span id="phase-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <span id="phase-dot" class="h-2 w-2 rounded-full bg-slate-400"></span>
+                <span id="phase-label">Idle</span>
+              </span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="measurement-badge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                Awaiting run
+              </span>
+              <span id="elapsed-label" class="font-mono text-xs text-slate-400 tabular-nums">0.0s</span>
+            </div>
+          </div>
+          
+          <!-- SVG Speedometer Gauge -->
+          <div class="my-4 flex flex-col items-center justify-center relative">
+            <div class="relative w-full max-w-[340px] aspect-[16/10] flex items-center justify-center">
+              <svg viewBox="0 0 320 190" class="w-full h-full overflow-visible" role="img" aria-label="Speedometer gauge">
+                <defs>
+                  <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#4f46e5" />
+                    <stop offset="55%" stop-color="#0ea5e9" />
+                    <stop offset="100%" stop-color="#10b981" />
+                  </linearGradient>
+                </defs>
+                <!-- Track Arc (radius 120, semi-circle from 180deg to 0deg -> length ~376.99) -->
+                <path
+                  d="M 40 165 A 120 120 0 0 1 280 165"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="18"
+                  stroke-linecap="round"
+                  class="text-slate-100 dark:text-slate-800"
+                />
+                <!-- Active Value Arc -->
+                <path
+                  id="gauge-arc"
+                  d="M 40 165 A 120 120 0 0 1 280 165"
+                  fill="none"
+                  stroke="url(#gaugeGrad)"
+                  stroke-width="18"
+                  stroke-linecap="round"
+                  stroke-dasharray="377"
+                  stroke-dashoffset="377"
+                  class="gauge-arc"
+                />
+                <!-- Scale Labels -->
+                <text x="40" y="186" text-anchor="middle" class="fill-slate-400 dark:fill-slate-500 text-[11px] font-mono">0</text>
+                <text x="160" y="34" text-anchor="middle" class="fill-slate-400 dark:fill-slate-500 text-[11px] font-mono">500</text>
+                <text x="280" y="186" text-anchor="middle" class="fill-slate-400 dark:fill-slate-500 text-[11px] font-mono">1Gbps+</text>
+              </svg>
+              
+              <!-- Center Readout -->
+              <div class="absolute inset-x-0 bottom-2 flex flex-col items-center text-center pointer-events-none">
+                <div id="gauge-value" class="text-5xl sm:text-6xl font-extrabold tracking-tight tabular-nums text-slate-900 dark:text-white">
+                  0.0
+                </div>
+                <div id="gauge-unit" class="text-xs font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400 mt-1">
+                  Mbps
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Live Throughput Sparkline -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span class="font-medium">Live Throughput</span>
+              <span id="peak-readout" class="font-mono tabular-nums">Peak: — Mbps</span>
+            </div>
+            <div class="h-20 w-full rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800 overflow-hidden relative">
+              <canvas id="sparkline-canvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+          
+          <!-- Primary CTA -->
+          <div class="mt-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <button
+              id="btn-start"
+              type="button"
+              class="relative flex-1 inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] shadow-md shadow-indigo-600/20 transition cursor-pointer"
+            >
+              <span id="btn-start-ring" class="hidden absolute inset-0 rounded-xl bg-indigo-500 animate-pulse-ring pointer-events-none"></span>
+              <svg id="btn-start-icon" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+              <span id="btn-start-text">Start Speed Test</span>
+            </button>
+            <button
+              id="btn-cancel"
+              type="button"
+              class="hidden px-5 py-3.5 rounded-xl font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+        
+        <!-- Controls & Endpoint Configuration Card -->
+        <div class="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-sm flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Test Configuration</h2>
+            
+            <!-- Test Type -->
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Test Scope</label>
+              <div id="scope-group" class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+                <button type="button" data-scope="full" class="scope-btn py-2 px-3 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm transition">Full Test</button>
+                <button type="button" data-scope="download" class="scope-btn py-2 px-3 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition">Download</button>
+                <button type="button" data-scope="upload" class="scope-btn py-2 px-3 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition">Upload</button>
+                <button type="button" data-scope="ping" class="scope-btn py-2 px-3 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition">Ping Only</button>
+              </div>
+            </div>
+            
+            <!-- Parallel Streams -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs font-medium text-slate-600 dark:text-slate-300">Parallel Streams</label>
+                <span class="text-[11px] text-slate-400">Higher saturates fast links</span>
+              </div>
+              <div id="streams-group" class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+                <button type="button" data-streams="1" class="stream-btn py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-600 dark:text-slate-300 transition">1x</button>
+                <button type="button" data-streams="4" class="stream-btn py-1.5 rounded-lg text-xs font-mono font-semibold bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm transition">4x</button>
+                <button type="button" data-streams="8" class="stream-btn py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-600 dark:text-slate-300 transition">8x</button>
+              </div>
+            </div>
+            
+            <!-- Remote Endpoint Preset -->
+            <div>
+              <label for="endpoint-preset" class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Remote Endpoint</label>
+              <select
+                id="endpoint-preset"
+                class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="cloudflare">Cloudflare Speed (speed.cloudflare.com)</option>
+                <option value="simulated">Simulated / Local Fallback (Deterministic)</option>
+                <option value="custom">Custom CORS Endpoints...</option>
+              </select>
+            </div>
+            
+            <!-- Custom Endpoints Drawer -->
+            <div id="custom-endpoints" class="hidden space-y-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50">
+              <div>
+                <label for="url-ping" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Ping / HEAD URL</label>
+                <input id="url-ping" type="url" placeholder="https://your-server.example/empty.php" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-mono" />
+              </div>
+              <div>
+                <label for="url-download" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Download URL (accepts ?bytes=)</label>
+                <input id="url-download" type="url" placeholder="https://your-server.example/garbage.php" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-mono" />
+              </div>
+              <div>
+                <label for="url-upload" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Upload POST URL</label>
+                <input id="url-upload" type="url" placeholder="https://your-server.example/empty.php" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-mono" />
+              </div>
+            </div>
+          </div>
+          
+          <!-- Environment Strip -->
+          <div class="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2 text-xs">
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 px-3 py-2">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400">Network API</div>
+              <div id="env-conn" class="font-mono font-medium text-slate-700 dark:text-slate-200 truncate">Detecting...</div>
+            </div>
+            <div class="rounded-lg bg-slate-50 dark:bg-slate-800/60 px-3 py-2">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400">Platform</div>
+              <div id="env-platform" class="font-mono font-medium text-slate-700 dark:text-slate-200 truncate">Detecting...</div>
+            </div>
+          </div>
+        </div>
+      </section>
+      
+      <!-- Metric Cards Grid -->
+      <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Ping</div>
+          <div class="mt-1.5 flex items-baseline gap-1">
+            <span id="metric-ping" class="text-2xl sm:text-3xl font-bold tabular-nums text-slate-900 dark:text-white">—</span>
+            <span class="text-xs text-slate-400 font-mono">ms</span>
+          </div>
+          <div id="metric-ping-src" class="mt-1 text-[11px] text-slate-400">Latency</div>
+        </div>
+        
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Jitter</div>
+          <div class="mt-1.5 flex items-baseline gap-1">
+            <span id="metric-jitter" class="text-2xl sm:text-3xl font-bold tabular-nums text-slate-900 dark:text-white">—</span>
+            <span class="text-xs text-slate-400 font-mono">ms</span>
+          </div>
+          <div class="mt-1 text-[11px] text-slate-400">Variance</div>
+        </div>
+        
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Download</div>
+          <div class="mt-1.5 flex items-baseline gap-1">
+            <span id="metric-down" class="text-2xl sm:text-3xl font-bold tabular-nums text-indigo-600 dark:text-indigo-400">—</span>
+            <span class="text-xs text-slate-400 font-mono">Mbps</span>
+          </div>
+          <div id="metric-down-src" class="mt-1 text-[11px] text-slate-400">Throughput</div>
+        </div>
+        
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Upload</div>
+          <div class="mt-1.5 flex items-baseline gap-1">
+            <span id="metric-up" class="text-2xl sm:text-3xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">—</span>
+            <span class="text-xs text-slate-400 font-mono">Mbps</span>
+          </div>
+          <div id="metric-up-src" class="mt-1 text-[11px] text-slate-400">Throughput</div>
+        </div>
+        
+        <div class="col-span-2 sm:col-span-1 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Packet Loss Est.</div>
+          <div class="mt-1.5 flex items-baseline gap-1">
+            <span id="metric-loss" class="text-2xl sm:text-3xl font-bold tabular-nums text-slate-900 dark:text-white">—</span>
+            <span class="text-xs text-slate-400 font-mono">%</span>
+          </div>
+          <div id="metric-stability" class="mt-1 text-[11px] text-slate-400">Stability</div>
+        </div>
+      </section>
+      
+      <!-- History Table -->
+      <section class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 dark:text-white">Test History</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Stored locally in your browser (<code class="font-mono">localStorage</code>)</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-export-csv" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+              Export CSV
+            </button>
+            <button id="btn-copy-json" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+              Copy JSON
+            </button>
+            <button id="btn-clear-history" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
+              Clear
+            </button>
+          </div>
+        </div>
+        
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 dark:bg-slate-800/50 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <tr>
+                <th class="py-3 px-4 font-semibold">Time</th>
+                <th class="py-3 px-4 font-semibold">Endpoint</th>
+                <th class="py-3 px-4 font-semibold">Ping</th>
+                <th class="py-3 px-4 font-semibold">Jitter</th>
+                <th class="py-3 px-4 font-semibold">Download</th>
+                <th class="py-3 px-4 font-semibold">Upload</th>
+                <th class="py-3 px-4 font-semibold">Source</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody" class="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm">
+              <tr>
+                <td colspan="7" class="py-8 text-center text-slate-400">No speed tests recorded yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+  
+  <!-- Share Summary Modal -->
+  <div id="share-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 dark:text-white">Share Test Summary</h3>
+        <button id="btn-close-share" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+          ✕
+        </button>
+      </div>
+      <pre id="share-text" class="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3.5 text-xs font-mono whitespace-pre-wrap text-slate-700 dark:text-slate-200"></pre>
+      <div class="flex items-center justify-end gap-2">
+        <span id="share-copied" class="text-xs font-medium text-emerald-600 dark:text-emerald-400 hidden">Copied to clipboard!</span>
+        <button id="btn-copy-share" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">
+          Copy Summary
+        </button>
+      </div>
+    </div>
+  </div>
+  
+  <script>
+    (() => {
+      // =========================================================================
+      // Constants & Storage Keys
+      // =========================================================================
+      const STORAGE_KEYS = {
+        THEME: 'pulsespeed_theme_v1',
+        HISTORY: 'pulsespeed_history_v1',
+        CUSTOM_URLS: 'pulsespeed_custom_urls_v1',
+      };
+      
+      const PRESETS = {
+        cloudflare: {
+          label: 'Cloudflare',
+          ping: 'https://speed.cloudflare.com/__down?bytes=1',
+          download: 'https://speed.cloudflare.com/__down',
+          upload: 'https://speed.cloudflare.com/__up',
+        },
+      };
+      
+      const GAUGE_MAX_MBPS = 1000;
+      const ARC_LENGTH = 377;
+      
+      // =========================================================================
+      // Application State
+      // =========================================================================
+      const state = {
+        running: false,
+        abortController: null,
+        scope: 'full', // full | download | upload | ping
+        streams: 4,
+        endpoint: 'cloudflare',
+        phase: 'Idle',
+        elapsed: 0,
+        peakMbps: 0,
+        sparkSamples: [],
+        metrics: {
+          ping: null,
+          jitter: null,
+          download: null,
+          upload: null,
+          loss: null,
+          sources: {
+            ping: '—',
+            download: '—',
+            upload: '—',
+          },
+        },
+        history: loadHistory(),
+      };
+      
+      // =========================================================================
+      // DOM References
+      // =========================================================================
+      const $ = (id) => document.getElementById(id);
+      const dom = {
+        btnTheme: $('btn-theme'),
+        iconSun: $('icon-sun'),
+        iconMoon: $('icon-moon'),
+        btnStart: $('btn-start'),
+        btnStartText: $('btn-start-text'),
+        btnStartRing: $('btn-start-ring'),
+        btnCancel: $('btn-cancel'),
+        btnShare: $('btn-share'),
+        shareModal: $('share-modal'),
+        btnCloseShare: $('btn-close-share'),
+        btnCopyShare: $('btn-copy-share'),
+        shareText: $('share-text'),
+        shareCopied: $('share-copied'),
+        btnToggleGuide: $('btn-toggle-guide'),
+        guidePanel: $('guide-panel'),
+        statusBanner: $('status-banner'),
+        statusText: $('status-text'),
+        statusDot: $('status-dot'),
+        phasePill: $('phase-pill'),
+        phaseDot: $('phase-dot'),
+        phaseLabel: $('phase-label'),
+        measurementBadge: $('measurement-badge'),
+        elapsedLabel: $('elapsed-label'),
+        gaugeArc: $('gauge-arc'),
+        gaugeValue: $('gauge-value'),
+        gaugeUnit: $('gauge-unit'),
+        peakReadout: $('peak-readout'),
+        sparkCanvas: $('sparkline-canvas'),
+        endpointPreset: $('endpoint-preset'),
+        customEndpoints: $('custom-endpoints'),
+        urlPing: $('url-ping'),
+        urlDownload: $('url-download'),
+        urlUpload: $('url-upload'),
+        envConn: $('env-conn'),
+        envPlatform: $('env-platform'),
+        metricPing: $('metric-ping'),
+        metricJitter: $('metric-jitter'),
+        metricDown: $('metric-down'),
+        metricUp: $('metric-up'),
+        metricLoss: $('metric-loss'),
+        metricPingSrc: $('metric-ping-src'),
+        metricDownSrc: $('metric-down-src'),
+        metricUpSrc: $('metric-up-src'),
+        metricStability: $('metric-stability'),
+        historyTbody: $('history-tbody'),
+        btnExportCsv: $('btn-export-csv'),
+        btnCopyJson: $('btn-copy-json'),
+        btnClearHistory: $('btn-clear-history'),
+      };
+      
+      // =========================================================================
+      // Theme Management (Light mode by default)
+      // =========================================================================
+      function initTheme() {
+        const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+        const isDark = saved === 'dark';
+        applyTheme(isDark);
+      }
+      
+      function applyTheme(isDark) {
+        document.documentElement.classList.toggle('dark', isDark);
+        dom.iconSun.classList.toggle('hidden', !isDark);
+        dom.iconMoon.classList.toggle('hidden', isDark);
+        localStorage.setItem(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
+        drawSparkline();
+      }
+      
+      dom.btnTheme.addEventListener('click', () => {
+        const currentlyDark = document.documentElement.classList.contains('dark');
+        applyTheme(!currentlyDark);
+      });
+      
+      // =========================================================================
+      // Environment Detection
+      // =========================================================================
+      function populateEnvironment() {
+        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        if (conn) {
+          const parts = [];
+          if (conn.effectiveType) parts.push(conn.effectiveType.toUpperCase());
+          if (typeof conn.downlink === 'number') parts.push(`~${conn.downlink}Mbps`);
+          dom.envConn.textContent = parts.join(' · ') || 'Available';
+        } else {
+          dom.envConn.textContent = 'Unavailable';
+        }
+        dom.envPlatform.textContent = navigator.platform || 'Browser';
+      }
+      
+      // =========================================================================
+      // LocalStorage Helpers
+      // =========================================================================
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.HISTORY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      }
+      
+      function saveHistory() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history.slice(0, 50)));
+        } catch {
+          // Ignore quota errors
+        }
+      }
+      
+      function loadCustomUrls() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.CUSTOM_URLS);
+          if (!raw) return;
+          const urls = JSON.parse(raw);
+          dom.urlPing.value = urls.ping || '';
+          dom.urlDownload.value = urls.download || '';
+          dom.urlUpload.value = urls.upload || '';
+        } catch {
+          // Ignore
+        }
+      }
+      
+      function saveCustomUrls() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.CUSTOM_URLS, JSON.stringify({
+            ping: dom.urlPing.value.trim(),
+            download: dom.urlDownload.value.trim(),
+            upload: dom.urlUpload.value.trim(),
+          }));
+        } catch {
+          // Ignore
+        }
+      }
+      
+      // =========================================================================
+      // UI Rendering Helpers
+      // =========================================================================
+      function setStatus(message, tone = 'info') {
+        dom.statusText.textContent = message;
+        const dotColors = {
+          info: 'bg-indigo-600 dark:bg-indigo-400',
+          warn: 'bg-amber-500',
+          ok: 'bg-emerald-500',
+          err: 'bg-rose-500',
+        };
+        dom.statusDot.className = `mt-1 sm:mt-0 h-2.5 w-2.5 rounded-full shrink-0 ${dotColors[tone] || dotColors.info}`;
+      }
+      
+      function setPhase(phase) {
+        state.phase = phase;
+        dom.phaseLabel.textContent = phase;
+        const styles = {
+          Idle: 'bg-slate-400',
+          Ping: 'bg-sky-500 animate-pulse',
+          Download: 'bg-indigo-600 animate-pulse',
+          Upload: 'bg-emerald-500 animate-pulse',
+          Complete: 'bg-emerald-600',
+          Cancelled: 'bg-rose-500',
+        };
+        dom.phaseDot.className = `h-2 w-2 rounded-full ${styles[phase] || 'bg-slate-400'}`;
+      }
+      
+      function setGauge(mbps, unit = 'Mbps') {
+        const safe = Math.max(0, Number(mbps) || 0);
+        const ratio = Math.min(1, safe / GAUGE_MAX_MBPS);
+        // Slightly non-linear visual curve so 50-300 Mbps feels responsive
+        const curved = Math.pow(ratio, 0.65);
+        dom.gaugeArc.style.strokeDashoffset = String(ARC_LENGTH * (1 - curved));
+        dom.gaugeValue.textContent = safe >= 100 ? safe.toFixed(0) : safe.toFixed(1);
+        dom.gaugeUnit.textContent = unit;
+        
+        if (safe > state.peakMbps && unit === 'Mbps') {
+          state.peakMbps = safe;
+          dom.peakReadout.textContent = `Peak: ${safe.toFixed(1)} Mbps`;
+        }
+      }
+      
+      function pushSparkSample(value, color = '#4f46e5') {
+        state.sparkSamples.push({ value: Math.max(0, value), color });
+        if (state.sparkSamples.length > 80) state.sparkSamples.shift();
+        drawSparkline();
+      }
+      
+      function drawSparkline() {
+        const canvas = dom.sparkCanvas;
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(1, Math.floor(rect.width * dpr));
+        const h = Math.max(1, Math.floor(rect.height * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        
+        const samples = state.sparkSamples;
+        if (samples.length < 2) return;
+        
+        const maxVal = Math.max(50, ...samples.map((s) => s.value));
+        const padX = 6 * dpr;
+        const padY = 8 * dpr;
+        const plotW = w - padX * 2;
+        const plotH = h - padY * 2;
+        
+        // Subtle baseline
+        ctx.strokeStyle = document.documentElement.classList.contains('dark') ? 'rgba(148,163,184,0.15)' : 'rgba(15,23,42,0.08)';
+        ctx.lineWidth = 1 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(padX, h - padY);
+        ctx.lineTo(w - padX, h - padY);
+        ctx.stroke();
+        
+        // Line
+        ctx.lineWidth = 2.2 * dpr;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        samples.forEach((s, i) => {
+          const x = padX + (i / (samples.length - 1)) * plotW;
+          const y = h - padY - (Math.min(s.value, maxVal) / maxVal) * plotH;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = samples[samples.length - 1].color || '#4f46e5';
+        ctx.stroke();
+      }
+      
+      function renderMetrics() {
+        const m = state.metrics;
+        dom.metricPing.textContent = m.ping !== null ? m.ping.toFixed(0) : '—';
+        dom.metricJitter.textContent = m.jitter !== null ? m.jitter.toFixed(1) : '—';
+        dom.metricDown.textContent = m.download !== null ? m.download.toFixed(1) : '—';
+        dom.metricUp.textContent = m.upload !== null ? m.upload.toFixed(1) : '—';
+        dom.metricLoss.textContent = m.loss !== null ? m.loss.toFixed(1) : '—';
+        
+        dom.metricPingSrc.textContent = m.sources.ping;
+        dom.metricDownSrc.textContent = m.sources.download;
+        dom.metricUpSrc.textContent = m.sources.upload;
+        
+        if (m.loss !== null) {
+          dom.metricStability.textContent = m.loss < 1 ? 'Excellent' : m.loss < 3 ? 'Good' : 'Fair';
+        }
+      }
+      
+      function renderHistory() {
+        if (!state.history.length) {
+          dom.historyTbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">No speed tests recorded yet.</td></tr>';
+          return;
+        }
+        dom.historyTbody.innerHTML = state.history.slice(0, 20).map((item) => {
+          const time = new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          const badgeClass = item.sourceType === 'Measured'
+            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+            : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300';
+          return `
+            <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+              <td class="py-3 px-4 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">${time}</td>
+              <td class="py-3 px-4 font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap">${escapeHtml(item.endpoint)}</td>
+              <td class="py-3 px-4 font-mono tabular-nums">${item.ping != null ? item.ping.toFixed(0) + ' ms' : '—'}</td>
+              <td class="py-3 px-4 font-mono tabular-nums">${item.jitter != null ? item.jitter.toFixed(1) + ' ms' : '—'}</td>
+              <td class="py-3 px-4 font-mono tabular-nums font-semibold text-indigo-600 dark:text-indigo-400">${item.download != null ? item.download.toFixed(1) : '—'}</td>
+              <td class="py-3 px-4 font-mono tabular-nums font-semibold text-emerald-600 dark:text-emerald-400">${item.upload != null ? item.upload.toFixed(1) : '—'}</td>
+              <td class="py-3 px-4 whitespace-nowrap">
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded-full ${badgeClass}">${escapeHtml(item.sourceType)}</span>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+      
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+        }[c]));
+      }
+      
+      // =========================================================================
+      // Controls Wiring
+      // =========================================================================
+      document.querySelectorAll('.scope-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (state.running) return;
+          state.scope = btn.dataset.scope;
+          document.querySelectorAll('.scope-btn').forEach((b) => {
+            const active = b === btn;
+            b.className = `scope-btn py-2 px-3 rounded-lg text-xs font-semibold transition ${
+              active
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`;
+          });
+        });
+      });
+      
+      document.querySelectorAll('.stream-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (state.running) return;
+          state.streams = Number(btn.dataset.streams) || 4;
+          document.querySelectorAll('.stream-btn').forEach((b) => {
+            const active = b === btn;
+            b.className = `stream-btn py-1.5 rounded-lg text-xs font-mono font-semibold transition ${
+              active
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`;
+          });
+        });
+      });
+      
+      dom.endpointPreset.addEventListener('change', () => {
+        state.endpoint = dom.endpointPreset.value;
+        dom.customEndpoints.classList.toggle('hidden', state.endpoint !== 'custom');
+        dom.badgeMode.textContent =
+          state.endpoint === 'simulated' ? 'Simulated' : state.endpoint === 'custom' ? 'Custom CORS' : 'Hybrid';
+      });
+      
+      [dom.urlPing, dom.urlDownload, dom.urlUpload].forEach((input) => {
+        input.addEventListener('change', saveCustomUrls);
+      });
+      
+      dom.btnToggleGuide.addEventListener('click', () => {
+        dom.guidePanel.classList.toggle('hidden');
+      });
+      
+      // =========================================================================
+      // Networking Probes (with AbortController & honest fallback)
+      // =========================================================================
+      function getUrls() {
+        if (state.endpoint === 'custom') {
+          return {
+            label: 'Custom',
+            ping: dom.urlPing.value.trim(),
+            download: dom.urlDownload.value.trim(),
+            upload: dom.urlUpload.value.trim(),
+          };
+        }
+        if (state.endpoint === 'cloudflare') {
+          return { label: 'Cloudflare', ...PRESETS.cloudflare };
+        }
+        return { label: 'Simulated', ping: '', download: '', upload: '' };
+      }
+      
+      function withCacheBust(url, extra = '') {
+        const sep = url.includes('?') ? '&' : '?';
+        return `${url}${sep}_cb=${Date.now()}_${Math.random().toString(36).slice(2, 7)}${extra}`;
+      }
+      
+      async function measurePing(url, signal) {
+        if (!url || state.endpoint === 'simulated') {
+          return simulatePing(signal);
+        }
+        const samples = [];
+        let failures = 0;
+        for (let i = 0; i < 8; i++) {
+          const t0 = performance.now();
+          try {
+            const res = await fetch(withCacheBust(url), {
+              method: 'GET',
+              cache: 'no-store',
+              mode: 'cors',
+              signal,
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            await res.arrayBuffer();
+            samples.push(performance.now() - t0);
+          } catch (err) {
+            if (err.name === 'AbortError') throw err;
+            failures++;
+          }
+          await sleep(60, signal);
+        }
+        if (samples.length < 3) {
+          const sim = await simulatePing(signal);
+          return { ...sim, source: 'Simulated (CORS fallback)' };
+        }
+        const minPing = Math.min(...samples);
+        const avgJitter = computeJitter(samples);
+        const loss = (failures / (samples.length + failures)) * 100;
+        return { ping: minPing, jitter: avgJitter, loss, source: 'Measured' };
+      }
+      
+      function computeJitter(samples) {
+        if (samples.length < 2) return 0;
+        let diffSum = 0;
+        for (let i = 1; i < samples.length; i++) {
+          diffSum += Math.abs(samples[i] - samples[i - 1]);
+        }
+        return diffSum / (samples.length - 1);
+      }
+      
+      async function measureDownload(url, signal) {
+        if (!url || state.endpoint === 'simulated') {
+          return simulateThroughput('download', signal);
+        }
+        const durationMs = 4500;
+        const start = performance.now();
+        let totalBytes = 0;
+        let anyRealChunk = false;
+        
+        const workers = Array.from({ length: state.streams }, async (_, idx) => {
+          while (performance.now() - start < durationMs) {
+            const chunkBytes = 8 * 1024 * 1024;
+            const target = withCacheBust(url, `&bytes=${chunkBytes}&w=${idx}`);
+            const res = await fetch(target, { cache: 'no-store', mode: 'cors', signal });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            if (res.body && typeof res.body.getReader === 'function') {
+              const reader = res.body.getReader();
+              while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                if (value) {
+                  totalBytes += value.byteLength;
+                  anyRealChunk = true;
+                }
+                if (performance.now() - start >= durationMs) break;
+              }
+            } else {
+              const buf = await res.arrayBuffer();
+              totalBytes += buf.byteLength;
+              anyRealChunk = true;
+            }
+          }
+        });
+        
+        // Live ticker
+        const ticker = setInterval(() => {
+          const elapsedSec = Math.max(0.1, (performance.now() - start) / 1000);
+          const mbps = (totalBytes * 8) / (elapsedSec * 1e6);
+          if (mbps > 0) {
+            setGauge(mbps, 'Mbps');
+            pushSparkSample(mbps, '#4f46e5');
+          }
+        }, 160);
+        
+        try {
+          await Promise.all(workers);
+        } catch (err) {
+          clearInterval(ticker);
+          if (err.name === 'AbortError') throw err;
+          if (!anyRealChunk) {
+            const sim = await simulateThroughput('download', signal);
+            return { ...sim, source: 'Simulated (CORS fallback)' };
+          }
+        }
+        clearInterval(ticker);
+        
+        const elapsedSec = Math.max(0.2, (performance.now() - start) / 1000);
+        const mbps = (totalBytes * 8) / (elapsedSec * 1e6);
+        if (!anyRealChunk || mbps <= 0.1) {
+          const sim = await simulateThroughput('download', signal);
+          return { ...sim, source: 'Simulated (CORS fallback)' };
+        }
+        return { mbps, source: 'Measured' };
+      }
+      
+      async function measureUpload(url, signal) {
+        if (!url || state.endpoint === 'simulated') {
+          return simulateThroughput('upload', signal);
+        }
+        const payload = new Uint8Array(2 * 1024 * 1024);
+        const durationMs = 3800;
+        const start = performance.now();
+        let sentBytes = 0;
+        let succeeded = 0;
+        
+        const workers = Array.from({ length: Math.min(state.streams, 4) }, async () => {
+          while (performance.now() - start < durationMs) {
+            const res = await fetch(withCacheBust(url), {
+              method: 'POST',
+              body: payload,
+              cache: 'no-store',
+              mode: 'cors',
+              signal,
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            sentBytes += payload.byteLength;
+            succeeded++;
+          }
+        });
+        
+        const ticker = setInterval(() => {
+          const elapsedSec = Math.max(0.1, (performance.now() - start) / 1000);
+          const mbps = (sentBytes * 8) / (elapsedSec * 1e6);
+          if (mbps > 0) {
+            setGauge(mbps, 'Mbps');
+            pushSparkSample(mbps, '#10b981');
+          }
+        }, 180);
+        
+        try {
+          await Promise.all(workers);
+        } catch (err) {
+          clearInterval(ticker);
+          if (err.name === 'AbortError') throw err;
+          if (succeeded === 0) {
+            const sim = await simulateThroughput('upload', signal);
+            return { ...sim, source: 'Simulated (CORS fallback)' };
+          }
+        }
+        clearInterval(ticker);
+        
+        const elapsedSec = Math.max(0.2, (performance.now() - start) / 1000);
+        const mbps = (sentBytes * 8) / (elapsedSec * 1e6);
+        if (succeeded === 0 || mbps <= 0.1) {
+          const sim = await simulateThroughput('upload', signal);
+          return { ...sim, source: 'Simulated (CORS fallback)' };
+        }
+        return { mbps, source: 'Measured' };
+      }
+      
+      // =========================================================================
+      // Deterministic Fallback Simulators
+      // =========================================================================
+      async function simulatePing(signal) {
+        const samples = [];
+        for (let i = 0; i < 6; i++) {
+          await sleep(110, signal);
+          const val = 18 + Math.sin(i * 1.3) * 4 + (Math.random() * 5);
+          samples.push(val);
+          setGauge(val, 'ms');
+        }
+        return {
+          ping: Math.min(...samples),
+          jitter: computeJitter(samples),
+          loss: 0.2,
+          source: 'Simulated',
+        };
+      }
+      
+      async function simulateThroughput(kind, signal) {
+        const base = kind === 'download' ? 240 + state.streams * 28 : 95 + state.streams * 12;
+        const color = kind === 'download' ? '#4f46e5' : '#10b981';
+        const steps = 22;
+        let sum = 0;
+        for (let i = 0; i < steps; i++) {
+          await sleep(140, signal);
+          const ramp = Math.min(1, (i + 1) / 5);
+          const ripple = Math.sin(i * 0.7) * 0.08 + (Math.random() - 0.5) * 0.1;
+          const cur = Math.max(5, base * ramp * (1 + ripple));
+          sum += cur;
+          setGauge(cur, 'Mbps');
+          pushSparkSample(cur, color);
+        }
+        return { mbps: sum / steps, source: 'Simulated' };
+      }
+      
+      function sleep(ms, signal) {
+        return new Promise((resolve, reject) => {
+          if (signal?.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+          const timer = setTimeout(resolve, ms);
+          signal?.addEventListener('abort', () => {
+            clearTimeout(timer);
+            reject(new DOMException('Aborted', 'AbortError'));
+          }, { once: true });
+        });
+      }
+      
+      // =========================================================================
+      // Test Runner Orchestration
+      // =========================================================================
+      async function runTest() {
+        if (state.running) return;
+        state.running = true;
+        state.abortController = new AbortController();
+        const signal = state.abortController.signal;
+        
+        state.peakMbps = 0;
+        state.sparkSamples = [];
+        state.elapsed = 0;
+        state.metrics = {
+          ping: null,
+          jitter: null,
+          download: null,
+          upload: null,
+          loss: null,
+          sources: { ping: '—', download: '—', upload: '—' },
+        };
+        renderMetrics();
+        drawSparkline();
+        
+        dom.btnStart.classList.add('hidden');
+        dom.btnCancel.classList.remove('hidden');
+        dom.btnStartRing.classList.remove('hidden');
+        dom.btnShare.disabled = true;
+        
+        const runStart = performance.now();
+        const clock = setInterval(() => {
+          state.elapsed = (performance.now() - runStart) / 1000;
+          dom.elapsedLabel.textContent = `${state.elapsed.toFixed(1)}s`;
+        }, 100);
+        
+        const urls = getUrls();
+        setStatus(`Running ${state.scope} test against ${urls.label} (${state.streams}x streams)...`, 'info');
+        
+        try {
+          if (state.scope === 'full' || state.scope === 'ping') {
+            setPhase('Ping');
+            const pingRes = await measurePing(urls.ping, signal);
+            state.metrics.ping = pingRes.ping;
+            state.metrics.jitter = pingRes.jitter;
+            state.metrics.loss = pingRes.loss;
+            state.metrics.sources.ping = pingRes.source;
+            renderMetrics();
+          }
+          
+          if (state.scope === 'full' || state.scope === 'download') {
+            setPhase('Download');
+            const dlRes = await measureDownload(urls.download, signal);
+            state.metrics.download = dlRes.mbps;
+            state.metrics.sources.download = dlRes.source;
+            renderMetrics();
+          }
+          
+          if (state.scope === 'full' || state.scope === 'upload') {
+            setPhase('Upload');
+            const ulRes = await measureUpload(urls.upload, signal);
+            state.metrics.upload = ulRes.mbps;
+            state.metrics.sources.upload = ulRes.source;
+            renderMetrics();
+          }
+          
+          setPhase('Complete');
+          const finalDisplay = state.metrics.download ?? state.metrics.upload ?? state.metrics.ping ?? 0;
+          setGauge(finalDisplay, state.scope === 'ping' ? 'ms' : 'Mbps');
+          
+          const allMeasured = [state.metrics.sources.ping, state.metrics.sources.download, state.metrics.sources.upload]
+            .filter((s) => s !== '—')
+            .every((s) => s === 'Measured');
+          const sourceType = allMeasured ? 'Measured' : 'Simulated / Fallback';
+          
+          dom.measurementBadge.textContent = sourceType;
+          dom.measurementBadge.className = allMeasured
+            ? 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+            : 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300';
+            
+          setStatus(
+            allMeasured
+              ? `Test complete using real CORS probes against ${urls.label}.`
+              : `Test complete (${sourceType}). Check "Self-hosting notes" if you need 100% live CORS probes.`,
+            allMeasured ? 'ok' : 'warn'
+          );
+          
+          state.history.unshift({
+            timestamp: Date.now(),
+            endpoint: urls.label,
+            ping: state.metrics.ping,
+            jitter: state.metrics.jitter,
+            download: state.metrics.download,
+            upload: state.metrics.upload,
+            loss: state.metrics.loss,
+            sourceType,
+          });
+          saveHistory();
+          renderHistory();
+          dom.btnShare.disabled = false;
+        } catch (err) {
+          if (err.name === 'AbortError') {
+            setPhase('Cancelled');
+            setStatus('Speed test cancelled.', 'warn');
+          } else {
+            setPhase('Idle');
+            setStatus(`Test encountered an error: ${err.message || 'Unknown error'}`, 'err');
+          }
+        } finally {
+          clearInterval(clock);
+          state.running = false;
+          dom.btnStart.classList.remove('hidden');
+          dom.btnCancel.classList.add('hidden');
+          dom.btnStartRing.classList.add('hidden');
+        }
+      }
+      
+      dom.btnStart.addEventListener('click', runTest);
+      dom.btnCancel.addEventListener('click', () => state.abortController?.abort());
+      
+      // =========================================================================
+      // Export, Copy & Share Modal
+      // =========================================================================
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+      
+      function copyToClipboard(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+      
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      
+      dom.btnExportCsv.addEventListener('click', () => {
+        if (!state.history.length) return;
+        const headers = ['timestamp', 'endpoint', 'ping_ms', 'jitter_ms', 'download_mbps', 'upload_mbps', 'loss_pct', 'source'];
+        const rows = state.history.map((r) => [
+          new Date(r.timestamp).toISOString(),
+          r.endpoint,
+          r.ping ?? '',
+          r.jitter ?? '',
+          r.download ?? '',
+          r.upload ?? '',
+          r.loss ?? '',
+          r.sourceType,
+        ].join(','));
+        downloadFile('pulsespeed-history.csv', [headers.join(','), ...rows].join('\n'), 'text/csv');
+      });
+      
+      dom.btnCopyJson.addEventListener('click', () => {
+        copyToClipboard(JSON.stringify(state.history, null, 2));
+        setStatus('History JSON copied to clipboard.', 'ok');
+      });
+      
+      dom.btnClearHistory.addEventListener('click', () => {
+        state.history = [];
+        saveHistory();
+        renderHistory();
+      });
+      
+      dom.btnShare.addEventListener('click', () => {
+        const latest = state.history[0];
+        if (!latest) return;
+        const lines = [
+          `PulseSpeed Result (${latest.endpoint} · ${latest.sourceType})`,
+          `Download: ${latest.download != null ? latest.download.toFixed(1) + ' Mbps' : '—'}`,
+          `Upload:   ${latest.upload != null ? latest.upload.toFixed(1) + ' Mbps' : '—'}`,
+          `Ping:     ${latest.ping != null ? latest.ping.toFixed(0) + ' ms' : '—'} (Jitter: ${latest.jitter != null ? latest.jitter.toFixed(1) + ' ms' : '—'})`,
+        ];
+        dom.shareText.textContent = lines.join('\n');
+        dom.shareCopied.classList.add('hidden');
+        dom.shareModal.classList.remove('hidden');
+        dom.shareModal.classList.add('flex');
+      });
+      
+      dom.btnCloseShare.addEventListener('click', () => {
+        dom.shareModal.classList.add('hidden');
+        dom.shareModal.classList.remove('flex');
+      });
+      
+      dom.btnCopyShare.addEventListener('click', () => {
+        copyToClipboard(dom.shareText.textContent);
+        dom.shareCopied.classList.remove('hidden');
+      });
+      
+      // =========================================================================
+      // Initialization
+      // =========================================================================
+      initTheme();
+      loadCustomUrls();
+      populateEnvironment();
+      renderMetrics();
+      renderHistory();
+      setGauge(0, 'Mbps');
+      window.addEventListener('resize', drawSparkline);
+    })();
+  </script>
+</body>
+</html>
