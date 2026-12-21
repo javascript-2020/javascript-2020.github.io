@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IP Lens — IP Lookup & Network Intelligence</title>
+  
+  <!-- Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            canvas: {
+              light: '#F8FAFC',
+              dark: '#0B1120',
+            },
+            surface: {
+              light: '#FFFFFF',
+              dark: '#111827',
+            },
+          },
+          boxShadow: {
+            card: '0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.04)',
+            'card-hover': '0 4px 12px -2px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04)',
+          },
+        },
+      },
+    };
+  </script>
+  
+  <style>
+    /* Smooth theme transitions */
+    html, body {
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    
+    /* Subtle dot grid backdrop */
+    .bg-grid {
+      background-image: radial-gradient(rgba(100, 116, 139, 0.14) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .dark .bg-grid {
+      background-image: radial-gradient(rgba(148, 163, 184, 0.1) 1px, transparent 1px);
+    }
+    
+    /* Skeleton shimmer animation */
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .skeleton {
+      background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite linear;
+      border-radius: 0.5rem;
+    }
+    .dark .skeleton {
+      background: linear-gradient(90deg, #1E293B 25%, #334155 50%, #1E293B 75%);
+      background-size: 200% 100%;
+    }
+    
+    /* Keyless dark mode filter for embedded Google Maps iframe */
+    .gmap-embed {
+      transition: filter 0.25s ease;
+    }
+    .dark .gmap-embed {
+      filter: invert(90%) hue-rotate(180deg) brightness(95%) contrast(92%);
+    }
+    
+    /* JSON Syntax Highlighting */
+    .json-key { color: #4F46E5; font-weight: 500; }
+    .dark .json-key { color: #818CF8; }
+    .json-string { color: #059669; }
+    .dark .json-string { color: #34D399; }
+    .json-number { color: #D97706; }
+    .dark .json-number { color: #FBBF24; }
+    .json-boolean { color: #2563EB; font-weight: 600; }
+    .dark .json-boolean { color: #60A5FA; }
+    .json-null { color: #64748B; font-style: italic; }
+    
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    .dark ::-webkit-scrollbar-thumb { background: #334155; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#F8FAFC] dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 font-sans antialiased bg-grid flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 backdrop-blur-md bg-[#F8FAFC]/85 dark:bg-[#0B1120]/85 border-b border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <!-- Logo & Branding -->
+      <button id="brandHomeBtn" class="flex items-center gap-2.5 group focus:outline-none">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shadow-sm group-hover:shadow-indigo-500/25 group-hover:scale-[1.03] transition-all">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+          </svg>
+        </div>
+        <div class="flex flex-col items-start leading-tight">
+          <span class="font-bold text-base tracking-tight text-slate-900 dark:text-white">IP Lens</span>
+          <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Network Intelligence</span>
+        </div>
+      </button>
+      
+      <!-- Header Actions -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Source indicator badge (visible on sm+) -->
+        <div id="sourceBadge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80">
+          <span id="sourceDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+          <span id="sourceText">Initializing…</span>
+        </div>
+        
+        <!-- My IP Button -->
+        <button id="myIpBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-500/60 hover:text-indigo-600 dark:hover:text-indigo-400 shadow-sm transition-all active:scale-[0.98]">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4" />
+          </svg>
+          <span>My IP</span>
+        </button>
+        
+        <!-- Theme Toggle -->
+        <button id="themeToggle" type="button" aria-label="Toggle dark mode" class="p-2 rounded-lg bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-500/60 hover:text-indigo-600 dark:hover:text-indigo-400 shadow-sm transition-all active:scale-[0.98]">
+          <!-- Sun icon (shown in dark mode) -->
+          <svg id="sunIcon" class="w-4 h-4 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <!-- Moon icon (shown in light mode) -->
+          <svg id="moonIcon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
+  
+    <!-- Hero Search Section -->
+    <section class="max-w-3xl mx-auto text-center space-y-4">
+      <div class="space-y-1.5">
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+          Inspect any IPv4 or IPv6 address
+        </h1>
+        <p class="text-sm sm:text-base text-slate-500 dark:text-slate-400">
+          Geolocation, ISP &amp; ASN ownership, reverse DNS records, and live threat signals.
+        </p>
+      </div>
+      
+      <!-- Search Form -->
+      <form id="searchForm" class="relative group" novalidate>
+        <div class="flex items-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700/90 shadow-sm focus-within:ring-2 focus-within:ring-indigo-500/25 focus-within:border-indigo-500 dark:focus-within:border-indigo-400 transition-all p-1.5 pl-4">
+          <svg class="w-5 h-5 text-slate-400 shrink-0 mr-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            id="ipInput"
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Enter IPv4 / IPv6 address (leave blank for your IP)…"
+            class="w-full bg-transparent text-sm sm:text-base font-mono text-slate-900 dark:text-white placeholder:font-sans placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none py-2"
+          />
+          <button
+            id="clearInputBtn"
+            type="button"
+            aria-label="Clear input"
+            class="hidden p-1.5 mr-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+          <button
+            id="lookupBtn"
+            type="submit"
+            class="shrink-0 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm shadow-sm transition-all active:scale-[0.98] disabled:opacity-60"
+          >
+            <span>Lookup</span>
+          </button>
+        </div>
+        <!-- Inline validation error -->
+        <p id="validationError" class="hidden mt-2 text-left text-xs font-medium text-rose-600 dark:text-rose-400 pl-2 flex items-center gap-1.5"></p>
+      </form>
+      
+      <!-- Example Quick Chips -->
+      <div class="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs">
+        <span class="text-slate-400 dark:text-slate-500 font-medium mr-1">Try:</span>
+        <button type="button" data-ip="1.1.1.1" class="example-chip px-2.5 py-1 rounded-full font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-600 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">1.1.1.1</button>
+        <button type="button" data-ip="8.8.8.8" class="example-chip px-2.5 py-1 rounded-full font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-600 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">8.8.8.8</button>
+        <button type="button" data-ip="9.9.9.9" class="example-chip px-2.5 py-1 rounded-full font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-600 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">9.9.9.9</button>
+        <button type="button" data-ip="2606:4700:4700::1111" class="example-chip px-2.5 py-1 rounded-full font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 text-slate-600 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">2606:4700:4700::1111</button>
+      </div>
+    </section>
+    
+    <!-- Error Banner (shown if primary & fallback fail) -->
+    <div id="errorBanner" class="hidden max-w-3xl mx-auto rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-3">
+        <div class="p-2 rounded-xl bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-sm font-semibold text-rose-900 dark:text-rose-200">Lookup failed</h3>
+          <p id="errorMessage" class="text-xs sm:text-sm text-rose-700 dark:text-rose-300/90 mt-0.5">Unable to reach remote IP services.</p>
+        </div>
+      </div>
+      <button id="retryBtn" type="button" class="shrink-0 px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition-colors">
+        Retry
+      </button>
+    </div>
+    
+    <!-- Loading Skeleton State -->
+    <div id="loadingSkeleton" class="hidden space-y-5">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-card space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-2.5 flex-1">
+            <div class="skeleton h-4 w-28"></div>
+            <div class="skeleton h-9 w-64 max-w-full"></div>
+            <div class="skeleton h-4 w-48"></div>
+          </div>
+          <div class="flex gap-2">
+            <div class="skeleton h-10 w-24"></div>
+            <div class="skeleton h-10 w-24"></div>
+          </div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-2 shadow-card">
+          <div class="skeleton h-[340px] w-full rounded-xl"></div>
+        </div>
+        <div class="lg:col-span-5 space-y-5">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-card space-y-3">
+            <div class="skeleton h-5 w-36"></div>
+            <div class="skeleton h-4 w-full"></div>
+            <div class="skeleton h-4 w-5/6"></div>
+            <div class="skeleton h-4 w-4/6"></div>
+            <div class="skeleton h-4 w-3/4"></div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-card space-y-3">
+            <div class="skeleton h-5 w-40"></div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="skeleton h-14 w-full"></div>
+              <div class="skeleton h-14 w-full"></div>
+              <div class="skeleton h-14 w-full"></div>
+              <div class="skeleton h-14 w-full"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Results Dashboard -->
+    <div id="resultsDashboard" class="hidden space-y-5">
+    
+      <!-- Hero Summary Card -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 sm:p-6 shadow-card">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="space-y-2 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="ipVersionBadge" class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold uppercase tracking-wide bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30">
+                IPv4
+              </span>
+              <span id="mobileSourceBadge" class="sm:hidden inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                Live
+              </span>
+              <span id="isOwnIpBadge" class="hidden inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/30">
+                Your Public IP
+              </span>
+            </div>
+            
+            <div class="flex items-center gap-3 flex-wrap">
+              <h2 id="heroIp" class="text-2xl sm:text-4xl font-mono font-semibold tracking-tight text-slate-900 dark:text-white break-all">
+                —
+              </h2>
+            </div>
+            
+            <p class="text-sm sm:text-base text-slate-600 dark:text-slate-300 flex items-center gap-2 flex-wrap">
+              <span id="heroFlag" class="text-xl leading-none" aria-hidden="true">🌐</span>
+              <span id="heroLocation" class="font-medium">—</span>
+              <span class="text-slate-300 dark:text-slate-600">•</span>
+              <span id="heroOrg" class="text-slate-500 dark:text-slate-400 truncate max-w-md">—</span>
+            </p>
+          </div>
+          
+          <!-- Action Buttons -->
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="copyIpBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-900 dark:bg-indigo-600 text-white hover:bg-slate-800 dark:hover:bg-indigo-500 shadow-sm transition-all active:scale-[0.98]">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span>Copy IP</span>
+            </button>
+            <button id="shareLinkBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-500/60 hover:text-indigo-600 dark:hover:text-indigo-400 shadow-sm transition-all active:scale-[0.98]">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+              </svg>
+              <span>Share</span>
+            </button>
+          </div>
+        </div>
+      </section>
+      
+      <!-- Bento Grid: Map + Location & Security -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      
+        <!-- Interactive Map Card -->
+        <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-card overflow-hidden flex flex-col">
+          <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Approximate Geolocation</h3>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="copyCoordsBtn" type="button" class="text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+                Copy Coords
+              </button>
+              <a id="openGmapsLink" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition-colors inline-flex items-center gap-1">
+                Google Maps
+                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                </svg>
+              </a>
+            </div>
+          </div>
+          <div class="relative flex-1 min-h-[320px] sm:min-h-[360px]">
+            <iframe
+              id="mapFrame"
+              title="Approximate IP Geolocation Map"
+              class="gmap-embed absolute inset-0 w-full h-full border-0 z-0"
+              loading="lazy"
+              allowfullscreen
+              referrerpolicy="no-referrer-when-downgrade"
+            ></iframe>
+            <div id="mapFallback" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 text-sm p-6 text-center z-10">
+              <svg class="w-8 h-8 mb-2 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+              </svg>
+              <span>No coordinates returned for this IP address.</span>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Right Column: Security & Location Details -->
+        <div class="lg:col-span-5 flex flex-col gap-5">
+        
+          <!-- Security & Threat Signals Card -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-card">
+            <div class="flex items-center justify-between mb-3.5">
+              <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                </svg>
+                <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Security &amp; Threat Signals</h3>
+              </div>
+              <span id="securityStatusBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                Checked
+              </span>
+            </div>
+            <div id="securityGrid" class="grid grid-cols-2 gap-2.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+          
+          <!-- Location & Geography Card -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-card flex-1">
+            <div class="flex items-center gap-2 mb-3.5">
+              <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Location &amp; Time</h3>
+            </div>
+            <dl id="locationList" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+              <!-- Populated by JS -->
+            </dl>
+          </div>
+          
+        </div>
+      </section>
+      
+      <!-- Network & ASN + Reverse DNS Row -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-card">
+          <div class="flex items-center gap-2 mb-3.5">
+            <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01" />
+            </svg>
+            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Network &amp; ASN</h3>
+          </div>
+          <dl id="networkList" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+            <!-- Populated by JS -->
+          </dl>
+        </div>
+        
+        <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-5 shadow-card flex flex-col">
+          <div class="flex items-center justify-between mb-3.5">
+            <div class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9" />
+              </svg>
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Reverse DNS / PTR Records</h3>
+            </div>
+            <span id="dnsCountBadge" class="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+          </div>
+          <div id="dnsRecordsContainer" class="flex-1 space-y-2 text-sm">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </section>
+      
+      <!-- Developer / Raw JSON Inspector -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-card overflow-hidden">
+        <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors" id="jsonToggleHeader">
+          <div class="flex items-center gap-2">
+            <svg id="jsonChevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+            <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+            </svg>
+            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Raw JSON Inspector</h3>
+            <span class="text-[11px] text-slate-400 dark:text-slate-500 hidden sm:inline">(combined response)</span>
+          </div>
+          <div class="flex items-center gap-2" id="jsonActions">
+            <button id="copyJsonBtn" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+              Copy JSON
+            </button>
+            <button id="downloadJsonBtn" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition-colors">
+              Download
+            </button>
+          </div>
+        </div>
+        <div id="jsonBody" class="hidden border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-[#0B1120] p-4 overflow-x-auto">
+          <pre id="jsonOutput" class="font-mono text-xs leading-relaxed text-slate-800 dark:text-slate-200"></pre>
+        </div>
+      </section>
+      
+    </div>
+    
+    <!-- Recent Lookups History -->
+    <section id="historySection" class="hidden pt-2">
+      <div class="flex items-center justify-between mb-2.5 px-1">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          Recent Lookups
+        </h3>
+        <button id="clearHistoryBtn" type="button" class="text-xs font-medium text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors">
+          Clear History
+        </button>
+      </div>
+      <div id="historyList" class="flex flex-wrap gap-2">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+    
+  </main>
+  
+  <!-- Footer -->
+  <footer class="border-t border-slate-200/70 dark:border-slate-800/70 mt-10 py-6 text-center text-xs text-slate-400 dark:text-slate-500">
+    <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>IP Lens · Client-side network intelligence utility</span>
+      <span>Powered by <span class="font-medium text-slate-600 dark:text-slate-400">api.ippriv.com</span> &amp; <span class="font-medium text-slate-600 dark:text-slate-400">ipdata.free</span> · Maps by Google Maps</span>
+    </div>
+  </footer>
+  
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+    <div class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-medium shadow-lg flex items-center gap-2">
+      <svg class="w-4 h-4 text-emerald-400 dark:text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toastMessage">Copied!</span>
+    </div>
+  </div>
+  
+  <script>
+    (function () {
+      'use strict';
+      
+      // ============================================================
+      // Configuration & State
+      // ============================================================
+      const STORAGE_KEYS = {
+        THEME: 'ip_lens_theme',
+        HISTORY: 'ip_lens_history_v1',
+      };
+      const MAX_HISTORY = 8;
+      
+      const state = {
+        currentIp: null,
+        ownIp: null,
+        lastCombinedData: null,
+        lastCoords: null,
+        activeTimezone: null,
+        clockInterval: null,
+        isDark: false,
+      };
+      
+      // DOM Elements
+      const el = {
+        html: document.documentElement,
+        themeToggle: document.getElementById('themeToggle'),
+        sunIcon: document.getElementById('sunIcon'),
+        moonIcon: document.getElementById('moonIcon'),
+        brandHomeBtn: document.getElementById('brandHomeBtn'),
+        myIpBtn: document.getElementById('myIpBtn'),
+        sourceDot: document.getElementById('sourceDot'),
+        sourceText: document.getElementById('sourceText'),
+        mobileSourceBadge: document.getElementById('mobileSourceBadge'),
+        searchForm: document.getElementById('searchForm'),
+        ipInput: document.getElementById('ipInput'),
+        clearInputBtn: document.getElementById('clearInputBtn'),
+        lookupBtn: document.getElementById('lookupBtn'),
+        validationError: document.getElementById('validationError'),
+        errorBanner: document.getElementById('errorBanner'),
+        errorMessage: document.getElementById('errorMessage'),
+        retryBtn: document.getElementById('retryBtn'),
+        loadingSkeleton: document.getElementById('loadingSkeleton'),
+        resultsDashboard: document.getElementById('resultsDashboard'),
+        heroIp: document.getElementById('heroIp'),
+        ipVersionBadge: document.getElementById('ipVersionBadge'),
+        isOwnIpBadge: document.getElementById('isOwnIpBadge'),
+        heroFlag: document.getElementById('heroFlag'),
+        heroLocation: document.getElementById('heroLocation'),
+        heroOrg: document.getElementById('heroOrg'),
+        copyIpBtn: document.getElementById('copyIpBtn'),
+        shareLinkBtn: document.getElementById('shareLinkBtn'),
+        copyCoordsBtn: document.getElementById('copyCoordsBtn'),
+        openGmapsLink: document.getElementById('openGmapsLink'),
+        mapFrame: document.getElementById('mapFrame'),
+        mapFallback: document.getElementById('mapFallback'),
+        securityStatusBadge: document.getElementById('securityStatusBadge'),
+        securityGrid: document.getElementById('securityGrid'),
+        locationList: document.getElementById('locationList'),
+        networkList: document.getElementById('networkList'),
+        dnsCountBadge: document.getElementById('dnsCountBadge'),
+        dnsRecordsContainer: document.getElementById('dnsRecordsContainer'),
+        jsonToggleHeader: document.getElementById('jsonToggleHeader'),
+        jsonChevron: document.getElementById('jsonChevron'),
+        jsonBody: document.getElementById('jsonBody'),
+        jsonOutput: document.getElementById('jsonOutput'),
+        copyJsonBtn: document.getElementById('copyJsonBtn'),
+        downloadJsonBtn: document.getElementById('downloadJsonBtn'),
+        historySection: document.getElementById('historySection'),
+        historyList: document.getElementById('historyList'),
+        clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+        toast: document.getElementById('toast'),
+        toastMessage: document.getElementById('toastMessage'),
+      };
+      
+      // ============================================================
+      // Theme Management (Light mode default)
+      // ============================================================
+      function initTheme() {
+        const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+        // Default strictly to light mode unless user explicitly saved 'dark'
+        const useDark = saved === 'dark';
+        applyTheme(useDark);
+      }
+      
+      function applyTheme(dark) {
+        state.isDark = dark;
+        el.html.classList.toggle('dark', dark);
+        el.html.classList.toggle('light', !dark);
+        el.sunIcon.classList.toggle('hidden', !dark);
+        el.moonIcon.classList.toggle('hidden', dark);
+        localStorage.setItem(STORAGE_KEYS.THEME, dark ? 'dark' : 'light');
+      }
+      
+      el.themeToggle.addEventListener('click', () => applyTheme(!state.isDark));
+      
+      // ============================================================
+      // Toast & Clipboard Utilities
+      // ============================================================
+      let toastTimer = null;
+      function showToast(message) {
+        el.toastMessage.textContent = message;
+        el.toast.classList.remove('opacity-0', 'translate-y-2');
+        el.toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.add('opacity-0', 'translate-y-2');
+          el.toast.classList.remove('opacity-100', 'translate-y-0');
+        }, 2200);
+      }
+      
+      function copyToClipboard(text, label = 'Copied to clipboard') {
+        if (!text) return;
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast(label);
+        } catch (err) {
+          showToast('Unable to copy');
+        }
+        document.body.removeChild(textarea);
+      }
+      
+      // ============================================================
+      // IP Validation
+      // ============================================================
+      function isValidIPv4(ip) {
+        const parts = ip.split('.');
+        if (parts.length !== 4) return false;
+        return parts.every((p) => {
+          if (!/^\d{1,3}$/.test(p)) return false;
+          if (p.length > 1 && p.startsWith('0')) return false;
+          const n = Number(p);
+          return n >= 0 && n <= 255;
+        });
+      }
+      
+      function isValidIPv6(ip) {
+        // Handle IPv6 with optional IPv4-mapped tail
+        const ipv6Regex = /^(([0-9a-fA-F]{1,4}:){7,7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:)|fe80:(:[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}|::(ffff(:0{1,4}){0,1}:){0,1}((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])|([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9])\.){3,3}(25[0-5]|(2[0-4]|1{0,1}[0-9]){0,1}[0-9]))$/;
+        return ipv6Regex.test(ip);
+      }
+      
+      function validateIp(ip) {
+        if (isValidIPv4(ip)) return 'IPv4';
+        if (isValidIPv6(ip)) return 'IPv6';
+        return null;
+      }
+      
+      // Country code -> Emoji Flag
+      function countryCodeToFlag(code) {
+        if (!code || typeof code !== 'string' || code.length !== 2) return '🌐';
+        const upper = code.toUpperCase();
+        return upper.replace(/./g, (char) => String.fromCodePoint(127397 + char.charCodeAt(0)));
+      }
+      
+      // ============================================================
+      // Remote API Integration with Timeout & Graceful Fallback
+      // ============================================================
+      async function fetchWithTimeout(url, timeoutMs = 8000) {
+        const controller = new AbortController();
+        const id = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const res = await fetch(url, { signal: controller.signal });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return await res.json();
+        } finally {
+          clearTimeout(id);
+        }
+      }
+      
+      function setSourceStatus(label, status = 'live') {
+        el.sourceText.textContent = label;
+        el.mobileSourceBadge.textContent = label;
+        el.sourceDot.className = 'w-1.5 h-1.5 rounded-full ' + (
+          status === 'live'
+            ? 'bg-emerald-500'
+            : status === 'fallback'
+              ? 'bg-amber-500'
+              : status === 'error'
+                ? 'bg-rose-500'
+                : 'bg-slate-400 animate-pulse'
+        );
+      }
+      
+      async function fetchCallerIp() {
+        // Primary: api.ippriv.com
+        try {
+          const data = await fetchWithTimeout('https://api.ippriv.com/api/ip', 6000);
+          if (data && data.ip) {
+            state.ownIp = data.ip;
+            return { ip: data.ip, source: 'ippriv.com' };
+          }
+        } catch (_) {
+          // Proceed to fallback
+        }
+        // Fallback: ipdata.free
+        const fallback = await fetchWithTimeout('https://ipdata.free/', 8000);
+        const ip = fallback && (fallback.ip || fallback.query);
+        if (!ip) throw new Error('Could not determine your public IP address.');
+        state.ownIp = ip;
+        return { ip, source: 'ipdata.free', prefetchedGeo: fallback };
+      }
+      
+      function normalizeGeo(raw, fallbackIp) {
+        const lat = parseFloat(raw.latitude ?? raw.lat ?? raw.loc?.split?.(',')?.[0]);
+        const lon = parseFloat(raw.longitude ?? raw.lon ?? raw.lng ?? raw.loc?.split?.(',')?.[1]);
+        return {
+          ip: raw.ip || raw.query || fallbackIp,
+          country: raw.country_name || raw.country || null,
+          countryCode: raw.country_code || raw.countryCode || raw.country_iso || null,
+          region: raw.region_name || raw.region || raw.regionName || raw.state || null,
+          city: raw.city || null,
+          postal: raw.postal || raw.zip || raw.postal_code || null,
+          latitude: Number.isFinite(lat) ? lat : null,
+          longitude: Number.isFinite(lon) ? lon : null,
+          timezone: (typeof raw.timezone === 'string' ? raw.timezone : raw.timezone?.id) || raw.time_zone?.name || null,
+          isp: raw.isp || raw.connection?.isp || raw.org || null,
+          org: raw.org || raw.organization || raw.connection?.org || raw.asname || null,
+          asn: raw.asn || raw.connection?.asn || raw.as || null,
+          hostname: raw.hostname || raw.reverse || null,
+        };
+      }
+      
+      function normalizeSecurity(sec, fallbackGeo) {
+        if (!sec && !fallbackGeo) return null;
+        const src = sec || {};
+        const pickBool = (...keys) => {
+          for (const k of keys) {
+            if (typeof src[k] === 'boolean') return src[k];
+          }
+          if (fallbackGeo?.threat) {
+            for (const k of keys) {
+              if (typeof fallbackGeo.threat[k] === 'boolean') return fallbackGeo.threat[k];
+            }
+          }
+          return null;
+        };
+        return {
+          isVpn: pickBool('is_vpn', 'vpn'),
+          isProxy: pickBool('is_proxy', 'proxy'),
+          isTor: pickBool('is_tor', 'tor'),
+          isHosting: pickBool('is_hosting', 'hosting', 'is_datacenter', 'datacenter'),
+          asn: src.asn || src.network?.asn || null,
+          org: src.org || src.organization || src.network?.org || null,
+        };
+      }
+      
+      function extractPtrRecords(dnsRaw, hostnameFallback) {
+        const records = [];
+        if (dnsRaw) {
+          if (Array.isArray(dnsRaw.ptr)) records.push(...dnsRaw.ptr);
+          else if (typeof dnsRaw.ptr === 'string') records.push(dnsRaw.ptr);
+          if (Array.isArray(dnsRaw.records)) {
+            dnsRaw.records.forEach((r) => {
+              if (typeof r === 'string') records.push(r);
+              else if (r?.value) records.push(r.value);
+              else if (r?.data) records.push(r.data);
+            });
+          }
+          if (dnsRaw.hostname && typeof dnsRaw.hostname === 'string') records.push(dnsRaw.hostname);
+          if (dnsRaw.reverse && typeof dnsRaw.reverse === 'string') records.push(dnsRaw.reverse);
+        }
+        if (hostnameFallback && typeof hostnameFallback === 'string') {
+          records.push(hostnameFallback);
+        }
+        return [...new Set(records.filter(Boolean))];
+      }
+      
+      // ============================================================
+      // Main Lookup Flow
+      // ============================================================
+      async function performLookup(targetIp, options = { updateUrl: true }) {
+        el.errorBanner.classList.add('hidden');
+        el.resultsDashboard.classList.add('hidden');
+        el.loadingSkeleton.classList.remove('hidden');
+        el.validationError.classList.add('hidden');
+        setSourceStatus('Fetching…', 'loading');
+        
+        let resolvedIp = targetIp;
+        let prefetchedFallbackGeo = null;
+        let sourceUsed = 'ippriv.com';
+        let isFallback = false;
+        
+        try {
+          // 1. Resolve caller IP if none provided
+          if (!resolvedIp) {
+            const caller = await fetchCallerIp();
+            resolvedIp = caller.ip;
+            if (caller.source === 'ipdata.free') {
+              sourceUsed = 'ipdata.free';
+              isFallback = true;
+              prefetchedFallbackGeo = caller.prefetchedGeo;
+            }
+          }
+          
+          state.currentIp = resolvedIp;
+          el.ipInput.value = resolvedIp;
+          el.clearInputBtn.classList.toggle('hidden', !resolvedIp);
+          
+          // 2. Fetch Geo (primary -> fallback) + DNS + Security in parallel
+          const geoPromise = (async () => {
+            try {
+              const g = await fetchWithTimeout(`https://api.ippriv.com/api/geo/${encodeURIComponent(resolvedIp)}`, 7000);
+              return { data: g, source: 'ippriv.com', fallback: false };
+            } catch (_) {
+              if (prefetchedFallbackGeo && (prefetchedFallbackGeo.ip === resolvedIp || prefetchedFallbackGeo.query === resolvedIp)) {
+                return { data: prefetchedFallbackGeo, source: 'ipdata.free', fallback: true };
+              }
+              const fb = await fetchWithTimeout(`https://ipdata.free/${encodeURIComponent(resolvedIp)}`, 8000);
+              return { data: fb, source: 'ipdata.free', fallback: true };
+            }
+          })();
+          
+          const dnsPromise = fetchWithTimeout(`https://api.ippriv.com/api/dns/${encodeURIComponent(resolvedIp)}`, 6000)
+            .catch(() => null);
+            
+          const securityPromise = fetchWithTimeout(`https://api.ippriv.com/api/security/${encodeURIComponent(resolvedIp)}`, 6000)
+            .catch(() => null);
+            
+          const [geoRes, dnsRaw, securityRaw] = await Promise.all([geoPromise, dnsPromise, securityPromise]);
+          
+          sourceUsed = geoRes.source;
+          isFallback = geoRes.fallback;
+          
+          const geo = normalizeGeo(geoRes.data, resolvedIp);
+          const security = normalizeSecurity(securityRaw, geoRes.data);
+          const ptrRecords = extractPtrRecords(dnsRaw, geo.hostname);
+          
+          // Fill missing ASN/Org from security if geo lacked them
+          if (!geo.asn && security?.asn) geo.asn = security.asn;
+          if (!geo.org && security?.org) geo.org = security.org;
+          
+          const combined = {
+            meta: {
+              ip: resolvedIp,
+              version: validateIp(resolvedIp) || 'IP',
+              source: sourceUsed,
+              timestamp: new Date().toISOString(),
+            },
+            geo: geoRes.data,
+            dns: dnsRaw || { status: 'unavailable' },
+            security: securityRaw || { status: 'unavailable' },
+          };
+          
+          state.lastCombinedData = combined;
+          
+          // Update URL hash for easy sharing
+          if (options.updateUrl) {
+            const newHash = `#ip=${encodeURIComponent(resolvedIp)}`;
+            if (window.location.hash !== newHash) {
+              history.replaceState(null, '', newHash);
+            }
+          }
+          
+          setSourceStatus(`${isFallback ? 'Fallback' : 'Live'} · ${sourceUsed}`, isFallback ? 'fallback' : 'live');
+          renderDashboard(resolvedIp, geo, security, ptrRecords, combined);
+          saveToHistory(resolvedIp, geo.city, geo.countryCode || geo.country);
+          
+          el.loadingSkeleton.classList.add('hidden');
+          el.resultsDashboard.classList.remove('hidden');
+        } catch (err) {
+          el.loadingSkeleton.classList.add('hidden');
+          setSourceStatus('Offline / Error', 'error');
+          el.errorMessage.textContent = err?.message || 'Unable to reach remote IP lookup services. Please check your connection or try again.';
+          el.errorBanner.classList.remove('hidden');
+        }
+      }
+      
+      // ============================================================
+      // Dashboard Rendering Helpers
+      // ============================================================
+      function startTimezoneClock(timezone) {
+        if (state.clockInterval) {
+          clearInterval(state.clockInterval);
+          state.clockInterval = null;
+        }
+        state.activeTimezone = timezone || null;
+        const clockEl = document.getElementById('liveLocalTime');
+        if (!clockEl) return;
+        if (!timezone) {
+          clockEl.textContent = 'Unavailable';
+          return;
+        }
+        
+        const updateClock = () => {
+          try {
+            const now = new Date();
+            const formatted = new Intl.DateTimeFormat('en-GB', {
+              timeZone: timezone,
+              weekday: 'short',
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+              hour12: false,
+            }).format(now);
+            clockEl.textContent = formatted;
+          } catch (_) {
+            clockEl.textContent = 'Unavailable';
+            if (state.clockInterval) {
+              clearInterval(state.clockInterval);
+              state.clockInterval = null;
+            }
+          }
+        };
+        
+        updateClock();
+        state.clockInterval = setInterval(updateClock, 1000);
+      }
+      
+      function renderKvRows(container, rows) {
+        container.innerHTML = rows.map(({ label, value, mono = false, id = '' }) => `
+          <div class="py-2.5 flex items-center justify-between gap-4">
+            <dt class="text-slate-500 dark:text-slate-400 shrink-0">${escapeHtml(label)}</dt>
+            <dd ${id ? `id="${escapeHtml(id)}"` : ''} class="text-right font-medium text-slate-900 dark:text-slate-100 break-all ${mono ? 'font-mono text-xs sm:text-sm' : ''}">${value}</dd>
+          </div>
+        `).join('');
+      }
+      
+      function renderSecuritySignals(security) {
+        const items = [
+          { label: 'VPN', value: security?.isVpn ?? null },
+          { label: 'Proxy', value: security?.isProxy ?? null },
+          { label: 'Tor Exit', value: security?.isTor ?? null },
+          { label: 'Hosting / DC', value: security?.isHosting ?? null },
+        ];
+        
+        const anyFlagged = items.some((i) => i.value === true);
+        const anyKnown = items.some((i) => typeof i.value === 'boolean');
+        
+        if (!anyKnown) {
+          el.securityStatusBadge.textContent = 'Unavailable';
+          el.securityStatusBadge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+        } else if (anyFlagged) {
+          el.securityStatusBadge.textContent = 'Flagged';
+          el.securityStatusBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-500/30';
+        } else {
+          el.securityStatusBadge.textContent = 'Clean';
+          el.securityStatusBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/30';
+        }
+        
+        el.securityGrid.innerHTML = items.map(({ label, value }) => {
+          let pillClass = 'bg-slate-50 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700/80 text-slate-600 dark:text-slate-300';
+          let dotClass = 'bg-slate-400';
+          let statusText = 'Unknown';
+          
+          if (value === true) {
+            pillClass = 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-800 dark:text-rose-200';
+            dotClass = 'bg-rose-500';
+            statusText = 'Detected';
+          } else if (value === false) {
+            pillClass = 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200/80 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-200';
+            dotClass = 'bg-emerald-500';
+            statusText = 'None';
+          }
+          
+          return `
+            <div class="rounded-xl border px-3 py-2.5 flex flex-col gap-1 ${pillClass}">
+              <span class="text-[11px] font-medium opacity-80">${escapeHtml(label)}</span>
+              <span class="inline-flex items-center gap-1.5 text-xs font-semibold">
+                <span class="w-1.5 h-1.5 rounded-full ${dotClass}"></span>
+                ${statusText}
+              </span>
+            </div>
+          `;
+        }).join('');
+      }
+      
+      function renderDnsRecords(ptrRecords) {
+        el.dnsCountBadge.textContent = String(ptrRecords.length);
+        if (ptrRecords.length === 0) {
+          el.dnsRecordsContainer.innerHTML = `
+            <div class="h-full min-h-[84px] rounded-xl border border-dashed border-slate-200 dark:border-slate-700 flex items-center justify-center p-4 text-center text-xs text-slate-400 dark:text-slate-500">
+              No reverse DNS (PTR) records found for this IP.
+            </div>
+          `;
+          return;
+        }
+        
+        el.dnsRecordsContainer.innerHTML = ptrRecords.map((record) => `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70">
+            <span class="font-mono text-xs text-slate-800 dark:text-slate-200 break-all">${escapeHtml(record)}</span>
+            <button type="button" data-copy="${escapeHtml(record)}" class="dns-copy-btn shrink-0 text-[11px] font-medium px-2 py-1 rounded-md text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-white dark:hover:bg-slate-700 transition-colors">
+              Copy
+            </button>
+          </div>
+        `).join('');
+        
+        el.dnsRecordsContainer.querySelectorAll('.dns-copy-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            copyToClipboard(btn.getAttribute('data-copy'), 'PTR record copied');
+          });
+        });
+      }
+      
+      function renderDashboard(ip, geo, security, ptrRecords, combined) {
+        const version = validateIp(ip) || 'IP';
+        const isOwn = Boolean(state.ownIp && state.ownIp === ip);
+        
+        // Hero card
+        el.heroIp.textContent = ip;
+        el.ipVersionBadge.textContent = version;
+        el.isOwnIpBadge.classList.toggle('hidden', !isOwn);
+        el.heroFlag.textContent = countryCodeToFlag(geo.countryCode);
+        
+        const locationParts = [geo.city, geo.region, geo.country].filter(Boolean);
+        el.heroLocation.textContent = locationParts.length ? locationParts.join(', ') : 'Unknown Location';
+        el.heroOrg.textContent = geo.org || geo.isp || 'Unknown Organization';
+        
+        // Map (keyless Google Maps embed)
+        renderMap(geo);
+        
+        // Security badges
+        renderSecuritySignals(security);
+        
+        // Location & Time details
+        const coordsText = geo.latitude !== null && geo.longitude !== null
+          ? `${geo.latitude.toFixed(4)}, ${geo.longitude.toFixed(4)}`
+          : 'Unavailable';
+          
+        renderKvRows(el.locationList, [
+          { label: 'Country', value: escapeHtml(geo.country ? `${geo.country}${geo.countryCode ? ` (${geo.countryCode})` : ''}` : '—') },
+          { label: 'Region / City', value: escapeHtml([geo.region, geo.city].filter(Boolean).join(', ') || '—') },
+          { label: 'Postal Code', value: escapeHtml(geo.postal || '—'), mono: true },
+          { label: 'Coordinates', value: escapeHtml(coordsText), mono: true },
+          { label: 'Timezone', value: escapeHtml(geo.timezone || '—'), mono: true },
+          { label: 'Local Time', value: '—', mono: true, id: 'liveLocalTime' },
+        ]);
+        startTimezoneClock(geo.timezone);
+        
+        // Network & ASN details
+        renderKvRows(el.networkList, [
+          { label: 'ISP', value: escapeHtml(geo.isp || '—') },
+          { label: 'Organization', value: escapeHtml(geo.org || '—') },
+          { label: 'ASN', value: escapeHtml(geo.asn ? String(geo.asn) : '—'), mono: true },
+          { label: 'Hostname', value: escapeHtml(geo.hostname || ptrRecords[0] || '—'), mono: true },
+          { label: 'IP Version', value: escapeHtml(version), mono: true },
+        ]);
+        
+        // Reverse DNS / PTR Records
+        renderDnsRecords(ptrRecords);
+        
+        // Raw JSON Inspector
+        el.jsonOutput.innerHTML = syntaxHighlightJson(combined);
+      }
+      
+      // ============================================================
+      // Embedded Google Maps (Keyless iframe)
+      // ============================================================
+      function renderMap(geo) {
+        const hasCoords = geo.latitude !== null && geo.longitude !== null;
+        state.lastCoords = hasCoords ? { lat: geo.latitude, lon: geo.longitude } : null;
+        el.mapFallback.classList.toggle('hidden', hasCoords);
+        el.mapFrame.classList.toggle('hidden', !hasCoords);
+        el.openGmapsLink.classList.toggle('pointer-events-none', !hasCoords);
+        el.openGmapsLink.classList.toggle('opacity-50', !hasCoords);
+        el.copyCoordsBtn.disabled = !hasCoords;
+        
+        if (!hasCoords) {
+          el.mapFrame.removeAttribute('src');
+          return;
+        }
+        
+        const lat = geo.latitude;
+        const lng = geo.longitude;
+        el.openGmapsLink.href = `https://www.google.com/maps?q=${lat},${lng}`;
+        el.mapFrame.title = `Map showing approximate location for ${geo.city || geo.country || geo.ip || 'IP'} (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+        el.mapFrame.src = `https://maps.google.com/maps?q=${lat},${lng}&t=m&z=12&ie=UTF8&iwloc=B&output=embed`;
+      }
+      
+      // ============================================================
+      // JSON Syntax Highlighting & Escape Helper
+      // ============================================================
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+      
+      function syntaxHighlightJson(obj) {
+        const json = JSON.stringify(obj, null, 2);
+        const escaped = escapeHtml(json);
+        return escaped.replace(
+          /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+          (match) => {
+            let cls = 'json-number';
+            if (/^"/.test(match)) {
+              cls = /:$/.test(match) ? 'json-key' : 'json-string';
+            } else if (/true|false/.test(match)) {
+              cls = 'json-boolean';
+            } else if (/null/.test(match)) {
+              cls = 'json-null';
+            }
+            return `<span class="${cls}">${match}</span>`;
+          }
+        );
+      }
+      
+      // ============================================================
+      // Recent Lookups History (localStorage)
+      // ============================================================
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.HISTORY);
+          return raw ? JSON.parse(raw) : [];
+        } catch (_) {
+          return [];
+        }
+      }
+      
+      function saveToHistory(ip, city, countryCode) {
+        let history = loadHistory().filter((item) => item.ip !== ip);
+        history.unshift({
+          ip,
+          label: [city, countryCode].filter(Boolean).join(', ') || 'Unknown',
+        });
+        history = history.slice(0, MAX_HISTORY);
+        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(history));
+        renderHistory();
+      }
+      
+      function renderHistory() {
+        const history = loadHistory();
+        el.historySection.classList.toggle('hidden', history.length === 0);
+        el.historyList.innerHTML = history.map((item) => `
+          <button type="button" data-ip="${escapeHtml(item.ip)}" class="history-chip inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500/60 shadow-sm transition-all text-left">
+            <span class="font-mono text-xs font-medium text-slate-800 dark:text-slate-200">${escapeHtml(item.ip)}</span>
+            <span class="text-[11px] text-slate-400 dark:text-slate-500">${escapeHtml(item.label)}</span>
+          </button>
+        `).join('');
+        
+        el.historyList.querySelectorAll('.history-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const ip = btn.getAttribute('data-ip');
+            performLookup(ip);
+          });
+        });
+      }
+      
+      // ============================================================
+      // Event Listeners
+      // ============================================================
+      el.ipInput.addEventListener('input', () => {
+        el.clearInputBtn.classList.toggle('hidden', !el.ipInput.value);
+        el.validationError.classList.add('hidden');
+      });
+      
+      el.clearInputBtn.addEventListener('click', () => {
+        el.ipInput.value = '';
+        el.clearInputBtn.classList.add('hidden');
+        el.validationError.classList.add('hidden');
+        el.ipInput.focus();
+      });
+      
+      el.searchForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const raw = el.ipInput.value.trim();
+        if (!raw) {
+          performLookup(null);
+          return;
+        }
+        if (!validateIp(raw)) {
+          el.validationError.textContent = 'Please enter a valid IPv4 (e.g. 1.1.1.1) or IPv6 address (e.g. 2606:4700:4700::1111).';
+          el.validationError.classList.remove('hidden');
+          el.ipInput.focus();
+          return;
+        }
+        performLookup(raw);
+      });
+      
+      document.querySelectorAll('.example-chip').forEach((btn) => {
+        btn.addEventListener('click', () => performLookup(btn.getAttribute('data-ip')));
+      });
+      
+      el.myIpBtn.addEventListener('click', () => performLookup(null));
+      el.brandHomeBtn.addEventListener('click', () => performLookup(null));
+      el.retryBtn.addEventListener('click', () => performLookup(state.currentIp));
+      
+      el.copyIpBtn.addEventListener('click', () => {
+        copyToClipboard(state.currentIp, 'IP address copied');
+      });
+      
+      el.shareLinkBtn.addEventListener('click', () => {
+        if (!state.currentIp) return;
+        const url = `${window.location.origin}${window.location.pathname}#ip=${encodeURIComponent(state.currentIp)}`;
+        copyToClipboard(url, 'Share link copied');
+      });
+      
+      el.copyCoordsBtn.addEventListener('click', () => {
+        if (!state.lastCoords) return;
+        copyToClipboard(`${state.lastCoords.lat}, ${state.lastCoords.lon}`, 'Coordinates copied');
+      });
+      
+      // JSON inspector collapse toggle
+      el.jsonToggleHeader.addEventListener('click', (e) => {
+        if (e.target.closest('#jsonActions')) return;
+        const isHidden = el.jsonBody.classList.toggle('hidden');
+        el.jsonChevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(90deg)';
+      });
+      
+      el.copyJsonBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!state.lastCombinedData) return;
+        copyToClipboard(JSON.stringify(state.lastCombinedData, null, 2), 'JSON copied');
+      });
+      
+      el.downloadJsonBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!state.lastCombinedData) return;
+        const blob = new Blob([JSON.stringify(state.lastCombinedData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ip-lens-${(state.currentIp || 'lookup').replace(/[:]/g, '-')}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('JSON downloaded');
+      });
+      
+      el.clearHistoryBtn.addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEYS.HISTORY);
+        renderHistory();
+        showToast('History cleared');
+      });
+      
+      // ============================================================
+      // Boot Sequence
+      // ============================================================
+      function init() {
+        initTheme();
+        renderHistory();
+        
+        // Check URL hash (#ip=...) or query (?ip=...) for shared links
+        const hashMatch = window.location.hash.match(/ip=([^&]+)/);
+        const queryIp = new URLSearchParams(window.location.search).get('ip');
+        const initialIp = hashMatch ? decodeURIComponent(hashMatch[1]) : queryIp;
+        
+        if (initialIp && validateIp(initialIp)) {
+          performLookup(initialIp, { updateUrl: false });
+        } else {
+          performLookup(null);
+        }
+      }
+      
+      init();
+    })();
+  </script>
+</body>
+</html>
