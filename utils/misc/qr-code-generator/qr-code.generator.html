@@ -1,0 +1,836 @@
+
+
+
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR Studio — Free, Private Browser-Based QR Code Generator</title>
+  
+  <meta name="title" content="QR Studio — Free, Private Browser-Based QR Code Generator" />
+  <meta name="description" content="Create custom QR codes for URLs, Wi-Fi, email, and vCards instantly in your browser. 100% private, customizable colors and error correction, with free PNG and SVG export.">
+  <meta name="keywords" content="qr code generator, free qr code, browser qr generator, offline qr code, wifi qr code, vcard qr code, svg qr code, png qr code, private qr generator">
+  
+  <!-- Open Graph / Social Sharing (Facebook, LinkedIn, Discord) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="QR Studio — Free, Private Browser-Based QR Code Generator" />
+  <meta property="og:description" content="Generate custom QR codes for links, Wi-Fi, emails, and vCards entirely in your browser. No tracking, custom colors, instant PNG & SVG downloads." />
+  
+  <!-- Twitter / X -->
+  <meta property="twitter:card" content="summary_large_image" />
+  <meta property="twitter:title" content="QR Studio — Free, Private Browser-Based QR Code Generator" />
+  <meta property="twitter:description" content="Generate custom QR codes for links, Wi-Fi, emails, and vCards entirely in your browser. No tracking, custom colors, instant PNG & SVG downloads." />
+  
+  
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          boxShadow: {
+            soft: '0 8px 30px rgba(0, 0, 0, 0.06)',
+            'soft-dark': '0 8px 30px rgba(0, 0, 0, 0.35)',
+          },
+        },
+      },
+    };
+  </script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Pure client-side QR Code Generator library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-300 selection:bg-indigo-500/20 selection:text-indigo-700 dark:selection:text-indigo-300">
+
+  <!-- Background subtle decorative gradient -->
+  <div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+    <div class="absolute -top-40 -right-40 h-96 w-96 rounded-full bg-indigo-400/15 dark:bg-indigo-600/15 blur-3xl"></div>
+    <div class="absolute -bottom-40 -left-40 h-96 w-96 rounded-full bg-emerald-400/15 dark:bg-emerald-600/10 blur-3xl"></div>
+  </div>
+  
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="h-9 w-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/25">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            <path d="M14 14h3v3h-3z"></path>
+            <path d="M20 14h1v1"></path>
+            <path d="M14 20h1v1"></path>
+            <path d="M17 17h4v4h-4z"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-none">QR Studio</h1>
+          <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">100% local &amp; private in your browser</p>
+        </div>
+      </div>
+      
+      <div class="flex items-center gap-2 sm:gap-3">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          Zero Uploads
+        </span>
+        <!-- Theme Toggle Button -->
+        <button id="themeToggle" type="button" aria-label="Toggle dark mode"
+          class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-all active:scale-95">
+          <!-- Sun Icon (shown in dark mode) -->
+          <svg id="sunIcon" class="w-4 h-4 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <!-- Moon Icon (shown in light mode) -->
+          <svg id="moonIcon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  
+  <!-- Main Workspace -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+    
+      <!-- Left Column: Inputs & Customization Controls -->
+      <div class="lg:col-span-7 space-y-6">
+      
+        <!-- Card 1: Content Input -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-soft dark:shadow-soft-dark overflow-hidden">
+          <!-- Input Type Tabs -->
+          <div class="p-2 bg-slate-100/70 dark:bg-slate-950/50 border-b border-slate-200/80 dark:border-slate-800 overflow-x-auto">
+            <div class="grid grid-cols-4 gap-1.5 min-w-[320px]" role="tablist" aria-label="QR Code Content Types">
+              <button type="button" data-tab="url" class="tab-btn flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm">
+                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                </svg>
+                <span>URL / Text</span>
+              </button>
+              <button type="button" data-tab="wifi" class="tab-btn flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/50">
+                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" />
+                </svg>
+                <span>Wi-Fi</span>
+              </button>
+              <button type="button" data-tab="email" class="tab-btn flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/50">
+                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+                <span>Email</span>
+              </button>
+              <button type="button" data-tab="vcard" class="tab-btn flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/50">
+                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+                <span>vCard</span>
+              </button>
+            </div>
+          </div>
+          
+          <!-- Tab Panels -->
+          <div class="p-5 sm:p-6">
+            <!-- URL / Text Panel -->
+            <div id="panel-url" class="tab-panel space-y-3">
+              <div class="flex items-center justify-between">
+                <label for="inputUrl" class="text-sm font-medium text-slate-700 dark:text-slate-300">Website URL or Plain Text</label>
+                <span id="charCount" class="text-xs text-slate-400">23 chars</span>
+              </div>
+              <textarea id="inputUrl" rows="3" placeholder="https://example.com or type any text..."
+                class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-4 py-3 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all resize-y">https://example.com</textarea>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Tip: Include <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px]">https://</code> for automatic link detection on mobile cameras.</p>
+            </div>
+            
+            <!-- Wi-Fi Panel -->
+            <div id="panel-wifi" class="tab-panel hidden space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="wifiSsid" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Network Name (SSID)</label>
+                  <input id="wifiSsid" type="text" placeholder="MyHomeWiFi" value="MyStudioWiFi"
+                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all" />
+                </div>
+                <div>
+                  <label for="wifiEncryption" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Encryption Type</label>
+                  <select id="wifiEncryption"
+                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all">
+                    <option value="WPA" selected>WPA / WPA2 / WPA3</option>
+                    <option value="WEP">WEP</option>
+                    <option value="nopass">None (Open)</option>
+                  </select>
+                </div>
+              </div>
+              <div id="wifiPasswordWrap">
+                <label for="wifiPassword" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Password</label>
+                <input id="wifiPassword" type="text" placeholder="Enter Wi-Fi password" value="SuperSecret2026"
+                  class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all" />
+              </div>
+              <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                <input id="wifiHidden" type="checkbox" class="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500" />
+                <span class="text-sm text-slate-600 dark:text-slate-400">Hidden network (SSID not broadcast)</span>
+              </label>
+            </div>
+            
+            <!-- Email Panel -->
+            <div id="panel-email" class="tab-panel hidden space-y-4">
+              <div>
+                <label for="emailTo" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Recipient Email</label>
+                <input id="emailTo" type="email" placeholder="hello@example.com" value="hello@example.com"
+                  class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all" />
+              </div>
+              <div>
+                <label for="emailSubject" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Subject</label>
+                <input id="emailSubject" type="text" placeholder="Quick question" value="Hello from QR Studio"
+                  class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all" />
+              </div>
+              <div>
+                <label for="emailBody" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Message Body</label>
+                <textarea id="emailBody" rows="2" placeholder="Write a pre-filled message..."
+                  class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all resize-y"></textarea>
+              </div>
+            </div>
+            
+            <!-- vCard Panel -->
+            <div id="panel-vcard" class="tab-panel hidden space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="vcardFirst" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">First Name</label>
+                  <input id="vcardFirst" type="text" placeholder="Alex" value="Alex"
+                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all" />
+                </div>
+                <div>
+                  <label for="vcardLast" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Last Name</label>
+                  <input id="vcardLast" type="text" placeholder="Rivera" value="Rivera"
+                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all" />
+                </div>
+                <div>
+                  <label for="vcardPhone" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Phone</label>
+                  <input id="vcardPhone" type="tel" placeholder="+44 7700 900077" value="+44 7700 900077"
+                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all" />
+                </div>
+                <div>
+                  <label for="vcardEmail" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Email</label>
+                  <input id="vcardEmail" type="email" placeholder="alex@example.com" value="alex@example.com"
+                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label for="vcardOrg" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Company / Organization</label>
+                  <input id="vcardOrg" type="text" placeholder="Studio North"
+                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+        
+        <!-- Card 2: Style & Customization -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-soft dark:shadow-soft-dark p-5 sm:p-6 space-y-6">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Customize Style</h2>
+            <button id="swapColorsBtn" type="button"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all active:scale-95">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+              </svg>
+              Swap Colors
+            </button>
+          </div>
+          
+          <!-- Color Pickers -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-950/40 flex items-center gap-3">
+              <input id="fgColor" type="color" value="#0f172a" class="h-10 w-10 rounded-lg cursor-pointer border-0 bg-transparent p-0" />
+              <div class="flex-1 min-w-0">
+                <label for="fgHex" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Foreground</label>
+                <input id="fgHex" type="text" value="#0F172A" maxlength="7"
+                  class="w-full bg-transparent text-sm font-mono font-semibold text-slate-900 dark:text-slate-100 focus:outline-none uppercase" />
+              </div>
+            </div>
+            <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-950/40 flex items-center gap-3">
+              <input id="bgColor" type="color" value="#ffffff" class="h-10 w-10 rounded-lg cursor-pointer border-0 bg-transparent p-0" />
+              <div class="flex-1 min-w-0">
+                <label for="bgHex" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Background</label>
+                <input id="bgHex" type="text" value="#FFFFFF" maxlength="7"
+                  class="w-full bg-transparent text-sm font-mono font-semibold text-slate-900 dark:text-slate-100 focus:outline-none uppercase" />
+              </div>
+            </div>
+          </div>
+          
+          <!-- Quick Palette Presets -->
+          <div>
+            <p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2.5">Quick Palettes</p>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-fg="#0f172a" data-bg="#ffffff" class="palette-btn inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 bg-white dark:bg-slate-800 transition-all active:scale-95">
+                <span class="h-3.5 w-3.5 rounded-full border border-slate-300" style="background: linear-gradient(135deg, #0f172a 50%, #ffffff 50%);"></span>
+                Classic
+              </button>
+              <button type="button" data-fg="#4f46e5" data-bg="#eef2ff" class="palette-btn inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 bg-white dark:bg-slate-800 transition-all active:scale-95">
+                <span class="h-3.5 w-3.5 rounded-full border border-slate-300" style="background: linear-gradient(135deg, #4f46e5 50%, #eef2ff 50%);"></span>
+                Indigo
+              </button>
+              <button type="button" data-fg="#059669" data-bg="#ecfdf5" class="palette-btn inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 bg-white dark:bg-slate-800 transition-all active:scale-95">
+                <span class="h-3.5 w-3.5 rounded-full border border-slate-300" style="background: linear-gradient(135deg, #059669 50%, #ecfdf5 50%);"></span>
+                Emerald
+              </button>
+              <button type="button" data-fg="#c2410c" data-bg="#fff7ed" class="palette-btn inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 bg-white dark:bg-slate-800 transition-all active:scale-95">
+                <span class="h-3.5 w-3.5 rounded-full border border-slate-300" style="background: linear-gradient(135deg, #c2410c 50%, #fff7ed 50%);"></span>
+                Sunset
+              </button>
+              <button type="button" data-fg="#f8fafc" data-bg="#0f172a" class="palette-btn inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 bg-white dark:bg-slate-800 transition-all active:scale-95">
+                <span class="h-3.5 w-3.5 rounded-full border border-slate-500" style="background: linear-gradient(135deg, #f8fafc 50%, #0f172a 50%);"></span>
+                Dark Inverted
+              </button>
+            </div>
+          </div>
+          
+          <!-- Sliders: Size & Margin -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-1">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label for="sizeSlider" class="text-sm font-medium text-slate-700 dark:text-slate-300">Export Size</label>
+                <span id="sizeValue" class="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">512px</span>
+              </div>
+              <input id="sizeSlider" type="range" min="128" max="1024" step="32" value="512"
+                class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
+              <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+                <span>128px</span>
+                <span>1024px</span>
+              </div>
+            </div>
+            
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label for="marginSlider" class="text-sm font-medium text-slate-700 dark:text-slate-300">Quiet Zone Margin</label>
+                <span id="marginValue" class="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">4</span>
+              </div>
+              <input id="marginSlider" type="range" min="0" max="10" step="1" value="4"
+                class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
+              <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+                <span>0 (None)</span>
+                <span>10 (Wide)</span>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Error Correction Level -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-sm font-medium text-slate-700 dark:text-slate-300">Error Correction Level</label>
+              <span id="eccDesc" class="text-xs text-slate-500 dark:text-slate-400">Medium — ~15% recovery</span>
+            </div>
+            <div class="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Error correction level">
+              <button type="button" data-ecc="L" class="ecc-btn py-2.5 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all">L (7%)</button>
+              <button type="button" data-ecc="M" class="ecc-btn py-2.5 rounded-xl text-sm font-semibold border border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 transition-all">M (15%)</button>
+              <button type="button" data-ecc="Q" class="ecc-btn py-2.5 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all">Q (25%)</button>
+              <button type="button" data-ecc="H" class="ecc-btn py-2.5 rounded-xl text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all">H (30%)</button>
+            </div>
+          </div>
+        </section>
+      </div>
+      
+      <!-- Right Column: Sticky Live Preview & Export -->
+      <div class="lg:col-span-5 lg:sticky lg:top-24">
+        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-soft dark:shadow-soft-dark p-5 sm:p-6 flex flex-col items-center">
+          <div class="w-full flex items-center justify-between mb-4">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Live Preview</h2>
+            <span id="qrMetaBadge" class="text-xs font-mono text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-full">512 × 512</span>
+          </div>
+          
+          <!-- QR Preview Frame -->
+          <div class="w-full aspect-square max-w-[340px] rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-950/60 p-4 flex items-center justify-center relative overflow-hidden">
+            <canvas id="qrCanvas" class="w-full h-full object-contain rounded-xl shadow-sm transition-all duration-200"></canvas>
+            <!-- Empty state overlay -->
+            <div id="emptyState" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-slate-50/95 dark:bg-slate-950/95">
+              <svg class="w-10 h-10 text-slate-300 dark:text-slate-700 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
+              </svg>
+              <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Enter content to generate your QR code</p>
+            </div>
+          </div>
+          
+          <!-- Action Buttons -->
+          <div class="w-full mt-6 space-y-2.5">
+            <div class="grid grid-cols-2 gap-2.5">
+              <button id="downloadPngBtn" type="button"
+                class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md shadow-indigo-500/20 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>PNG</span>
+              </button>
+              <button id="downloadSvgBtn" type="button"
+                class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                </svg>
+                <span>SVG</span>
+              </button>
+            </div>
+            
+            <button id="copyImgBtn" type="button"
+              class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+              </svg>
+              <span>Copy Image to Clipboard</span>
+            </button>
+          </div>
+          
+          <p class="mt-4 text-[11px] text-center text-slate-400 dark:text-slate-500">
+            Generated locally using <span class="font-medium">qrcode-generator</span>. No data leaves your device.
+          </p>
+        </section>
+      </div>
+      
+    </div>
+  </main>
+  
+  <!-- Toast Notification -->
+  <div id="toast" role="status" aria-live="polite"
+    class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300">
+    <div class="flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-medium shadow-xl">
+      <svg id="toastIcon" class="w-4 h-4 text-emerald-400 dark:text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toastMsg">Copied to clipboard!</span>
+    </div>
+  </div>
+  
+  <script>
+    (function () {
+      // Application State
+      const state = {
+        activeTab: 'url',
+        fgColor: '#0f172a',
+        bgColor: '#ffffff',
+        size: 512,
+        margin: 4,
+        ecc: 'M',
+        lastPayload: ''
+      };
+      
+      const eccDescriptions = {
+        L: 'Low — ~7% recovery',
+        M: 'Medium — ~15% recovery',
+        Q: 'Quartile — ~25% recovery',
+        H: 'High — ~30% recovery'
+      };
+      
+      // DOM References
+      const els = {
+        themeToggle: document.getElementById('themeToggle'),
+        sunIcon: document.getElementById('sunIcon'),
+        moonIcon: document.getElementById('moonIcon'),
+        tabBtns: document.querySelectorAll('.tab-btn'),
+        tabPanels: document.querySelectorAll('.tab-panel'),
+        inputUrl: document.getElementById('inputUrl'),
+        charCount: document.getElementById('charCount'),
+        wifiSsid: document.getElementById('wifiSsid'),
+        wifiEncryption: document.getElementById('wifiEncryption'),
+        wifiPasswordWrap: document.getElementById('wifiPasswordWrap'),
+        wifiPassword: document.getElementById('wifiPassword'),
+        wifiHidden: document.getElementById('wifiHidden'),
+        emailTo: document.getElementById('emailTo'),
+        emailSubject: document.getElementById('emailSubject'),
+        emailBody: document.getElementById('emailBody'),
+        vcardFirst: document.getElementById('vcardFirst'),
+        vcardLast: document.getElementById('vcardLast'),
+        vcardPhone: document.getElementById('vcardPhone'),
+        vcardEmail: document.getElementById('vcardEmail'),
+        vcardOrg: document.getElementById('vcardOrg'),
+        fgColor: document.getElementById('fgColor'),
+        bgColor: document.getElementById('bgColor'),
+        fgHex: document.getElementById('fgHex'),
+        bgHex: document.getElementById('bgHex'),
+        swapColorsBtn: document.getElementById('swapColorsBtn'),
+        paletteBtns: document.querySelectorAll('.palette-btn'),
+        sizeSlider: document.getElementById('sizeSlider'),
+        sizeValue: document.getElementById('sizeValue'),
+        marginSlider: document.getElementById('marginSlider'),
+        marginValue: document.getElementById('marginValue'),
+        eccBtns: document.querySelectorAll('.ecc-btn'),
+        eccDesc: document.getElementById('eccDesc'),
+        qrCanvas: document.getElementById('qrCanvas'),
+        emptyState: document.getElementById('emptyState'),
+        qrMetaBadge: document.getElementById('qrMetaBadge'),
+        downloadPngBtn: document.getElementById('downloadPngBtn'),
+        downloadSvgBtn: document.getElementById('downloadSvgBtn'),
+        copyImgBtn: document.getElementById('copyImgBtn'),
+        toast: document.getElementById('toast'),
+        toastMsg: document.getElementById('toastMsg'),
+        toastIcon: document.getElementById('toastIcon')
+      };
+      
+      // --- Theme Management ---
+      function applyTheme(isDark) {
+        document.documentElement.classList.toggle('dark', isDark);
+        els.sunIcon.classList.toggle('hidden', !isDark);
+        els.moonIcon.classList.toggle('hidden', isDark);
+      }
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      applyTheme(prefersDark);
+      
+      els.themeToggle.addEventListener('click', () => {
+        applyTheme(!document.documentElement.classList.contains('dark'));
+      });
+      
+      // --- Toast Notification ---
+      let toastTimer = null;
+      function showToast(message, isError = false) {
+        els.toastMsg.textContent = message;
+        els.toastIcon.classList.toggle('text-emerald-400', !isError);
+        els.toastIcon.classList.toggle('dark:text-emerald-600', !isError);
+        els.toastIcon.classList.toggle('text-rose-400', isError);
+        els.toastIcon.classList.toggle('dark:text-rose-600', isError);
+        els.toast.classList.remove('opacity-0', 'translate-y-3');
+        els.toast.classList.add('opacity-100', 'translate-y-0');
+        
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          els.toast.classList.remove('opacity-100', 'translate-y-0');
+          els.toast.classList.add('opacity-0', 'translate-y-3');
+        }, 2400);
+      }
+      
+      // --- Payload Builders ---
+      function escapeWifi(str) {
+        return str.replace(/([\\;,:"])/g, '\\$1');
+      }
+      
+      function buildPayload() {
+        switch (state.activeTab) {
+          case 'url': {
+            const val = els.inputUrl.value.trim();
+            els.charCount.textContent = `${els.inputUrl.value.length} chars`;
+            return val;
+          }
+          case 'wifi': {
+            const ssid = els.wifiSsid.value.trim();
+            if (!ssid) return '';
+            const enc = els.wifiEncryption.value;
+            const pass = enc === 'nopass' ? '' : els.wifiPassword.value;
+            const hidden = els.wifiHidden.checked ? 'true' : 'false';
+            return `WIFI:T:${enc};S:${escapeWifi(ssid)};P:${escapeWifi(pass)};H:${hidden};;`;
+          }
+          case 'email': {
+            const to = els.emailTo.value.trim();
+            const subject = els.emailSubject.value.trim();
+            const body = els.emailBody.value.trim();
+            if (!to && !subject && !body) return '';
+            const params = new URLSearchParams();
+            if (subject) params.set('subject', subject);
+            if (body) params.set('body', body);
+            const query = params.toString();
+            return `mailto:${to}${query ? '?' + query : ''}`;
+          }
+          case 'vcard': {
+            const first = els.vcardFirst.value.trim();
+            const last = els.vcardLast.value.trim();
+            const phone = els.vcardPhone.value.trim();
+            const email = els.vcardEmail.value.trim();
+            const org = els.vcardOrg.value.trim();
+            if (!first && !last && !phone && !email && !org) return '';
+            const lines = [
+              'BEGIN:VCARD',
+              'VERSION:3.0',
+              `N:${last};${first};;;`,
+              `FN:${[first, last].filter(Boolean).join(' ')}`
+            ];
+            if (org) lines.push(`ORG:${org}`);
+            if (phone) lines.push(`TEL:${phone}`);
+            if (email) lines.push(`EMAIL:${email}`);
+            lines.push('END:VCARD');
+            return lines.join('\n');
+          }
+          default:
+            return '';
+        }
+      }
+      
+      // --- QR Rendering ---
+      function createQrMatrix(text) {
+        // Type 0 auto-detects the smallest QR version that fits the data
+        const qr = qrcode(0, state.ecc);
+        qr.addData(text);
+        qr.make();
+        return qr;
+      }
+      
+      function renderQrToCanvas(qr) {
+        const canvas = els.qrCanvas;
+        const ctx = canvas.getContext('2d');
+        const moduleCount = qr.getModuleCount();
+        const totalModules = moduleCount + state.margin * 2;
+        
+        // Render at target export size for crisp downloads
+        const size = state.size;
+        canvas.width = size;
+        canvas.height = size;
+        
+        // Fill background
+        ctx.fillStyle = state.bgColor;
+        ctx.fillRect(0, 0, size, size);
+        
+        const cellSize = size / totalModules;
+        ctx.fillStyle = state.fgColor;
+        
+        for (let r = 0; r < moduleCount; r++) {
+          for (let c = 0; c < moduleCount; c++) {
+            if (qr.isDark(r, c)) {
+              const x = Math.round((c + state.margin) * cellSize);
+              const y = Math.round((r + state.margin) * cellSize);
+              const w = Math.ceil((c + state.margin + 1) * cellSize) - x;
+              const h = Math.ceil((r + state.margin + 1) * cellSize) - y;
+              ctx.fillRect(x, y, w, h);
+            }
+          }
+        }
+      }
+      
+      function buildSvgString(qr) {
+        const moduleCount = qr.getModuleCount();
+        const totalModules = moduleCount + state.margin * 2;
+        const paths = [];
+        
+        for (let r = 0; r < moduleCount; r++) {
+          for (let c = 0; c < moduleCount; c++) {
+            if (qr.isDark(r, c)) {
+              const x = c + state.margin;
+              const y = r + state.margin;
+              paths.push(`M${x},${y}h1v1h-1z`);
+            }
+          }
+        }
+        
+        return [
+          `<?xml version="1.0" encoding="UTF-8"?>`,
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalModules} ${totalModules}" width="${state.size}" height="${state.size}" shape-rendering="crispEdges">`,
+          `<rect width="100%" height="100%" fill="${state.bgColor}"/>`,
+          `<path d="${paths.join('')}" fill="${state.fgColor}"/>`,
+          `</svg>`
+        ].join('');
+      }
+      
+      function setActionsEnabled(enabled) {
+        els.downloadPngBtn.disabled = !enabled;
+        els.downloadSvgBtn.disabled = !enabled;
+        els.copyImgBtn.disabled = !enabled;
+      }
+      
+      function updateQR() {
+        const payload = buildPayload();
+        state.lastPayload = payload;
+        els.qrMetaBadge.textContent = `${state.size} × ${state.size}`;
+        
+        if (!payload) {
+          els.emptyState.classList.remove('hidden');
+          setActionsEnabled(false);
+          return;
+        }
+        
+        try {
+          const qr = createQrMatrix(payload);
+          renderQrToCanvas(qr);
+          els.emptyState.classList.add('hidden');
+          setActionsEnabled(true);
+        } catch (err) {
+          console.error('QR generation failed:', err);
+          els.emptyState.classList.remove('hidden');
+          setActionsEnabled(false);
+          showToast('Content too long for selected error correction', true);
+        }
+      }
+      
+      // --- Tab Switching ---
+      els.tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          state.activeTab = target;
+          
+          els.tabBtns.forEach(b => {
+            const active = b.dataset.tab === target;
+            b.classList.toggle('bg-white', active);
+            b.classList.toggle('dark:bg-slate-800', active);
+            b.classList.toggle('text-indigo-600', active);
+            b.classList.toggle('dark:text-indigo-400', active);
+            b.classList.toggle('shadow-sm', active);
+            b.classList.toggle('font-semibold', active);
+            b.classList.toggle('text-slate-600', !active);
+            b.classList.toggle('dark:text-slate-400', !active);
+            b.classList.toggle('font-medium', !active);
+          });
+          
+          els.tabPanels.forEach(panel => {
+            panel.classList.toggle('hidden', panel.id !== `panel-${target}`);
+          });
+          
+          updateQR();
+        });
+      });
+      
+      // --- Color Controls ---
+      function isValidHex(val) {
+        return /^#[0-9A-Fa-f]{6}$/.test(val);
+      }
+      
+      function setColors(fg, bg) {
+        state.fgColor = fg;
+        state.bgColor = bg;
+        els.fgColor.value = fg;
+        els.bgColor.value = bg;
+        els.fgHex.value = fg.toUpperCase();
+        els.bgHex.value = bg.toUpperCase();
+        updateQR();
+      }
+      
+      els.fgColor.addEventListener('input', (e) => {
+        state.fgColor = e.target.value;
+        els.fgHex.value = e.target.value.toUpperCase();
+        updateQR();
+      });
+      
+      els.bgColor.addEventListener('input', (e) => {
+        state.bgColor = e.target.value;
+        els.bgHex.value = e.target.value.toUpperCase();
+        updateQR();
+      });
+      
+      els.fgHex.addEventListener('input', (e) => {
+        let v = e.target.value.trim();
+        if (!v.startsWith('#')) v = '#' + v;
+        if (isValidHex(v)) {
+          state.fgColor = v;
+          els.fgColor.value = v;
+          updateQR();
+        }
+      });
+      
+      els.bgHex.addEventListener('input', (e) => {
+        let v = e.target.value.trim();
+        if (!v.startsWith('#')) v = '#' + v;
+        if (isValidHex(v)) {
+          state.bgColor = v;
+          els.bgColor.value = v;
+          updateQR();
+        }
+      });
+      
+      els.swapColorsBtn.addEventListener('click', () => {
+        setColors(state.bgColor, state.fgColor);
+        showToast('Swapped foreground & background colors');
+      });
+      
+      els.paletteBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          setColors(btn.dataset.fg, btn.dataset.bg);
+        });
+      });
+      
+      // --- Sliders ---
+      els.sizeSlider.addEventListener('input', (e) => {
+        state.size = Number(e.target.value);
+        els.sizeValue.textContent = `${state.size}px`;
+        updateQR();
+      });
+      
+      els.marginSlider.addEventListener('input', (e) => {
+        state.margin = Number(e.target.value);
+        els.marginValue.textContent = state.margin;
+        updateQR();
+      });
+      
+      // --- Error Correction Buttons ---
+      els.eccBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.ecc = btn.dataset.ecc;
+          els.eccDesc.textContent = eccDescriptions[state.ecc];
+          
+          els.eccBtns.forEach(b => {
+            const active = b.dataset.ecc === state.ecc;
+            b.classList.toggle('border-indigo-500', active);
+            b.classList.toggle('bg-indigo-50', active);
+            b.classList.toggle('dark:bg-indigo-950/60', active);
+            b.classList.toggle('text-indigo-700', active);
+            b.classList.toggle('dark:text-indigo-300', active);
+            b.classList.toggle('border-slate-200', !active);
+            b.classList.toggle('dark:border-slate-700', !active);
+            b.classList.toggle('text-slate-600', !active);
+            b.classList.toggle('dark:text-slate-300', !active);
+          });
+          
+          updateQR();
+        });
+      });
+      
+      // --- Live Input Listeners ---
+      const liveInputs = [
+        els.inputUrl, els.wifiSsid, els.wifiPassword,
+        els.emailTo, els.emailSubject, els.emailBody,
+        els.vcardFirst, els.vcardLast, els.vcardPhone, els.vcardEmail, els.vcardOrg
+      ];
+      liveInputs.forEach(input => input.addEventListener('input', updateQR));
+      
+      els.wifiEncryption.addEventListener('change', () => {
+        els.wifiPasswordWrap.classList.toggle('hidden', els.wifiEncryption.value === 'nopass');
+        updateQR();
+      });
+      els.wifiHidden.addEventListener('change', updateQR);
+      
+      // --- Downloads & Clipboard ---
+      els.downloadPngBtn.addEventListener('click', () => {
+        if (!state.lastPayload) return;
+        const link = document.createElement('a');
+        link.download = `qr-code-${state.activeTab}-${state.size}px.png`;
+        link.href = els.qrCanvas.toDataURL('image/png');
+        link.click();
+        showToast('PNG downloaded!');
+      });
+      
+      els.downloadSvgBtn.addEventListener('click', () => {
+        if (!state.lastPayload) return;
+        const qr = createQrMatrix(state.lastPayload);
+        const svgStr = buildSvgString(qr);
+        const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.download = `qr-code-${state.activeTab}.svg`;
+        link.href = url;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('SVG downloaded!');
+      });
+      
+      els.copyImgBtn.addEventListener('click', () => {
+        if (!state.lastPayload) return;
+        els.qrCanvas.toBlob(async (blob) => {
+          if (!blob) {
+            showToast('Could not generate image', true);
+            return;
+          }
+          try {
+            if (navigator.clipboard && window.ClipboardItem) {
+              await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+              showToast('QR image copied to clipboard!');
+            } else {
+              showToast('Clipboard API unavailable — use PNG download', true);
+            }
+          } catch (err) {
+            showToast('Copy blocked by browser — try PNG download', true);
+          }
+        }, 'image/png');
+      });
+      
+      // Initial render
+      updateQR();
+    })();
+  </script>
+</body>
+</html>
