@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Lens — Instant QR Code Checker</title>
+    
+    <meta name=description content='Free online QR code checker. Upload, drag & drop, or paste any QR code image to decode its URL privately in your browser with an instant safety breakdown.'>
+    
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- jsQR library for client-side QR decoding -->
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.35s ease-out forwards',
+                        'slide-up': 'slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { opacity: '0', transform: 'translateY(14px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    
+    <style>
+    
+    
+  .seo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    
+    
+    </style>
+    
+    
+</head>
+
+
+
+
+<body class="bg-slate-50 text-slate-900 font-sans min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900 overflow-x-hidden">
+
+    <!-- Subtle ambient background glow -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none -z-10">
+        <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[48rem] h-[24rem] bg-indigo-400/15 blur-[120px] rounded-full"></div>
+        <div class="absolute bottom-0 right-0 w-[30rem] h-[20rem] bg-blue-400/10 blur-[100px] rounded-full"></div>
+    </div>
+    
+    <!-- Main Container -->
+    <main class="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-10 sm:py-16 flex flex-col justify-center">
+    
+        <!-- Header -->
+        <header class="text-center mb-8 sm:mb-10 animate-fade-in">
+            <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-500 shadow-lg shadow-indigo-500/25 mb-4">
+                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h4v4H7V7zm6 0h4v4h-4V7zm-6 6h4v4H7v-4zm6 3h4v1h-4v-1zm0-3h1v1h-1v-1zm2 0h2v1h-2v-1z" />
+                </svg>
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">
+                QR Lens
+            </h1>
+            <p class="mt-2 text-sm sm:text-base text-slate-600 max-w-md mx-auto">
+                Inspect any QR code safely before you open it. Runs 100% locally in your browser.
+            </p>
+        </header>
+        
+        <!-- Primary Card -->
+        <div class="bg-white/90 backdrop-blur-xl border border-slate-200/80 rounded-3xl p-5 sm:p-8 shadow-xl shadow-slate-200/60 transition-all duration-300">
+        
+            <!-- Drop Zone State -->
+            <div id="drop-zone-container" class="block">
+                <label for="file-input" id="drop-zone" class="group relative flex flex-col items-center justify-center w-full min-h-[240px] sm:min-h-[270px] border-2 border-dashed border-slate-300 hover:border-indigo-500 bg-slate-50/70 hover:bg-indigo-50/40 rounded-2xl p-6 sm:p-8 cursor-pointer transition-all duration-200 text-center">
+                    <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" />
+                    
+                    <div class="w-14 h-14 rounded-2xl bg-white group-hover:bg-indigo-50 border border-slate-200 group-hover:border-indigo-200 shadow-sm flex items-center justify-center mb-4 transition-all duration-200 group-hover:scale-105">
+                        <svg class="w-7 h-7 text-slate-400 group-hover:text-indigo-600 transition-colors" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                        </svg>
+                    </div>
+                    
+                    <p class="text-base sm:text-lg font-medium text-slate-800">
+                        Drop your QR code image here
+                    </p>
+                    <p class="mt-1 text-sm text-slate-500">
+                        or <span class="text-indigo-600 font-medium group-hover:underline">browse files</span> from your device
+                    </p>
+                    
+                    <!-- Format & Paste Hints -->
+                    <div class="mt-6 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-500">
+                        <span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 shadow-sm">PNG</span>
+                        <span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 shadow-sm">JPG</span>
+                        <span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 shadow-sm">WebP</span>
+                        <span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 shadow-sm">SVG</span>
+                        <span class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80">
+                            <kbd class="font-mono text-[10px] font-semibold">Ctrl/⌘ + V</kbd> to paste
+                        </span>
+                    </div>
+                </label>
+            </div>
+            
+            <!-- Result / Preview State -->
+            <div id="result-container" class="hidden animate-slide-up space-y-6">
+            
+                <!-- Top Bar: Preview + Status -->
+                <div class="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+                    <!-- Image Preview -->
+                    <div class="relative w-28 h-28 sm:w-32 sm:h-32 shrink-0 rounded-xl bg-white p-2 border border-slate-200 shadow-sm overflow-hidden flex items-center justify-center">
+                        <img id="preview-image" src="" alt="Uploaded QR Code preview" class="max-w-full max-h-full object-contain rounded" />
+                    </div>
+                    
+                    <!-- Status Summary -->
+                    <div class="flex-1 text-center sm:text-left min-w-0">
+                        <div id="status-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium mb-2">
+                            <!-- Filled dynamically -->
+                        </div>
+                        <h2 id="result-heading" class="text-lg font-semibold text-slate-900 truncate">
+                            <!-- Filled dynamically -->
+                        </h2>
+                        <p id="file-meta" class="text-xs text-slate-500 mt-1 truncate">
+                            <!-- Filled dynamically -->
+                        </p>
+                    </div>
+                </div>
+                
+                <!-- Decoded Content Box (Success) -->
+                <div id="decoded-section" class="hidden space-y-4">
+                
+                    <!-- Highlighted Content Display -->
+                    <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5">
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span id="content-type-label" class="text-xs font-medium uppercase tracking-wider text-slate-500">
+                                Decoded Content
+                            </span>
+                            <span id="domain-pill" class="hidden text-xs font-mono font-medium px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                <!-- Domain name -->
+                            </span>
+                        </div>
+                        <div id="decoded-text" class="font-mono text-sm sm:text-base text-slate-900 break-all leading-relaxed select-all">
+                            <!-- Decoded string -->
+                        </div>
+                    </div>
+                    
+                    <!-- Quick Safety Breakdown (Shown only for URLs) -->
+                    <div id="safety-breakdown" class="hidden rounded-2xl bg-white border border-slate-200/90 p-4 sm:p-5 space-y-3 shadow-sm">
+                        <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-700">
+                            <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                            </svg>
+                            Quick Safety Breakdown
+                        </div>
+                        
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
+                            <!-- Protocol -->
+                            <div id="check-protocol" class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                                <!-- Filled dynamically -->
+                            </div>
+                            <!-- Shortener -->
+                            <div id="check-shortener" class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                                <!-- Filled dynamically -->
+                            </div>
+                            <!-- Domain -->
+                            <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 sm:col-span-2">
+                                <span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
+                                <span class="text-slate-500 shrink-0">Domain:</span>
+                                <span id="check-domain" class="font-mono text-slate-900 font-medium truncate"></span>
+                            </div>
+                        </div>
+                        
+                        <!-- Subtle security warning banner -->
+                        <div id="security-warning" class="hidden flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs leading-relaxed">
+                            <svg class="w-4 h-4 text-amber-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                            </svg>
+                            <span id="security-warning-text"></span>
+                        </div>
+                    </div>
+                    
+                    <!-- Action Buttons -->
+                    <div class="flex flex-col sm:flex-row gap-3 pt-1">
+                        <button id="copy-btn" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-700 font-medium text-sm border border-slate-300 shadow-sm transition-all cursor-pointer">
+                            <svg id="copy-icon" class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
+                            </svg>
+                            <span id="copy-btn-text">Copy</span>
+                        </button>
+                        
+                        <a id="open-link-btn" href="#" target="_blank" rel="noopener noreferrer" class="hidden flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white font-medium text-sm shadow-lg shadow-indigo-600/20 transition-all">
+                            <span>Open Link</span>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                            </svg>
+                        </a>
+                    </div>
+                    
+                    <!-- Subtle reminder below Open Link -->
+                    <p id="open-link-reminder" class="hidden text-center text-xs text-slate-500">
+                        Always double-check the domain above before opening unfamiliar links.
+                    </p>
+                </div>
+                
+                <!-- Error State Box -->
+                <div id="error-section" class="hidden rounded-2xl bg-rose-50 border border-rose-200 p-5 text-center space-y-2">
+                    <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                        </svg>
+                    </div>
+                    <h3 class="text-sm font-semibold text-rose-800">No QR code detected</h3>
+                    <p id="error-message" class="text-xs text-rose-700/90 max-w-sm mx-auto leading-relaxed">
+                        We couldn't find a readable QR code in this image. Try cropping closer to the code or uploading a sharper image with good contrast.
+                    </p>
+                </div>
+                
+                <!-- Reset Button -->
+                <div class="pt-2 border-t border-slate-200 flex justify-center">
+                    <button id="reset-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                        </svg>
+                        Scan Another
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Privacy Footer -->
+        <footer class="mt-6 text-center text-xs text-slate-500 flex items-center justify-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+            </svg>
+            Images are decoded client-side and never leave your device.
+        </footer>
+    </main>
+    
+    <!-- Hidden offscreen canvas for decoding -->
+    <canvas id="decode-canvas" class="hidden"></canvas>
+    
+    <script>
+        (function () {
+            // DOM Elements
+            const dropZoneContainer = document.getElementById('drop-zone-container');
+            const dropZone = document.getElementById('drop-zone');
+            const fileInput = document.getElementById('file-input');
+            const resultContainer = document.getElementById('result-container');
+            const previewImage = document.getElementById('preview-image');
+            const statusBadge = document.getElementById('status-badge');
+            const resultHeading = document.getElementById('result-heading');
+            const fileMeta = document.getElementById('file-meta');
+            const decodedSection = document.getElementById('decoded-section');
+            const contentTypeLabel = document.getElementById('content-type-label');
+            const domainPill = document.getElementById('domain-pill');
+            const decodedTextEl = document.getElementById('decoded-text');
+            const safetyBreakdown = document.getElementById('safety-breakdown');
+            const checkProtocol = document.getElementById('check-protocol');
+            const checkShortener = document.getElementById('check-shortener');
+            const checkDomain = document.getElementById('check-domain');
+            const securityWarning = document.getElementById('security-warning');
+            const securityWarningText = document.getElementById('security-warning-text');
+            const copyBtn = document.getElementById('copy-btn');
+            const copyBtnText = document.getElementById('copy-btn-text');
+            const openLinkBtn = document.getElementById('open-link-btn');
+            const openLinkReminder = document.getElementById('open-link-reminder');
+            const errorSection = document.getElementById('error-section');
+            const errorMessage = document.getElementById('error-message');
+            const resetBtn = document.getElementById('reset-btn');
+            const canvas = document.getElementById('decode-canvas');
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            
+            // Common URL shortener domains
+            const SHORTENERS = [
+                'bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'ow.ly', 'is.gd', 'buff.ly',
+                'adf.ly', 'bit.do', 'mcaf.ee', 'su.pr', 'rebrand.ly', 'rb.gy', 'shorturl.at',
+                'cutt.ly', 'lnkd.in', 'db.tt', 'qr.ae', 'v.gd', 'tr.im', 't.ly', 'tiny.cc'
+            ];
+            
+            let currentDecodedText = '';
+            
+            // Format bytes for display
+            function formatBytes(bytes) {
+                if (!bytes) return '';
+                const k = 1024;
+                const sizes = ['B', 'KB', 'MB'];
+                const i = Math.floor(Math.log(bytes) / Math.log(k));
+                return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+            }
+            
+            // Check if string is a valid HTTP/HTTPS URL
+            function parseUrl(str) {
+                const trimmed = str.trim();
+                try {
+                    const url = new URL(trimmed);
+                    if (url.protocol === 'http:' || url.protocol === 'https:') {
+                        return url;
+                    }
+                    return null;
+                } catch (_) {
+                    return null;
+                }
+            }
+            
+            // Check if hostname is an IP address
+            function isIpAddress(hostname) {
+                return /^(\d{1,3}\.){3}\d{1,3}$/.test(hostname) || hostname.includes(':');
+            }
+            
+            // Handle uploaded/dropped/pasted image file
+            function processFile(file) {
+                if (!file || !file.type.startsWith('image/')) {
+                    showErrorState('', 'Invalid file type', 'Please upload a valid image file (PNG, JPG, WebP, or SVG).');
+                    return;
+                }
+                
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    const dataUrl = e.target.result;
+                    previewImage.src = dataUrl;
+                    
+                    const img = new Image();
+                    img.onload = function () {
+                        try {
+                            decodeImage(img, file);
+                        } catch (err) {
+                            showErrorState(
+                                file.name,
+                                'Decoding error',
+                                'Something went wrong while reading this image. Please try another file.'
+                            );
+                        }
+                    };
+                    img.onerror = function () {
+                        showErrorState(
+                            file.name,
+                            'Image failed to load',
+                            'This image could not be processed. Please try a different PNG, JPG, WebP, or SVG file.'
+                        );
+                    };
+                    img.src = dataUrl;
+                };
+                reader.readAsDataURL(file);
+            }
+            
+            // Draw image onto offscreen canvas and decode with jsQR
+            function decodeImage(img, file) {
+                if (typeof jsQR === 'undefined') {
+                    showErrorState(file.name, 'Library not loaded', 'The QR decoder library failed to load. Please check your internet connection and refresh.');
+                    return;
+                }
+                
+                // Scale down very large images slightly for faster decoding, keeping crispness
+                const maxDim = 1600;
+                let width = img.naturalWidth || img.width || 600;
+                let height = img.naturalHeight || img.height || 600;
+                
+                if (width > maxDim || height > maxDim) {
+                    const scale = maxDim / Math.max(width, height);
+                    width = Math.round(width * scale);
+                    height = Math.round(height * scale);
+                }
+                
+                canvas.width = width;
+                canvas.height = height;
+                
+                // Fill white background first (helps transparent PNGs/SVGs decode reliably)
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, width, height);
+                ctx.drawImage(img, 0, 0, width, height);
+                
+                const imageData = ctx.getImageData(0, 0, width, height);
+                const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                    inversionAttempts: 'attemptBoth',
+                });
+                
+                const metaText = `${file.name || 'Pasted image'} • ${formatBytes(file.size)}`;
+                
+                if (code && code.data) {
+                    showSuccessState(code.data, metaText);
+                } else {
+                    showErrorState(metaText, 'No QR code detected', 'We couldn\'t find a readable QR code in this image. Try cropping closer to the code or using a clearer image with good contrast.');
+                }
+            }
+            
+            // Display decoded result
+            function showSuccessState(data, metaText) {
+                currentDecodedText = data;
+                dropZoneContainer.classList.add('hidden');
+                resultContainer.classList.remove('hidden');
+                errorSection.classList.add('hidden');
+                decodedSection.classList.remove('hidden');
+                fileMeta.textContent = metaText;
+                decodedTextEl.textContent = data;
+                
+                const parsedUrl = parseUrl(data);
+                
+                if (parsedUrl) {
+                    // It's a URL
+                    statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium mb-2 bg-emerald-50 text-emerald-700 border border-emerald-200';
+                    statusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> URL Detected`;
+                    resultHeading.textContent = parsedUrl.hostname;
+                    contentTypeLabel.textContent = 'Decoded URL';
+                    
+                    domainPill.textContent = parsedUrl.hostname;
+                    domainPill.classList.remove('hidden');
+                    
+                    // Open Link button
+                    openLinkBtn.href = parsedUrl.href;
+                    openLinkBtn.classList.remove('hidden');
+                    openLinkReminder.classList.remove('hidden');
+                    
+                    // Safety Breakdown
+                    safetyBreakdown.classList.remove('hidden');
+                    checkDomain.textContent = parsedUrl.hostname;
+                    
+                    const isHttps = parsedUrl.protocol === 'https:';
+                    if (isHttps) {
+                        checkProtocol.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span><span class="text-emerald-700 font-medium">HTTPS</span><span class="text-slate-500 text-xs ml-auto">Encrypted</span>`;
+                    } else {
+                        checkProtocol.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span><span class="text-amber-700 font-medium">HTTP</span><span class="text-slate-500 text-xs ml-auto">Unencrypted</span>`;
+                    }
+                    
+                    const hostLower = parsedUrl.hostname.toLowerCase().replace(/^www\./, '');
+                    const isShortened = SHORTENERS.some(s => hostLower === s || hostLower.endsWith('.' + s));
+                    if (isShortened) {
+                        checkShortener.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span><span class="text-amber-700 font-medium">Shortened Link</span>`;
+                    } else {
+                        checkShortener.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span><span class="text-slate-700 font-medium">Direct Link</span>`;
+                    }
+                    
+                    // Warnings
+                    const warnings = [];
+                    if (!isHttps) warnings.push('This link uses unencrypted HTTP.');
+                    if (isShortened) warnings.push('This is a shortened URL — the final destination is hidden.');
+                    if (isIpAddress(parsedUrl.hostname)) warnings.push('This link points directly to an IP address rather than a domain name.');
+                    if (parsedUrl.username || parsedUrl.password) warnings.push('This URL contains embedded credentials or an "@" symbol, which can be misleading.');
+                    
+                    if (warnings.length > 0) {
+                        securityWarning.classList.remove('hidden');
+                        securityWarningText.textContent = warnings.join(' ');
+                    } else {
+                        securityWarning.classList.add('hidden');
+                    }
+                } else {
+                    // Plain text
+                    statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium mb-2 bg-indigo-50 text-indigo-700 border border-indigo-200';
+                    statusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> Plain Text`;
+                    resultHeading.textContent = 'Text Content Decoded';
+                    contentTypeLabel.textContent = 'Decoded Text';
+                    
+                    domainPill.classList.add('hidden');
+                    safetyBreakdown.classList.add('hidden');
+                    openLinkBtn.classList.add('hidden');
+                    openLinkReminder.classList.add('hidden');
+                }
+            }
+            
+            // Display error state
+            function showErrorState(metaText, heading, message) {
+                currentDecodedText = '';
+                dropZoneContainer.classList.add('hidden');
+                resultContainer.classList.remove('hidden');
+                decodedSection.classList.add('hidden');
+                errorSection.classList.remove('hidden');
+                
+                statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium mb-2 bg-rose-50 text-rose-700 border border-rose-200';
+                statusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Scan Failed`;
+                resultHeading.textContent = heading;
+                fileMeta.textContent = metaText;
+                errorMessage.textContent = message;
+            }
+            
+            // Reset to initial upload view
+            function resetApp() {
+                currentDecodedText = '';
+                fileInput.value = '';
+                previewImage.src = '';
+                resultContainer.classList.add('hidden');
+                dropZoneContainer.classList.remove('hidden');
+                copyBtnText.textContent = 'Copy';
+            }
+            
+            // Copy text using execCommand for broad iframe compatibility
+            function copyToClipboard(text) {
+                if (!text) return;
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.setAttribute('readonly', '');
+                textarea.style.position = 'absolute';
+                textarea.style.left = '-9999px';
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                    copyBtnText.textContent = 'Copied!';
+                    copyBtn.classList.add('border-emerald-400', 'text-emerald-700', 'bg-emerald-50');
+                    setTimeout(() => {
+                        copyBtnText.textContent = 'Copy';
+                        copyBtn.classList.remove('border-emerald-400', 'text-emerald-700', 'bg-emerald-50');
+                    }, 2000);
+                } catch (err) {
+                    copyBtnText.textContent = 'Copy failed';
+                }
+                document.body.removeChild(textarea);
+            }
+            
+            // Event Listeners
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    processFile(e.target.files[0]);
+                }
+            });
+            
+            // Drag & drop visual feedback
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropZone.classList.add('border-indigo-500', 'bg-indigo-50/70', 'scale-[1.01]');
+                });
+            });
+            
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/70', 'scale-[1.01]');
+                });
+            });
+            
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropZone.classList.remove('border-indigo-500', 'bg-indigo-950/30', 'scale-[1.01]');
+                });
+            });
+            
+            dropZone.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                if (dt && dt.files && dt.files[0]) {
+                    processFile(dt.files[0]);
+                }
+            });
+            
+            // Clipboard paste support (Ctrl+V / Cmd+V)
+            window.addEventListener('paste', (e) => {
+                const items = (e.clipboardData || e.originalEvent.clipboardData)?.items;
+                if (!items) return;
+                for (let i = 0; i < items.length; i++) {
+                    if (items[i].type.startsWith('image/')) {
+                        const file = items[i].getAsFile();
+                        if (file) {
+                            processFile(file);
+                            break;
+                        }
+                    }
+                }
+            });
+            
+            copyBtn.addEventListener('click', () => copyToClipboard(currentDecodedText));
+            resetBtn.addEventListener('click', resetApp);
+        })();
+    </script>
+    
+    
+    <section class=seo>
+          Safely inspect any QR code before you click with our free, instant online QR Code Checker. Simply drag and drop, upload,
+          or paste a screenshot of a QR code image to decode its hidden URL directly in your browser—no camera or app download required.
+          Every scan runs 100% locally on your device for complete privacy, and our built-in safety breakdown highlights the destination
+          domain, checks for HTTPS encryption, and flags suspicious patterns like shortened links or raw IP addresses. Whether you're
+          verifying a suspicious email attachment, checking a flyer, or previewing a link on your desktop, our fast, lightweight QR code
+          reader gives you peace of mind in seconds.
+    </section>
+    
+    
+    
+</body>
+</html>
