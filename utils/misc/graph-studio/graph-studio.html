@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GraphStudio — Interactive Graphing Calculator</title>
+  
+  
+  <meta name=description content='Plot functions instantly with GraphStudio, a free interactive online graphing calculator featuring multi-curve rendering, custom axes, equation history, click-to-copy coordinates, PNG export, and a clean light-mode interface.'>
+  
+            <base href='https://ext-code.com/utils/misc/graph-studio/graph-studio.html'>
+            <link rel=canonical href='https://ext-code.com/utils/misc/graph-studio/graph-studio.html'>
+            
+            
+            
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  
+  <!-- math.js safe expression parser -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.1/math.min.js"></script>
+  
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; }
+    /* Subtle custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.65); }
+    
+    canvas {
+      touch-action: none;
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    canvas.dragging { cursor: grabbing; }
+    
+    /* Toast animation */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter { animation: toastIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  </style>
+  
+    <style>
+    
+    
+  .seo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    
+    
+    </style>
+    
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-blue-100 dark:selection:bg-blue-900">
+
+  <!-- Main App Container -->
+  <div class="h-screen w-screen flex flex-col overflow-hidden">
+  
+    <!-- Top Header Bar -->
+    <header class="h-14 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 flex items-center justify-between z-30">
+      <div class="flex items-center gap-2.5">
+        <!-- Mobile Drawer Toggle -->
+        <button id="mobileMenuBtn" class="md:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Toggle Sidebar" aria-label="Toggle Sidebar">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        
+        <!-- Logo -->
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-sm">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17c3-7 6-10 9-4s6 3 9-6" />
+            </svg>
+          </div>
+          <div class="leading-tight">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white">GraphStudio</h1>
+            <p class="hidden sm:block text-[11px] text-slate-500 dark:text-slate-400">Interactive Math Plotter</p>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Right Header Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Undo Button -->
+        <button id="undoBtn" class="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-35 disabled:pointer-events-none" title="Undo (Ctrl+Z)" disabled>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 010 11H11" />
+          </svg>
+        </button>
+        
+        <!-- Copy Graph PNG -->
+        <button id="copyImageBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition" title="Copy graph image to clipboard">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          <span class="hidden sm:inline">Copy PNG</span>
+        </button>
+        
+        <!-- Download PNG -->
+        <button id="exportPngBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition" title="Download graph as PNG">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+          </svg>
+          <span class="hidden sm:inline">Export PNG</span>
+        </button>
+        
+        <!-- Dark Mode Toggle -->
+        <button id="themeToggleBtn" class="p-2 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
+          <!-- Moon (shown in light mode) -->
+          <svg id="moonIcon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+          </svg>
+          <!-- Sun (shown in dark mode) -->
+          <svg id="sunIcon" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    
+    <!-- Workspace Body -->
+    <div class="flex-1 flex relative overflow-hidden">
+    
+      <!-- Mobile Overlay Backdrop -->
+      <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-20 hidden md:hidden"></div>
+      
+      <!-- Sidebar Panel -->
+      <aside id="sidebar" class="fixed md:static inset-y-0 left-0 top-14 md:top-0 w-[330px] sm:w-[360px] lg:w-[390px] bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col z-20 transform -translate-x-full md:translate-x-0 transition-transform duration-200 ease-out shadow-xl md:shadow-none">
+      
+        <!-- Sidebar Navigation Tabs -->
+        <div class="flex border-b border-slate-200 dark:border-slate-800 px-2 pt-2 gap-1 shrink-0 bg-slate-50/60 dark:bg-slate-900/60">
+          <button data-tab="functions" class="tab-btn flex-1 py-2 px-3 rounded-t-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition border-b-2 border-blue-600 text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 19c4-10 8-14 12-6s4 2 4-6" />
+            </svg>
+            Functions
+          </button>
+          <button data-tab="history" class="tab-btn flex-1 py-2 px-3 rounded-t-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            History
+            <span id="historyCountBadge" class="ml-0.5 px-1.5 py-0.5 text-[10px] rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">0</span>
+          </button>
+          <button data-tab="axes" class="tab-btn flex-1 py-2 px-3 rounded-t-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+            Axes & Grid
+          </button>
+        </div>
+        
+        <!-- TAB 1: FUNCTIONS -->
+        <div id="tab-functions" class="tab-panel flex-1 flex flex-col overflow-hidden">
+          <!-- Input Section -->
+          <div class="p-3.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="exprInput" class="text-xs font-medium text-slate-500 dark:text-slate-400">Enter function <span class="font-mono text-slate-700 dark:text-slate-300">f(x) =</span></label>
+              <button id="toggleKeypadBtn" class="text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1">
+                <span>Keypad</span>
+                <svg id="keypadChevron" class="w-3 h-3 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+            </div>
+            
+            <div class="flex items-center gap-1.5">
+              <div class="relative flex-1">
+                <input id="exprInput" type="text" placeholder="e.g. sin(x) * x^2" autocomplete="off" spellcheck="false"
+                  class="w-full pl-3 pr-8 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm font-mono text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition" />
+                <!-- Clear input button -->
+                <button id="clearInputBtn" class="hidden absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" title="Clear input">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              <button id="plotBtn" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-sm font-semibold shadow-sm transition shrink-0">
+                Plot
+              </button>
+            </div>
+            
+            <!-- Inline Error Feedback -->
+            <div id="inputError" class="hidden mt-2 px-2.5 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-xs text-red-600 dark:text-red-400 flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span id="inputErrorText">Invalid expression</span>
+            </div>
+            
+            <!-- Quick-Insert Math Keypad -->
+            <div id="mathKeypad" class="mt-2.5 grid grid-cols-5 gap-1.5">
+              <button data-insert="sin(" class="kp-btn">sin</button>
+              <button data-insert="cos(" class="kp-btn">cos</button>
+              <button data-insert="tan(" class="kp-btn">tan</button>
+              <button data-insert="sqrt(" class="kp-btn">√</button>
+              <button data-insert="^" class="kp-btn">^</button>
+              
+              <button data-insert="log(" class="kp-btn">ln</button>
+              <button data-insert="log10(" class="kp-btn">log</button>
+              <button data-insert="abs(" class="kp-btn">|x|</button>
+              <button data-insert="pi" class="kp-btn">π</button>
+              <button data-insert="e" class="kp-btn">e</button>
+              
+              <button data-insert="(" class="kp-btn">(</button>
+              <button data-insert=")" class="kp-btn">)</button>
+              <button data-insert="exp(" class="kp-btn">exp</button>
+              <button data-insert="floor(" class="kp-btn">floor</button>
+              <button data-insert="ceil(" class="kp-btn">ceil</button>
+            </div>
+          </div>
+          
+          <!-- Active Plotted Functions List -->
+          <div class="flex-1 overflow-y-auto p-3 space-y-2">
+            <div class="flex items-center justify-between px-1 mb-1">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Plotted Functions</span>
+              <button id="clearAllFuncsBtn" class="text-[11px] text-slate-400 hover:text-red-500 transition">Clear all</button>
+            </div>
+            <div id="functionsList" class="space-y-2"></div>
+            
+            <!-- Empty state -->
+            <div id="emptyFuncsState" class="hidden py-8 text-center">
+              <p class="text-xs text-slate-400 dark:text-slate-500">No active functions.<br/>Enter one above or pick a preset below.</p>
+            </div>
+            
+            <!-- Curated Presets -->
+            <div class="pt-4 mt-2 border-t border-slate-100 dark:border-slate-800">
+              <span class="block px-1 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Quick Examples</span>
+              <div class="flex flex-wrap gap-1.5" id="presetsContainer">
+                <button data-preset="sin(x)" class="preset-chip">sin(x)</button>
+                <button data-preset="x^2 - 4" class="preset-chip">x^2 - 4</button>
+                <button data-preset="e^(-x^2)" class="preset-chip">e^(-x^2)</button>
+                <button data-preset="tan(x)" class="preset-chip">tan(x)</button>
+                <button data-preset="1/x" class="preset-chip">1/x</button>
+                <button data-preset="sin(x)/x" class="preset-chip">sin(x)/x</button>
+                <button data-preset="abs(x)" class="preset-chip">|x|</button>
+                <button data-preset="cos(2*x) + sin(x)" class="preset-chip">cos(2x)+sin(x)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- TAB 2: HISTORY -->
+        <div id="tab-history" class="tab-panel hidden flex-1 flex flex-col overflow-hidden">
+          <div class="p-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
+            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Saved locally in browser</span>
+            <button id="clearHistoryBtn" class="text-xs font-medium text-red-500 hover:text-red-600 transition">Clear history</button>
+          </div>
+          <div id="historyList" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+          <div id="emptyHistoryState" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center">
+            <svg class="w-10 h-10 text-slate-300 dark:text-slate-700 mb-2" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <p class="text-xs text-slate-400 dark:text-slate-500">Your graphed expressions will appear here automatically.</p>
+          </div>
+        </div>
+        
+        <!-- TAB 3: AXES & GRID -->
+        <div id="tab-axes" class="tab-panel hidden flex-1 overflow-y-auto p-4 space-y-5">
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">Viewport Bounds</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">X-Min</label>
+                <input id="xMinInput" type="number" step="any" class="axis-input" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">X-Max</label>
+                <input id="xMaxInput" type="number" step="any" class="axis-input" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">Y-Min</label>
+                <input id="yMinInput" type="number" step="any" class="axis-input" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">Y-Max</label>
+                <input id="yMaxInput" type="number" step="any" class="axis-input" />
+              </div>
+            </div>
+            <div class="mt-3">
+              <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">Grid Step (leave empty for Auto)</label>
+              <input id="gridStepInput" type="number" step="any" min="0.0001" placeholder="Auto" class="axis-input" />
+            </div>
+            <div class="flex gap-2 mt-3">
+              <button id="applyAxesBtn" class="flex-1 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">Apply Bounds</button>
+              <button id="resetAxesBtn" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition">Reset</button>
+            </div>
+          </div>
+          
+          <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Display Options</h3>
+            
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-sm text-slate-700 dark:text-slate-300">Major Grid Lines</span>
+              <input id="toggleGrid" type="checkbox" checked class="w-4 h-4 accent-blue-600 rounded" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-sm text-slate-700 dark:text-slate-300">Minor Grid Lines</span>
+              <input id="toggleMinorGrid" type="checkbox" checked class="w-4 h-4 accent-blue-600 rounded" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-sm text-slate-700 dark:text-slate-300">Axis Numbers</span>
+              <input id="toggleNumbers" type="checkbox" checked class="w-4 h-4 accent-blue-600 rounded" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-sm text-slate-700 dark:text-slate-300">Axis Labels (x, y)</span>
+              <input id="toggleLabels" type="checkbox" checked class="w-4 h-4 accent-blue-600 rounded" />
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-sm text-slate-700 dark:text-slate-300">Lock Aspect Ratio (1:1)</span>
+              <input id="toggleAspect" type="checkbox" checked class="w-4 h-4 accent-blue-600 rounded" />
+            </label>
+          </div>
+          
+          <div class="pt-4 border-t border-slate-200 dark:border-slate-800">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">Keyboard Shortcuts</h3>
+            <ul class="space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <li class="flex justify-between"><span>Plot expression</span><kbd class="kbd-badge">Enter</kbd></li>
+              <li class="flex justify-between"><span>Pan graph</span><kbd class="kbd-badge">Arrow Keys</kbd></li>
+              <li class="flex justify-between"><span>Zoom in / out</span><kbd class="kbd-badge">+ / -</kbd></li>
+              <li class="flex justify-between"><span>Undo action</span><kbd class="kbd-badge">Ctrl+Z</kbd></li>
+            </ul>
+          </div>
+        </div>
+      </aside>
+      
+      <!-- Main Canvas Area -->
+      <main id="canvasContainer" class="flex-1 relative bg-white dark:bg-slate-950 overflow-hidden select-none">
+        <canvas id="graphCanvas"></canvas>
+        
+        <!-- Floating Coordinate Readout Pill (Bottom Left) -->
+        <div id="coordPill" class="pointer-events-none absolute bottom-3 left-3 px-3 py-1.5 rounded-xl bg-white/90 dark:bg-slate-900/90 backdrop-blur border border-slate-200/80 dark:border-slate-700/80 shadow-sm text-xs font-mono text-slate-700 dark:text-slate-200 flex items-center gap-2 transition-opacity">
+          <span id="coordDot" class="w-2 h-2 rounded-full bg-slate-400 hidden"></span>
+          <span id="coordText">x: 0.00, y: 0.00</span>
+          <span id="snapHint" class="hidden text-[10px] font-sans text-slate-400 ml-1">(click to copy)</span>
+        </div>
+        
+        <!-- Floating Zoom Controls (Bottom Right) -->
+        <div class="absolute bottom-3 right-3 flex flex-col gap-1.5 z-10">
+          <button id="zoomInBtn" class="w-9 h-9 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition" title="Zoom In (+)">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+          </button>
+          <button id="zoomOutBtn" class="w-9 h-9 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition" title="Zoom Out (-)">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4" />
+            </svg>
+          </button>
+          <button id="resetViewBtn" class="w-9 h-9 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition" title="Reset View">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
+            </svg>
+          </button>
+        </div>
+        
+        <!-- Toast Notification Container -->
+        <div id="toastContainer" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2"></div>
+      </main>
+    </div>
+  </div>
+  
+  <!-- Reusable Utility Styles for Buttons/Inputs -->
+  <style>
+    .kp-btn {
+      padding: 0.4rem 0.25rem;
+      border-radius: 0.5rem;
+      font-size: 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 500;
+      border: 1px solid rgb(226 232 240);
+      background: rgb(248 250 252);
+      color: rgb(51 65 85);
+      transition: all 0.12s;
+    }
+    .kp-btn:hover { background: rgb(239 246 255); border-color: rgb(147 197 253); color: rgb(29 78 216); }
+    .dark .kp-btn { border-color: rgb(51 65 85); background: rgb(30 41 59); color: rgb(226 232 240); }
+    .dark .kp-btn:hover { background: rgb(30 58 138 / 0.4); border-color: rgb(59 130 246); color: rgb(147 197 253); }
+    
+    .preset-chip {
+      padding: 0.25rem 0.6rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-family: 'JetBrains Mono', monospace;
+      border: 1px solid rgb(226 232 240);
+      background: rgb(248 250 252);
+      color: rgb(71 85 105);
+      transition: all 0.12s;
+    }
+    .preset-chip:hover { background: rgb(219 234 254); border-color: rgb(96 165 250); color: rgb(29 78 216); }
+    .dark .preset-chip { border-color: rgb(51 65 85); background: rgb(30 41 59); color: rgb(203 213 225); }
+    .dark .preset-chip:hover { background: rgb(30 58 138 / 0.5); border-color: rgb(59 130 246); color: rgb(191 219 254); }
+    
+    .axis-input {
+      width: 100%;
+      padding: 0.45rem 0.65rem;
+      border-radius: 0.5rem;
+      font-size: 0.8rem;
+      font-family: 'JetBrains Mono', monospace;
+      border: 1px solid rgb(203 213 225);
+      background: rgb(248 250 252);
+      color: rgb(15 23 42);
+      outline: none;
+    }
+    .axis-input:focus { border-color: rgb(59 130 246); box-shadow: 0 0 0 2px rgb(59 130 246 / 0.2); }
+    .dark .axis-input { border-color: rgb(51 65 85); background: rgb(30 41 59); color: rgb(241 245 249); }
+    
+    .kbd-badge {
+      padding: 0.1rem 0.4rem;
+      border-radius: 0.35rem;
+      font-size: 0.68rem;
+      font-family: 'JetBrains Mono', monospace;
+      background: rgb(241 245 249);
+      border: 1px solid rgb(203 213 225);
+      color: rgb(71 85 105);
+    }
+    .dark .kbd-badge { background: rgb(30 41 59); border-color: rgb(51 65 85); color: rgb(203 213 225); }
+  </style>
+  
+  <script>
+    // =========================================================================
+    // STATE & CONSTANTS
+    // =========================================================================
+    const PALETTE = [
+      '#2563eb', // Blue
+      '#dc2626', // Red
+      '#16a34a', // Green
+      '#9333ea', // Purple
+      '#ea580c', // Orange
+      '#0891b2', // Cyan
+      '#db2777', // Pink
+      '#65a30d', // Lime
+    ];
+    
+    const STORAGE_KEY_FUNCS = 'graphstudio_funcs_v1';
+    const STORAGE_KEY_HISTORY = 'graphstudio_history_v1';
+    const STORAGE_KEY_THEME = 'graphstudio_theme_v1';
+    
+    let state = {
+      functions: [],      // { id, expr, color, visible }
+      history: [],        // { id, expr, timestamp }
+      undoStack: [],      // snapshots of functions[]
+      view: {
+        xMin: -10,
+        xMax: 10,
+        yMin: -6.5,
+        yMax: 6.5,
+      },
+      options: {
+        showGrid: true,
+        showMinorGrid: true,
+        showNumbers: true,
+        showLabels: true,
+        lockAspect: true,
+        gridStep: null, // null = auto
+      },
+      hover: {
+        active: false,
+        screenX: 0,
+        screenY: 0,
+        mathX: 0,
+        mathY: 0,
+        snapped: null, // { funcId, color, expr, x, y }
+      },
+      isDragging: false,
+      dragStart: { x: 0, y: 0, xMin: 0, xMax: 0, yMin: 0, yMax: 0 },
+      didDrag: false,
+      pinchDist: null,
+      colorIndex: 0,
+    };
+    
+    // Compiled math.js cache
+    const compiledCache = new Map();
+    
+    // DOM References
+    const canvas = document.getElementById('graphCanvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('canvasContainer');
+    const exprInput = document.getElementById('exprInput');
+    const clearInputBtn = document.getElementById('clearInputBtn');
+    const plotBtn = document.getElementById('plotBtn');
+    const inputError = document.getElementById('inputError');
+    const inputErrorText = document.getElementById('inputErrorText');
+    const functionsList = document.getElementById('functionsList');
+    const emptyFuncsState = document.getElementById('emptyFuncsState');
+    const historyList = document.getElementById('historyList');
+    const emptyHistoryState = document.getElementById('emptyHistoryState');
+    const historyCountBadge = document.getElementById('historyCountBadge');
+    const undoBtn = document.getElementById('undoBtn');
+    const coordText = document.getElementById('coordText');
+    const coordDot = document.getElementById('coordDot');
+    const snapHint = document.getElementById('snapHint');
+    
+    // =========================================================================
+    // HELPER FUNCTIONS
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900',
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-red-600 text-white',
+      };
+      el.className = `toast-enter px-3.5 py-2 rounded-xl text-xs font-medium shadow-lg ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.transition = 'opacity 0.25s ease';
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 260);
+      }, 2200);
+    }
+    
+    function copyTextToClipboard(text, label = 'Copied to clipboard') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(label, 'success');
+      } catch (err) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(label, 'success'));
+        } else {
+          showToast('Could not copy text', 'error');
+        }
+      }
+    }
+    
+    function compileExpression(expr) {
+      if (compiledCache.has(expr)) return compiledCache.get(expr);
+      const cleaned = expr.trim().replace(/²/g, '^2').replace(/³/g, '^3').replace(/π/g, 'pi').replace(/√/g, 'sqrt');
+      const compiled = math.compile(cleaned);
+      // Quick smoke test
+      compiled.evaluate({ x: 1 });
+      compiledCache.set(expr, compiled);
+      return compiled;
+    }
+    
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY_FUNCS, JSON.stringify(state.functions));
+        localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(state.history.slice(0, 60)));
+      } catch (e) { /* Ignore storage quota errors */ }
+    }
+    
+    function pushUndo() {
+      state.undoStack.push(JSON.parse(JSON.stringify(state.functions)));
+      if (state.undoStack.length > 30) state.undoStack.shift();
+      undoBtn.disabled = state.undoStack.length === 0;
+    }
+    
+    function formatNumber(n) {
+      if (Math.abs(n) < 1e-10) return '0';
+      if (Math.abs(n) >= 1e5 || (Math.abs(n) < 1e-3 && Math.abs(n) > 0)) {
+        return n.toExponential(2);
+      }
+      return parseFloat(n.toFixed(4)).toString();
+    }
+    
+    // =========================================================================
+    // COORDINATE TRANSFORMS
+    // =========================================================================
+    function getCanvasSize() {
+      return { w: container.clientWidth, h: container.clientHeight };
+    }
+    
+    function enforceAspectRatio() {
+      if (!state.options.lockAspect) return;
+      const { w, h } = getCanvasSize();
+      if (w === 0 || h === 0) return;
+      const xRange = state.view.xMax - state.view.xMin;
+      const desiredYRange = xRange * (h / w);
+      const yCenter = (state.view.yMin + state.view.yMax) / 2;
+      state.view.yMin = yCenter - desiredYRange / 2;
+      state.view.yMax = yCenter + desiredYRange / 2;
+    }
+    
+    function mathToScreenX(x, w) {
+      return ((x - state.view.xMin) / (state.view.xMax - state.view.xMin)) * w;
+    }
+    function mathToScreenY(y, h) {
+      return h - ((y - state.view.yMin) / (state.view.yMax - state.view.yMin)) * h;
+    }
+    function screenToMathX(sx, w) {
+      return state.view.xMin + (sx / w) * (state.view.xMax - state.view.xMin);
+    }
+    function screenToMathY(sy, h) {
+      return state.view.yMax - (sy / h) * (state.view.yMax - state.view.yMin);
+    }
+    
+    function computeNiceStep(range, targetLines = 10) {
+      if (state.options.gridStep && state.options.gridStep > 0) return state.options.gridStep;
+      const rawStep = range / targetLines;
+      const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+      const norm = rawStep / mag;
+      if (norm < 1.5) return 1 * mag;
+      if (norm < 3.5) return 2 * mag;
+      if (norm < 7.5) return 5 * mag;
+      return 10 * mag;
+    }
+    
+    // =========================================================================
+    // CANVAS RENDERING ENGINE (High-DPI)
+    // =========================================================================
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      const { w, h } = getCanvasSize();
+      canvas.width = Math.max(1, Math.floor(w * dpr));
+      canvas.height = Math.max(1, Math.floor(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      enforceAspectRatio();
+      syncAxisInputs();
+      render();
+    }
+    
+    function render() {
+      const { w, h } = getCanvasSize();
+      if (w === 0 || h === 0) return;
+      const isDark = document.documentElement.classList.contains('dark');
+      
+      // Background
+      ctx.fillStyle = isDark ? '#020617' : '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      
+      const xRange = state.view.xMax - state.view.xMin;
+      const yRange = state.view.yMax - state.view.yMin;
+      const stepX = computeNiceStep(xRange, Math.max(6, Math.floor(w / 85)));
+      const stepY = state.options.lockAspect ? stepX : computeNiceStep(yRange, Math.max(6, Math.floor(h / 75)));
+      
+      // Minor Grid Lines
+      if (state.options.showGrid && state.options.showMinorGrid) {
+        const mStepX = stepX / 5;
+        const mStepY = stepY / 5;
+        ctx.strokeStyle = isDark ? 'rgba(51,65,85,0.28)' : 'rgba(226,232,240,0.65)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        const startX = Math.floor(state.view.xMin / mStepX) * mStepX;
+        for (let x = startX; x <= state.view.xMax; x += mStepX) {
+          const sx = mathToScreenX(x, w);
+          ctx.moveTo(sx, 0);
+          ctx.lineTo(sx, h);
+        }
+        const startY = Math.floor(state.view.yMin / mStepY) * mStepY;
+        for (let y = startY; y <= state.view.yMax; y += mStepY) {
+          const sy = mathToScreenY(y, h);
+          ctx.moveTo(0, sy);
+          ctx.lineTo(w, sy);
+        }
+        ctx.stroke();
+      }
+      
+      // Major Grid Lines
+      if (state.options.showGrid) {
+        ctx.strokeStyle = isDark ? 'rgba(71,85,105,0.5)' : 'rgba(203,213,225,0.85)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        const startX = Math.floor(state.view.xMin / stepX) * stepX;
+        for (let x = startX; x <= state.view.xMax; x += stepX) {
+          const sx = mathToScreenX(x, w);
+          ctx.moveTo(sx, 0);
+          ctx.lineTo(sx, h);
+        }
+        const startY = Math.floor(state.view.yMin / stepY) * stepY;
+        for (let y = startY; y <= state.view.yMax; y += stepY) {
+          const sy = mathToScreenY(y, h);
+          ctx.moveTo(0, sy);
+          ctx.lineTo(w, sy);
+        }
+        ctx.stroke();
+      }
+      
+      // Principal Axes (X=0, Y=0)
+      const originX = mathToScreenX(0, w);
+      const originY = mathToScreenY(0, h);
+      ctx.strokeStyle = isDark ? '#94a3b8' : '#334155';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      if (originY >= 0 && originY <= h) {
+        ctx.moveTo(0, originY);
+        ctx.lineTo(w, originY);
+      }
+      if (originX >= 0 && originX <= w) {
+        ctx.moveTo(originX, 0);
+        ctx.lineTo(originX, h);
+      }
+      ctx.stroke();
+      
+      // Axis Numbers
+      if (state.options.showNumbers) {
+        ctx.font = '500 11px "JetBrains Mono", monospace';
+        ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+        const startX = Math.floor(state.view.xMin / stepX) * stepX;
+        const labelY = Math.min(Math.max(originY + 14, 14), h - 6);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let x = startX; x <= state.view.xMax; x += stepX) {
+          if (Math.abs(x) < stepX * 0.001) continue;
+          const sx = mathToScreenX(x, w);
+          ctx.fillText(formatNumber(x), sx, labelY - 10);
+        }
+        
+        const startY = Math.floor(state.view.yMin / stepY) * stepY;
+        const labelX = Math.min(Math.max(originX - 8, 28), w - 6);
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let y = startY; y <= state.view.yMax; y += stepY) {
+          if (Math.abs(y) < stepY * 0.001) continue;
+          const sy = mathToScreenY(y, h);
+          ctx.fillText(formatNumber(y), labelX, sy);
+        }
+      }
+      
+      // Axis Labels (x, y)
+      if (state.options.showLabels) {
+        ctx.font = '600 13px "Inter", sans-serif';
+        ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('x', w - 10, Math.min(Math.max(originY - 6, 20), h - 10));
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('y', Math.min(Math.max(originX + 8, 10), w - 20), 10);
+      }
+      
+      // Plot Functions
+      const samples = Math.min(2400, Math.max(800, w * 2));
+      state.functions.forEach((fn) => {
+        if (!fn.visible) return;
+        let compiled;
+        try {
+          compiled = compileExpression(fn.expr);
+        } catch { return; }
+        
+        ctx.strokeStyle = fn.color;
+        ctx.lineWidth = 2.5;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        
+        let prevY = null;
+        let penDown = false;
+        const jumpThreshold = h * 0.85;
+        
+        for (let i = 0; i <= samples; i++) {
+          const sx = (i / samples) * w;
+          const x = screenToMathX(sx, w);
+          let y;
+          try {
+            y = compiled.evaluate({ x });
+          } catch {
+            penDown = false;
+            prevY = null;
+            continue;
+          }
+          if (typeof y !== 'number' || !Number.isFinite(y)) {
+            penDown = false;
+            prevY = null;
+            continue;
+          }
+          const sy = mathToScreenY(y, h);
+          
+          // Avoid connecting asymptote jumps
+          if (penDown && prevY !== null && Math.abs(sy - prevY) > jumpThreshold) {
+            penDown = false;
+          }
+          if (sy < -h * 4 || sy > h * 5) {
+            penDown = false;
+            prevY = sy;
+            continue;
+          }
+          
+          if (!penDown) {
+            ctx.moveTo(sx, sy);
+            penDown = true;
+          } else {
+            ctx.lineTo(sx, sy);
+          }
+          prevY = sy;
+        }
+        ctx.stroke();
+      });
+      
+      // Crosshair & Curve Snap Indicator
+      if (state.hover.active && !state.isDragging) {
+        const sx = state.hover.snapped ? mathToScreenX(state.hover.snapped.x, w) : state.hover.screenX;
+        const sy = state.hover.snapped ? mathToScreenY(state.hover.snapped.y, h) : state.hover.screenY;
+        
+        ctx.save();
+        ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.35)' : 'rgba(100,116,139,0.35)';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx, h);
+        ctx.moveTo(0, sy);
+        ctx.lineTo(w, sy);
+        ctx.stroke();
+        ctx.restore();
+        
+        if (state.hover.snapped) {
+          ctx.beginPath();
+          ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+          ctx.fillStyle = state.hover.snapped.color;
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = isDark ? '#020617' : '#ffffff';
+          ctx.stroke();
+        }
+      }
+    }
+    
+    // =========================================================================
+    // UI RENDERING
+    // =========================================================================
+    function renderFunctionsList() {
+      functionsList.innerHTML = '';
+      if (state.functions.length === 0) {
+        emptyFuncsState.classList.remove('hidden');
+        return;
+      }
+      emptyFuncsState.classList.add('hidden');
+      
+      state.functions.forEach((fn) => {
+        const card = document.createElement('div');
+        card.className = `group flex items-center gap-2 p-2.5 rounded-xl border transition ${
+          fn.visible
+            ? 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 shadow-sm'
+            : 'bg-slate-50 dark:bg-slate-900 border-slate-200/60 dark:border-slate-800 opacity-60'
+        }`;
+        
+        card.innerHTML = `
+          <input type="color" value="${fn.color}" data-id="${fn.id}" class="fn-color w-5 h-5 rounded-full border-0 cursor-pointer bg-transparent shrink-0" title="Change curve color" />
+          <div class="flex-1 min-w-0 font-mono text-sm text-slate-800 dark:text-slate-100 truncate" title="f(x) = ${fn.expr}">
+            <span class="text-slate-400 text-xs mr-1">y=</span>${fn.expr}
+          </div>
+          <div class="flex items-center gap-0.5 shrink-0">
+            <button data-id="${fn.id}" class="fn-copy p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-700 transition" title="Copy equation">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+            </button>
+            <button data-id="${fn.id}" class="fn-toggle p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 transition" title="${fn.visible ? 'Hide' : 'Show'}">
+              ${fn.visible
+                ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>`
+                : `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>`
+              }
+            </button>
+            <button data-id="${fn.id}" class="fn-delete p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 transition" title="Delete">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          </div>
+        `;
+        functionsList.appendChild(card);
+      });
+      
+      // Attach listeners
+      functionsList.querySelectorAll('.fn-color').forEach(el => {
+        el.addEventListener('input', (e) => {
+          const fn = state.functions.find(f => f.id === e.target.dataset.id);
+          if (fn) { fn.color = e.target.value; saveState(); render(); }
+        });
+      });
+      functionsList.querySelectorAll('.fn-copy').forEach(el => {
+        el.addEventListener('click', (e) => {
+          const fn = state.functions.find(f => f.id === e.currentTarget.dataset.id);
+          if (fn) copyTextToClipboard(fn.expr, `Copied "${fn.expr}"`);
+        });
+      });
+      functionsList.querySelectorAll('.fn-toggle').forEach(el => {
+        el.addEventListener('click', (e) => {
+          const fn = state.functions.find(f => f.id === e.currentTarget.dataset.id);
+          if (fn) { fn.visible = !fn.visible; saveState(); renderFunctionsList(); render(); }
+        });
+      });
+      functionsList.querySelectorAll('.fn-delete').forEach(el => {
+        el.addEventListener('click', (e) => {
+          pushUndo();
+          state.functions = state.functions.filter(f => f.id !== e.currentTarget.dataset.id);
+          saveState();
+          renderFunctionsList();
+          render();
+        });
+      });
+    }
+    
+    function renderHistoryList() {
+      historyCountBadge.textContent = state.history.length;
+      historyList.innerHTML = '';
+      if (state.history.length === 0) {
+        emptyHistoryState.classList.remove('hidden');
+        return;
+      }
+      emptyHistoryState.classList.add('hidden');
+      
+      state.history.forEach((item) => {
+        const el = document.createElement('div');
+        el.className = 'p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-2';
+        el.innerHTML = `
+          <div class="min-w-0 flex-1">
+            <div class="font-mono text-sm text-slate-800 dark:text-slate-100 truncate">${item.expr}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">${item.timestamp}</div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button data-expr="${item.expr.replace(/"/g, '&quot;')}" class="hist-plot px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-medium transition">Plot</button>
+            <button data-expr="${item.expr.replace(/"/g, '&quot;')}" class="hist-copy p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-white dark:hover:bg-slate-700 transition" title="Copy">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            </button>
+            <button data-id="${item.id}" class="hist-del p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-white dark:hover:bg-slate-700 transition" title="Delete">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+        `;
+        historyList.appendChild(el);
+      });
+      
+      historyList.querySelectorAll('.hist-plot').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          addFunction(e.currentTarget.dataset.expr, false);
+          switchTab('functions');
+        });
+      });
+      historyList.querySelectorAll('.hist-copy').forEach(btn => {
+        btn.addEventListener('click', (e) => copyTextToClipboard(e.currentTarget.dataset.expr, 'Copied expression'));
+      });
+      historyList.querySelectorAll('.hist-del').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          state.history = state.history.filter(h => h.id !== e.currentTarget.dataset.id);
+          saveState();
+          renderHistoryList();
+        });
+      });
+    }
+    
+    function syncAxisInputs() {
+      document.getElementById('xMinInput').value = parseFloat(state.view.xMin.toFixed(4));
+      document.getElementById('xMaxInput').value = parseFloat(state.view.xMax.toFixed(4));
+      document.getElementById('yMinInput').value = parseFloat(state.view.yMin.toFixed(4));
+      document.getElementById('yMaxInput').value = parseFloat(state.view.yMax.toFixed(4));
+    }
+    
+    function addFunction(rawExpr, recordHistory = true) {
+      const expr = rawExpr.trim();
+      if (!expr) return;
+      try {
+        compileExpression(expr);
+        inputError.classList.add('hidden');
+      } catch (err) {
+        inputErrorText.textContent = err.message || 'Invalid mathematical expression';
+        inputError.classList.remove('hidden');
+        return;
+      }
+      
+      pushUndo();
+      const color = PALETTE[state.colorIndex % PALETTE.length];
+      state.colorIndex++;
+      state.functions.push({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        expr,
+        color,
+        visible: true,
+      });
+      
+      if (recordHistory) {
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        state.history.unshift({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+          expr,
+          timestamp: timeStr,
+        });
+        if (state.history.length > 60) state.history.pop();
+      }
+      
+      exprInput.value = '';
+      clearInputBtn.classList.add('hidden');
+      saveState();
+      renderFunctionsList();
+      renderHistoryList();
+      render();
+    }
+    
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle('border-blue-600', active);
+        btn.classList.toggle('text-blue-600', active);
+        btn.classList.toggle('dark:text-blue-400', active);
+        btn.classList.toggle('bg-white', active);
+        btn.classList.toggle('dark:bg-slate-900', active);
+        btn.classList.toggle('border-transparent', !active);
+        btn.classList.toggle('text-slate-500', !active);
+      });
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+    }
+    
+    function zoomBy(factor, centerX = null, centerY = null) {
+      const cx = centerX !== null ? centerX : (state.view.xMin + state.view.xMax) / 2;
+      const cy = centerY !== null ? centerY : (state.view.yMin + state.view.yMax) / 2;
+      state.view.xMin = cx + (state.view.xMin - cx) * factor;
+      state.view.xMax = cx + (state.view.xMax - cx) * factor;
+      state.view.yMin = cy + (state.view.yMin - cy) * factor;
+      state.view.yMax = cy + (state.view.yMax - cy) * factor;
+      syncAxisInputs();
+      render();
+    }
+    
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    
+    // Plot & Input
+    plotBtn.addEventListener('click', () => addFunction(exprInput.value));
+    exprInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); addFunction(exprInput.value); }
+    });
+    exprInput.addEventListener('input', () => {
+      clearInputBtn.classList.toggle('hidden', !exprInput.value);
+      inputError.classList.add('hidden');
+    });
+    clearInputBtn.addEventListener('click', () => {
+      exprInput.value = '';
+      clearInputBtn.classList.add('hidden');
+      inputError.classList.add('hidden');
+      exprInput.focus();
+    });
+    
+    // Keypad
+    const mathKeypad = document.getElementById('mathKeypad');
+    document.getElementById('toggleKeypadBtn').addEventListener('click', () => {
+      mathKeypad.classList.toggle('hidden');
+      document.getElementById('keypadChevron').classList.toggle('rotate-180');
+    });
+    mathKeypad.querySelectorAll('.kp-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const start = exprInput.selectionStart;
+        const end = exprInput.selectionEnd;
+        const val = btn.dataset.insert;
+        exprInput.value = exprInput.value.slice(0, start) + val + exprInput.value.slice(end);
+        exprInput.focus();
+        exprInput.setSelectionRange(start + val.length, start + val.length);
+        clearInputBtn.classList.remove('hidden');
+      });
+    });
+    
+    // Presets
+    document.querySelectorAll('.preset-chip').forEach(btn => {
+      btn.addEventListener('click', () => addFunction(btn.dataset.preset));
+    });
+    
+    // Clear all / History
+    document.getElementById('clearAllFuncsBtn').addEventListener('click', () => {
+      if (state.functions.length === 0) return;
+      pushUndo();
+      state.functions = [];
+      saveState();
+      renderFunctionsList();
+      render();
+    });
+    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+      state.history = [];
+      saveState();
+      renderHistoryList();
+      showToast('History cleared');
+    });
+    
+    // Undo
+    undoBtn.addEventListener('click', () => {
+      if (state.undoStack.length === 0) return;
+      state.functions = state.undoStack.pop();
+      undoBtn.disabled = state.undoStack.length === 0;
+      saveState();
+      renderFunctionsList();
+      render();
+      showToast('Undid last action');
+    });
+    
+    // Axes & Display Options
+    document.getElementById('applyAxesBtn').addEventListener('click', () => {
+      const xMin = parseFloat(document.getElementById('xMinInput').value);
+      const xMax = parseFloat(document.getElementById('xMaxInput').value);
+      const yMin = parseFloat(document.getElementById('yMinInput').value);
+      const yMax = parseFloat(document.getElementById('yMaxInput').value);
+      const step = parseFloat(document.getElementById('gridStepInput').value);
+      if (Number.isFinite(xMin) && Number.isFinite(xMax) && xMin < xMax &&
+          Number.isFinite(yMin) && Number.isFinite(yMax) && yMin < yMax) {
+        state.view = { xMin, xMax, yMin, yMax };
+        state.options.gridStep = Number.isFinite(step) && step > 0 ? step : null;
+        enforceAspectRatio();
+        syncAxisInputs();
+        render();
+        showToast('Axes updated', 'success');
+      } else {
+        showToast('Invalid axis bounds (min must be < max)', 'error');
+      }
+    });
+    
+    const resetView = () => {
+      state.view = { xMin: -10, xMax: 10, yMin: -6.5, yMax: 6.5 };
+      state.options.gridStep = null;
+      document.getElementById('gridStepInput').value = '';
+      enforceAspectRatio();
+      syncAxisInputs();
+      render();
+    };
+    document.getElementById('resetAxesBtn').addEventListener('click', resetView);
+    document.getElementById('resetViewBtn').addEventListener('click', resetView);
+    
+    document.getElementById('toggleGrid').addEventListener('change', (e) => { state.options.showGrid = e.target.checked; render(); });
+    document.getElementById('toggleMinorGrid').addEventListener('change', (e) => { state.options.showMinorGrid = e.target.checked; render(); });
+    document.getElementById('toggleNumbers').addEventListener('change', (e) => { state.options.showNumbers = e.target.checked; render(); });
+    document.getElementById('toggleLabels').addEventListener('change', (e) => { state.options.showLabels = e.target.checked; render(); });
+    document.getElementById('toggleAspect').addEventListener('change', (e) => { state.options.lockAspect = e.target.checked; enforceAspectRatio(); syncAxisInputs(); render(); });
+    
+    // Zoom Buttons
+    document.getElementById('zoomInBtn').addEventListener('click', () => zoomBy(0.75));
+    document.getElementById('zoomOutBtn').addEventListener('click', () => zoomBy(1.33));
+    
+    // Theme Toggle
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      const html = document.documentElement;
+      html.classList.toggle('dark');
+      const isDark = html.classList.contains('dark');
+      try { localStorage.setItem(STORAGE_KEY_THEME, isDark ? 'dark' : 'light'); } catch {}
+      render();
+    });
+    
+    // Export PNG & Copy PNG
+    document.getElementById('exportPngBtn').addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.download = 'graphstudio-plot.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast('Exported PNG image', 'success');
+    });
+    
+    document.getElementById('copyImageBtn').addEventListener('click', () => {
+      canvas.toBlob(async (blob) => {
+        if (!blob) return showToast('Export failed', 'error');
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          showToast('Graph PNG copied to clipboard!', 'success');
+        } catch {
+          showToast('Clipboard blocked — use Export PNG instead', 'error');
+        }
+      }, 'image/png');
+    });
+    
+    // Mobile Sidebar Drawer
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('sidebarBackdrop');
+    const toggleMobileDrawer = () => {
+      sidebar.classList.toggle('-translate-x-full');
+      backdrop.classList.toggle('hidden');
+    };
+    document.getElementById('mobileMenuBtn').addEventListener('click', toggleMobileDrawer);
+    backdrop.addEventListener('click', toggleMobileDrawer);
+    
+    // Canvas Mouse/Pointer Interactions (Pan, Trace, Snap, Click-to-Copy)
+    canvas.addEventListener('pointerdown', (e) => {
+      state.isDragging = true;
+      state.didDrag = false;
+      state.dragStart = {
+        x: e.clientX,
+        y: e.clientY,
+        xMin: state.view.xMin,
+        xMax: state.view.xMax,
+        yMin: state.view.yMin,
+        yMax: state.view.yMax,
+      };
+      canvas.classList.add('dragging');
+      canvas.setPointerCapture(e.pointerId);
+    });
+    
+    canvas.addEventListener('pointermove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      const { w, h } = getCanvasSize();
+      
+      if (state.isDragging) {
+        const dx = e.clientX - state.dragStart.x;
+        const dy = e.clientY - state.dragStart.y;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) state.didDrag = true;
+        const xShift = (dx / w) * (state.dragStart.xMax - state.dragStart.xMin);
+        const yShift = (dy / h) * (state.dragStart.yMax - state.dragStart.yMin);
+        state.view.xMin = state.dragStart.xMin - xShift;
+        state.view.xMax = state.dragStart.xMax - xShift;
+        state.view.yMin = state.dragStart.yMin + yShift;
+        state.view.yMax = state.dragStart.yMax + yShift;
+        syncAxisInputs();
+        render();
+        return;
+      }
+      
+      // Hover crosshair & curve snapping
+      const mathX = screenToMathX(sx, w);
+      const mathY = screenToMathY(sy, h);
+      let closest = null;
+      let minDist = 22; // px snap radius
+      
+      state.functions.forEach(fn => {
+        if (!fn.visible) return;
+        try {
+          const yVal = compileExpression(fn.expr).evaluate({ x: mathX });
+          if (typeof yVal === 'number' && Number.isFinite(yVal)) {
+            const curveSy = mathToScreenY(yVal, h);
+            const dist = Math.abs(curveSy - sy);
+            if (dist < minDist) {
+              minDist = dist;
+              closest = { funcId: fn.id, color: fn.color, expr: fn.expr, x: mathX, y: yVal };
+            }
+          }
+        } catch {}
+      });
+      
+      state.hover = { active: true, screenX: sx, screenY: sy, mathX, mathY, snapped: closest };
+      if (closest) {
+        coordDot.style.backgroundColor = closest.color;
+        coordDot.classList.remove('hidden');
+        snapHint.classList.remove('hidden');
+        coordText.textContent = `(${formatNumber(closest.x)}, ${formatNumber(closest.y)})`;
+      } else {
+        coordDot.classList.add('hidden');
+        snapHint.classList.add('hidden');
+        coordText.textContent = `x: ${formatNumber(mathX)}, y: ${formatNumber(mathY)}`;
+      }
+      render();
+    });
+    
+    canvas.addEventListener('pointerup', (e) => {
+      canvas.classList.remove('dragging');
+      if (!state.didDrag && state.hover.snapped) {
+        const pt = `(${formatNumber(state.hover.snapped.x)}, ${formatNumber(state.hover.snapped.y)})`;
+        copyTextToClipboard(pt, `Copied coordinates ${pt}`);
+      }
+      state.isDragging = false;
+      canvas.releasePointerCapture(e.pointerId);
+    });
+    
+    canvas.addEventListener('pointerleave', () => {
+      state.hover.active = false;
+      render();
+    });
+    
+    // Wheel Zoom (centered on cursor)
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const { w, h } = getCanvasSize();
+      const cx = screenToMathX(e.clientX - rect.left, w);
+      const cy = screenToMathY(e.clientY - rect.top, h);
+      const factor = e.deltaY < 0 ? 0.85 : 1.18;
+      zoomBy(factor, cx, cy);
+    }, { passive: false });
+    
+    // Global Keyboard Shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement.tagName === 'INPUT') return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        undoBtn.click();
+        return;
+      }
+      const xShift = (state.view.xMax - state.view.xMin) * 0.1;
+      const yShift = (state.view.yMax - state.view.yMin) * 0.1;
+      if (e.key === 'ArrowLeft') { state.view.xMin -= xShift; state.view.xMax -= xShift; syncAxisInputs(); render(); }
+      else if (e.key === 'ArrowRight') { state.view.xMin += xShift; state.view.xMax += xShift; syncAxisInputs(); render(); }
+      else if (e.key === 'ArrowUp') { state.view.yMin += yShift; state.view.yMax += yShift; syncAxisInputs(); render(); }
+      else if (e.key === 'ArrowDown') { state.view.yMin -= yShift; state.view.yMax -= yShift; syncAxisInputs(); render(); }
+      else if (e.key === '+' || e.key === '=') { zoomBy(0.8); }
+      else if (e.key === '-') { zoomBy(1.25); }
+    });
+    
+    window.addEventListener('resize', resizeCanvas);
+    
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+    (function init() {
+      // Theme (light mode default)
+      const savedTheme = localStorage.getItem(STORAGE_KEY_THEME);
+      if (savedTheme === 'dark') document.documentElement.classList.add('dark');
+      
+      // Load saved functions & history
+      try {
+        const savedFuncs = JSON.parse(localStorage.getItem(STORAGE_KEY_FUNCS) || '[]');
+        const savedHistory = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY) || '[]');
+        if (Array.isArray(savedFuncs) && savedFuncs.length > 0) {
+          state.functions = savedFuncs;
+          state.colorIndex = savedFuncs.length;
+        } else {
+          // Starter functions so the graph looks alive immediately
+          state.functions = [
+            { id: 'init1', expr: 'sin(x)', color: '#2563eb', visible: true },
+            { id: 'init2', expr: '0.2 * x^2 - 2', color: '#dc2626', visible: true },
+          ];
+          state.colorIndex = 2;
+        }
+        if (Array.isArray(savedHistory)) state.history = savedHistory;
+      } catch {
+        state.functions = [{ id: 'init1', expr: 'sin(x)', color: '#2563eb', visible: true }];
+      }
+      
+      renderFunctionsList();
+      renderHistoryList();
+      resizeCanvas();
+    })();
+  </script>
+  
+  <section class=seo>
+        GraphStudio is a fast, modern online graphing calculator designed for students, educators, and engineers
+        who want effortless function plotting right in the browser. Enter any algebraic or trigonometric equation
+        to render crisp, high-DPI curves instantly, layer multiple functions with custom colours, and inspect exact
+        coordinates with interactive curve snapping. Built with a clean light-mode workspace (plus a dark mode toggle),
+        GraphStudio includes persistent equation history, fully modifiable axes and grid scales, keyboard shortcuts,
+        and one-click copy, paste, and PNG export—making it easy to visualize math and drop clean graphs straight
+        into notes, slides, or assignments.
+  </section>
+  
+  
+</body>
+</html>
