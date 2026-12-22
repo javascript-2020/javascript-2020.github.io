@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>URLKit — Text URL Encoder &amp; Decoder</title>
+  
+  <meta name=description content='Encode and decode URLs, query parameters, and UTF-8 text in real time with a fast, light-mode-first developer utility. Supports encodeURIComponent, encodeURI, and form/query (+) modes, one-click copy and paste, byte-diff stats, an interactive URL inspector, and local conversion history—all in your browser.'>
+  
+  
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            },
+          },
+          boxShadow: {
+            card: '0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.04)',
+            'card-dark': '0 1px 3px 0 rgba(0, 0, 0, 0.35), 0 1px 2px -1px rgba(0, 0, 0, 0.25)',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Subtle custom scrollbars */
+    textarea::-webkit-scrollbar,
+    .custom-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    textarea::-webkit-scrollbar-track,
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    textarea::-webkit-scrollbar-thumb,
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background-color: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+    textarea::-webkit-scrollbar-thumb:hover,
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background-color: rgba(100, 116, 139, 0.65);
+    }
+    /* Smooth panel transitions */
+    .drawer-enter {
+      animation: slideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .toast-enter {
+      animation: toastUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes toastUp {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 10px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(1);
+      }
+    }
+  </style>
+  
+    <style>
+    
+    
+  .seo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    
+    
+    </style>
+    
+    
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen font-sans antialiased transition-colors duration-200 selection:bg-brand-100 selection:text-brand-700 dark:selection:bg-brand-600/30 dark:selection:text-brand-100">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80 transition-colors">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-semibold tracking-tight leading-tight">URLKit</h1>
+          <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 leading-tight hidden sm:block">Text URL Encoder, Decoder &amp; Inspector</p>
+        </div>
+      </div>
+      
+      <!-- Right Header Actions -->
+      <div class="flex items-center gap-2">
+        <!-- Shortcuts hint (desktop) -->
+        <div class="hidden md:flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500 mr-2">
+          <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-slate-600 dark:text-slate-300">⌘/Ctrl+Enter</kbd>
+          <span>convert</span>
+          <span class="mx-1">·</span>
+          <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-slate-600 dark:text-slate-300">⌘/Ctrl+⇧+C</kbd>
+          <span>copy</span>
+        </div>
+        
+        <!-- History Toggle Button -->
+        <button id="btnToggleHistory" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700/80 border border-slate-200/70 dark:border-slate-700/70 transition-all active:scale-95"
+          aria-label="Toggle conversion history">
+          <svg class="w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>History</span>
+          <span id="historyBadge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-brand-600 text-white text-[10px] font-semibold flex items-center justify-center">0</span>
+        </button>
+        
+        <!-- Light / Dark Theme Toggle -->
+        <button id="btnThemeToggle" type="button"
+          class="p-2 rounded-xl text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700/80 border border-slate-200/70 dark:border-slate-700/70 transition-all active:scale-95"
+          title="Toggle Light / Dark theme" aria-label="Toggle theme">
+          <!-- Sun icon (shown in dark mode) -->
+          <svg class="w-4 h-4 sm:w-5 sm:h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <!-- Moon icon (shown in light mode) -->
+          <svg class="w-4 h-4 sm:w-5 sm:h-5 block dark:hidden text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-5">
+  
+    <!-- Control Bar Card -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+      <!-- Left: Mode Selector Tabs + Swap -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200/60 dark:border-slate-700/60" role="tablist" aria-label="Conversion mode">
+          <button id="modeEncode" type="button" role="tab" aria-selected="true"
+            class="px-4 py-1.5 rounded-lg text-sm font-medium transition-all bg-white dark:bg-slate-900 text-brand-600 dark:text-brand-200 shadow-sm">
+            Encode
+          </button>
+          <button id="modeDecode" type="button" role="tab" aria-selected="false"
+            class="px-4 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">
+            Decode
+          </button>
+        </div>
+        
+        <button id="btnSwap" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all active:scale-95"
+          title="Swap Input and Output and flip mode">
+          <svg class="w-4 h-4 text-brand-600 dark:text-brand-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+          </svg>
+          <span>Swap</span>
+        </button>
+      </div>
+      
+      <!-- Center: Method Selector -->
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider mr-1">Method</span>
+        <div class="inline-flex flex-wrap gap-1.5" role="group" aria-label="Encoding method">
+          <button type="button" data-method="component"
+            class="method-btn px-3 py-1.5 rounded-lg text-xs font-medium font-mono transition-all border border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/15 dark:text-brand-200"
+            title="Encodes all special characters including / ? : @ &amp; = + $ , #">
+            encodeURIComponent
+          </button>
+          <button type="button" data-method="uri"
+            class="method-btn px-3 py-1.5 rounded-lg text-xs font-medium font-mono transition-all border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+            title="Preserves URL structure characters like : / ? &amp; = #">
+            encodeURI
+          </button>
+          <button type="button" data-method="form"
+            class="method-btn px-3 py-1.5 rounded-lg text-xs font-medium font-mono transition-all border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+            title="application/x-www-form-urlencoded style: spaces encoded as +">
+            Form / Query (+)
+          </button>
+        </div>
+      </div>
+      
+      <!-- Right: Live Toggle & Manual Convert Button -->
+      <div class="flex items-center justify-between lg:justify-end gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800">
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+          <input id="toggleLive" type="checkbox" checked class="sr-only peer" />
+          <div class="relative w-9 h-5 bg-slate-200 dark:bg-slate-700 rounded-full peer peer-checked:bg-brand-600 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-transform peer-checked:after:translate-x-4 shadow-inner"></div>
+          <span class="text-xs font-medium text-slate-600 dark:text-slate-300">Live convert</span>
+        </label>
+        
+        <button id="btnConvert" type="button"
+          class="hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition-all active:scale-95">
+          <span>Convert</span>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+          </svg>
+        </button>
+        
+        <button id="btnSaveHistory" type="button"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-all"
+          title="Save current conversion to history">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+          </svg>
+          <span class="hidden sm:inline">Save</span>
+        </button>
+      </div>
+    </section>
+    
+    <!-- Error Banner (for malformed URI decoding) -->
+    <div id="errorBanner" class="hidden rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 flex items-center gap-2.5 text-sm text-rose-700 dark:text-rose-300 drawer-enter">
+      <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+      <span id="errorMessage">Malformed URI sequence detected.</span>
+    </div>
+    
+    <!-- Dual-Pane Converter Grid -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+      <!-- Input Pane -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark flex flex-col overflow-hidden focus-within:ring-2 focus-within:ring-brand-500/25 focus-within:border-brand-500/50 transition-all">
+        <!-- Pane Header -->
+        <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60 dark:bg-slate-900/60">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-brand-500"></span>
+            <h2 id="inputPaneTitle" class="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100">Input — Plain Text / Raw URL</h2>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btnSample" type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-brand-700 dark:text-brand-200 bg-brand-50 hover:bg-brand-100 dark:bg-brand-500/15 dark:hover:bg-brand-500/25 transition-colors active:scale-95">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              Sample
+            </button>
+            <button id="btnPasteInput" type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors active:scale-95">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+              </svg>
+              Paste
+            </button>
+            <button id="btnCopyInput" type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors active:scale-95">
+              <svg class="w-3.5 h-3.5 copy-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span class="copy-label">Copy</span>
+            </button>
+            <button id="btnClear" type="button"
+              class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors active:scale-95"
+              title="Clear input and output">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+              <span class="hidden sm:inline">Clear</span>
+            </button>
+          </div>
+        </div>
+        
+        <!-- Textarea -->
+        <textarea id="inputText"
+          spellcheck="false"
+          placeholder="Type or paste a URL, query string, or special text here..."
+          class="w-full h-56 sm:h-64 lg:h-72 p-4 font-mono text-sm leading-relaxed bg-transparent text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 resize-none focus:outline-none"></textarea>
+          
+        <!-- Stats Bar -->
+        <div class="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <div class="flex items-center gap-3">
+            <span><strong id="inputChars" class="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">0</strong> chars</span>
+            <span class="text-slate-300 dark:text-slate-700">|</span>
+            <span><strong id="inputBytes" class="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">0</strong> bytes</span>
+          </div>
+          <span id="urlDetectedBadge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 font-medium text-[11px]">
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            Valid URL detected
+          </span>
+        </div>
+      </div>
+      
+      <!-- Output Pane -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark flex flex-col overflow-hidden focus-within:ring-2 focus-within:ring-brand-500/25 focus-within:border-brand-500/50 transition-all">
+        <!-- Pane Header -->
+        <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60 dark:bg-slate-900/60">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <h2 id="outputPaneTitle" class="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100">Output — Encoded Result</h2>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btnCopyOutput" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-sm transition-all active:scale-95">
+              <svg class="w-3.5 h-3.5 copy-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span class="copy-label">Copy Output</span>
+            </button>
+          </div>
+        </div>
+        
+        <!-- Textarea -->
+        <textarea id="outputText"
+          readonly
+          spellcheck="false"
+          placeholder="Encoded or decoded result will appear here..."
+          class="w-full h-56 sm:h-64 lg:h-72 p-4 font-mono text-sm leading-relaxed bg-slate-50/30 dark:bg-slate-950/30 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 resize-none focus:outline-none"></textarea>
+          
+        <!-- Stats Bar -->
+        <div class="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <div class="flex items-center gap-3">
+            <span><strong id="outputChars" class="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">0</strong> chars</span>
+            <span class="text-slate-300 dark:text-slate-700">|</span>
+            <span><strong id="outputBytes" class="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">0</strong> bytes</span>
+          </div>
+          <span id="sizeDiffBadge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium text-[11px] tabular-nums">
+            0% size
+          </span>
+        </div>
+      </div>
+    </section>
+    
+    <!-- Collapsible URL Breakdown / Inspector -->
+    <section id="inspectorSection" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark overflow-hidden drawer-enter">
+      <button id="btnToggleInspector" type="button"
+        class="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors">
+        <div class="flex items-center gap-2.5">
+          <div class="w-7 h-7 rounded-lg bg-brand-50 dark:bg-brand-500/15 text-brand-600 dark:text-brand-200 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">URL Breakdown &amp; Query Inspector</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Edit query parameters below to update the URL live</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="paramCountBadge" class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-200">0 params</span>
+          <svg id="inspectorChevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </div>
+      </button>
+      
+      <div id="inspectorBody" class="px-4 sm:px-5 pb-5 pt-1 border-t border-slate-100 dark:border-slate-800 space-y-4">
+        <!-- Core URL Parts Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3">
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Protocol</div>
+            <div id="partProtocol" class="font-mono text-xs text-slate-800 dark:text-slate-200 truncate">—</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Host</div>
+            <div id="partHost" class="font-mono text-xs text-slate-800 dark:text-slate-200 truncate">—</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Pathname</div>
+            <div id="partPathname" class="font-mono text-xs text-slate-800 dark:text-slate-200 truncate">—</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Hash</div>
+            <div id="partHash" class="font-mono text-xs text-slate-800 dark:text-slate-200 truncate">—</div>
+          </div>
+        </div>
+        
+        <!-- Editable Query Parameters Table -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider">Query Parameters</h4>
+            <button id="btnAddParam" type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-brand-700 dark:text-brand-200 bg-brand-50 hover:bg-brand-100 dark:bg-brand-500/15 dark:hover:bg-brand-500/25 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              Add param
+            </button>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-700/80">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-slate-50 dark:bg-slate-800/80 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <tr>
+                  <th class="py-2 px-3 font-semibold w-1/3">Key</th>
+                  <th class="py-2 px-3 font-semibold">Value</th>
+                  <th class="py-2 px-3 font-semibold text-right w-24">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="paramsTableBody" class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  
+  <!-- History Slide-over Drawer -->
+  <div id="historyBackdrop" class="hidden fixed inset-0 z-40 bg-slate-900/30 dark:bg-black/50 backdrop-blur-xs transition-opacity"></div>
+  <aside id="historyDrawer"
+    class="fixed top-0 right-0 z-50 h-full w-full max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl transform translate-x-full transition-transform duration-200 ease-out flex flex-col">
+    <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-brand-600 dark:text-brand-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Conversion History</h2>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnClearHistory" type="button"
+          class="px-2.5 py-1 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors">
+          Clear all
+        </button>
+        <button id="btnCloseHistory" type="button"
+          class="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          aria-label="Close history">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    
+    <div id="historyList" class="flex-1 overflow-y-auto custom-scroll p-4 space-y-2.5">
+      <!-- Populated dynamically -->
+    </div>
+  </aside>
+  
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs sm:text-sm font-medium shadow-lg flex items-center gap-2 toast-enter">
+    <svg id="toastIcon" class="w-4 h-4 text-emerald-400 dark:text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+    </svg>
+    <span id="toastMessage">Copied!</span>
+  </div>
+  
+  <script>
+    (() => {
+      // --- State ---
+      const STORAGE_THEME = 'urlkit_theme';
+      const STORAGE_HISTORY = 'urlkit_history_v1';
+      const MAX_HISTORY = 25;
+      
+      const state = {
+        mode: 'encode',          // 'encode' | 'decode'
+        method: 'component',     // 'component' | 'uri' | 'form'
+        live: true,
+        inspectorOpen: true,
+        detectedUrl: null,       // URL instance when parsed
+      };
+      
+      const utf8Encoder = new TextEncoder();
+      let toastTimer = null;
+      
+      // --- DOM Refs ---
+      const htmlEl = document.documentElement;
+      const inputEl = document.getElementById('inputText');
+      const outputEl = document.getElementById('outputText');
+      const modeEncodeBtn = document.getElementById('modeEncode');
+      const modeDecodeBtn = document.getElementById('modeDecode');
+      const methodBtns = document.querySelectorAll('.method-btn');
+      const toggleLive = document.getElementById('toggleLive');
+      const btnConvert = document.getElementById('btnConvert');
+      const btnSwap = document.getElementById('btnSwap');
+      const btnSample = document.getElementById('btnSample');
+      const btnPasteInput = document.getElementById('btnPasteInput');
+      const btnCopyInput = document.getElementById('btnCopyInput');
+      const btnCopyOutput = document.getElementById('btnCopyOutput');
+      const btnClear = document.getElementById('btnClear');
+      const btnSaveHistory = document.getElementById('btnSaveHistory');
+      const btnThemeToggle = document.getElementById('btnThemeToggle');
+      
+      const inputPaneTitle = document.getElementById('inputPaneTitle');
+      const outputPaneTitle = document.getElementById('outputPaneTitle');
+      const inputChars = document.getElementById('inputChars');
+      const inputBytes = document.getElementById('inputBytes');
+      const outputChars = document.getElementById('outputChars');
+      const outputBytes = document.getElementById('outputBytes');
+      const sizeDiffBadge = document.getElementById('sizeDiffBadge');
+      const urlDetectedBadge = document.getElementById('urlDetectedBadge');
+      const errorBanner = document.getElementById('errorBanner');
+      const errorMessage = document.getElementById('errorMessage');
+      
+      // Inspector refs
+      const inspectorSection = document.getElementById('inspectorSection');
+      const btnToggleInspector = document.getElementById('btnToggleInspector');
+      const inspectorBody = document.getElementById('inspectorBody');
+      const inspectorChevron = document.getElementById('inspectorChevron');
+      const partProtocol = document.getElementById('partProtocol');
+      const partHost = document.getElementById('partHost');
+      const partPathname = document.getElementById('partPathname');
+      const partHash = document.getElementById('partHash');
+      const paramCountBadge = document.getElementById('paramCountBadge');
+      const paramsTableBody = document.getElementById('paramsTableBody');
+      const btnAddParam = document.getElementById('btnAddParam');
+      
+      // History refs
+      const btnToggleHistory = document.getElementById('btnToggleHistory');
+      const btnCloseHistory = document.getElementById('btnCloseHistory');
+      const btnClearHistory = document.getElementById('btnClearHistory');
+      const historyBackdrop = document.getElementById('historyBackdrop');
+      const historyDrawer = document.getElementById('historyDrawer');
+      const historyList = document.getElementById('historyList');
+      const historyBadge = document.getElementById('historyBadge');
+      
+      // Toast refs
+      const toastEl = document.getElementById('toast');
+      const toastMessage = document.getElementById('toastMessage');
+      const toastIcon = document.getElementById('toastIcon');
+      
+      // --- Theme (Light Mode by default) ---
+      function applyTheme(theme) {
+        if (theme === 'dark') {
+          htmlEl.classList.add('dark');
+        } else {
+          htmlEl.classList.remove('dark');
+        }
+        try {
+          localStorage.setItem(STORAGE_THEME, theme);
+        } catch (_) {}
+      }
+      
+      const savedTheme = (() => {
+        try { return localStorage.getItem(STORAGE_THEME); } catch (_) { return null; }
+      })();
+      applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
+      
+      btnThemeToggle.addEventListener('click', () => {
+        const isDark = htmlEl.classList.contains('dark');
+        applyTheme(isDark ? 'light' : 'dark');
+        showToast(isDark ? 'Light mode enabled' : 'Dark mode enabled');
+      });
+      
+      // --- Toast Utility ---
+      function showToast(msg, isError = false) {
+        toastMessage.textContent = msg;
+        if (isError) {
+          toastIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />';
+          toastIcon.className = 'w-4 h-4 text-rose-400 dark:text-rose-600 shrink-0';
+        } else {
+          toastIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />';
+          toastIcon.className = 'w-4 h-4 text-emerald-400 dark:text-emerald-600 shrink-0';
+        }
+        toastEl.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.add('hidden');
+        }, 2100);
+      }
+      
+      // --- Clipboard Helper (iframe-safe) ---
+      function copyText(text, triggerBtn = null, labelText = 'Copied!') {
+        if (!text) {
+          showToast('Nothing to copy', true);
+          return;
+        }
+        let ok = false;
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          ok = document.execCommand('copy');
+        } catch (_) {
+          ok = false;
+        }
+        document.body.removeChild(ta);
+        
+        if (!ok && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            flashCopyButton(triggerBtn);
+            showToast(labelText);
+          }).catch(() => showToast('Copy failed', true));
+          return;
+        }
+        
+        if (ok) {
+          flashCopyButton(triggerBtn);
+          showToast(labelText);
+        } else {
+          showToast('Copy failed', true);
+        }
+      }
+      
+      function flashCopyButton(btn) {
+        if (!btn) return;
+        const label = btn.querySelector('.copy-label');
+        const orig = label ? label.textContent : null;
+        if (label) label.textContent = 'Copied!';
+        setTimeout(() => {
+          if (label && orig) label.textContent = orig;
+        }, 1200);
+      }
+      
+      // --- Core Encode / Decode ---
+      function transform(text, mode, method) {
+        if (!text) return '';
+        if (mode === 'encode') {
+          if (method === 'uri') return encodeURI(text);
+          if (method === 'form') return encodeURIComponent(text).replace(/%20/g, '+');
+          return encodeURIComponent(text);
+        } else {
+          if (method === 'uri') return decodeURI(text);
+          if (method === 'form') return decodeURIComponent(text.replace(/\+/g, '%20'));
+          return decodeURIComponent(text);
+        }
+      }
+      
+      function getByteLength(str) {
+        return utf8Encoder.encode(str).length;
+      }
+      
+      function updateStats(inVal, outVal) {
+        const inB = getByteLength(inVal);
+        const outB = getByteLength(outVal);
+        inputChars.textContent = inVal.length.toLocaleString();
+        inputBytes.textContent = inB.toLocaleString();
+        outputChars.textContent = outVal.length.toLocaleString();
+        outputBytes.textContent = outB.toLocaleString();
+        
+        if (inB === 0 || outB === 0) {
+          sizeDiffBadge.textContent = '0% size';
+          sizeDiffBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium text-[11px] tabular-nums';
+          return;
+        }
+        const diffPct = Math.round(((outB - inB) / inB) * 100);
+        if (diffPct > 0) {
+          sizeDiffBadge.textContent = `+${diffPct}% size`;
+          sizeDiffBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60 font-medium text-[11px] tabular-nums';
+        } else if (diffPct < 0) {
+          sizeDiffBadge.textContent = `${diffPct}% size`;
+          sizeDiffBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 font-medium text-[11px] tabular-nums';
+        } else {
+          sizeDiffBadge.textContent = 'No size change';
+          sizeDiffBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium text-[11px] tabular-nums';
+        }
+      }
+      
+      function runConversion() {
+        const val = inputEl.value;
+        errorBanner.classList.add('hidden');
+        
+        try {
+          const result = transform(val, state.mode, state.method);
+          outputEl.value = result;
+          updateStats(val, result);
+          inspectUrl(state.mode === 'encode' ? val : result);
+        } catch (err) {
+          outputEl.value = '';
+          updateStats(val, '');
+          errorMessage.textContent = `Could not ${state.mode}: ${err.message || 'Malformed URI sequence'}.`;
+          errorBanner.classList.remove('hidden');
+          inspectUrl(val);
+        }
+      }
+      
+      // --- Mode & Method UI ---
+      function setMode(newMode) {
+        state.mode = newMode;
+        const activeClasses = ['bg-white', 'dark:bg-slate-900', 'text-brand-600', 'dark:text-brand-200', 'shadow-sm'];
+        const inactiveClasses = ['text-slate-600', 'dark:text-slate-400', 'hover:text-slate-900', 'dark:hover:text-slate-200'];
+        
+        if (newMode === 'encode') {
+          modeEncodeBtn.classList.add(...activeClasses);
+          modeEncodeBtn.classList.remove(...inactiveClasses);
+          modeEncodeBtn.setAttribute('aria-selected', 'true');
+          modeDecodeBtn.classList.remove(...activeClasses);
+          modeDecodeBtn.classList.add(...inactiveClasses);
+          modeDecodeBtn.setAttribute('aria-selected', 'false');
+          inputPaneTitle.textContent = 'Input — Plain Text / Raw URL';
+          outputPaneTitle.textContent = 'Output — Encoded Result';
+        } else {
+          modeDecodeBtn.classList.add(...activeClasses);
+          modeDecodeBtn.classList.remove(...inactiveClasses);
+          modeDecodeBtn.setAttribute('aria-selected', 'true');
+          modeEncodeBtn.classList.remove(...activeClasses);
+          modeEncodeBtn.classList.add(...inactiveClasses);
+          modeEncodeBtn.setAttribute('aria-selected', 'false');
+          inputPaneTitle.textContent = 'Input — Encoded Text / URL';
+          outputPaneTitle.textContent = 'Output — Decoded Result';
+        }
+        if (state.live) runConversion();
+      }
+      
+      function setMethod(newMethod) {
+        state.method = newMethod;
+        methodBtns.forEach((btn) => {
+          const isActive = btn.dataset.method === newMethod;
+          if (isActive) {
+            btn.className = 'method-btn px-3 py-1.5 rounded-lg text-xs font-medium font-mono transition-all border border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/15 dark:text-brand-200';
+          } else {
+            btn.className = 'method-btn px-3 py-1.5 rounded-lg text-xs font-medium font-mono transition-all border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800';
+          }
+        });
+        if (state.live) runConversion();
+      }
+      
+      // --- URL Breakdown / Inspector ---
+      function tryParseUrl(raw) {
+        const trimmed = (raw || '').trim();
+        if (!trimmed) return null;
+        try {
+          const parsed = new URL(trimmed);
+          if (parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'ftp:') {
+            return parsed;
+          }
+          return null;
+        } catch (_) {
+          return null;
+        }
+      }
+      
+      function inspectUrl(candidate) {
+        const parsed = tryParseUrl(candidate);
+        state.detectedUrl = parsed;
+        if (!parsed) {
+          inspectorSection.classList.add('hidden');
+          urlDetectedBadge.classList.add('hidden');
+          return;
+        }
+        
+        urlDetectedBadge.classList.remove('hidden');
+        inspectorSection.classList.remove('hidden');
+        partProtocol.textContent = parsed.protocol || '—';
+        partHost.textContent = parsed.host || '—';
+        partPathname.textContent = parsed.pathname || '/';
+        partHash.textContent = parsed.hash || '—';
+        
+        renderParamsTable(parsed);
+      }
+      
+      function renderParamsTable(parsed) {
+        const entries = Array.from(parsed.searchParams.entries());
+        paramCountBadge.textContent = `${entries.length} ${entries.length === 1 ? 'param' : 'params'}`;
+        paramsTableBody.innerHTML = '';
+        
+        if (entries.length === 0) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td colspan="3" class="py-4 px-3 text-center text-slate-400 dark:text-slate-500 text-xs">No query parameters found. Click "Add param" to append one.</td>`;
+          paramsTableBody.appendChild(tr);
+          return;
+        }
+        
+        entries.forEach(([k, v], idx) => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors';
+          
+          // Key cell
+          const tdKey = document.createElement('td');
+          tdKey.className = 'py-2 px-3';
+          const keyInput = document.createElement('input');
+          keyInput.type = 'text';
+          keyInput.value = k;
+          keyInput.className = 'w-full px-2 py-1 rounded-md font-mono text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/30';
+          keyInput.addEventListener('change', () => updateUrlParam(idx, keyInput.value, valInput.value));
+          tdKey.appendChild(keyInput);
+          
+          // Value cell
+          const tdVal = document.createElement('td');
+          tdVal.className = 'py-2 px-3';
+          const valInput = document.createElement('input');
+          valInput.type = 'text';
+          valInput.value = v;
+          valInput.className = 'w-full px-2 py-1 rounded-md font-mono text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/30';
+          valInput.addEventListener('change', () => updateUrlParam(idx, keyInput.value, valInput.value));
+          tdVal.appendChild(valInput);
+          
+          // Actions cell
+          const tdAct = document.createElement('td');
+          tdAct.className = 'py-2 px-3 text-right whitespace-nowrap';
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.title = 'Copy value';
+          copyBtn.className = 'p-1.5 rounded-md text-slate-500 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-500/15 transition-colors mr-1';
+          copyBtn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>';
+          copyBtn.addEventListener('click', () => copyText(valInput.value, null, `Copied value for "${keyInput.value}"`));
+          
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.title = 'Remove parameter';
+          delBtn.className = 'p-1.5 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors';
+          delBtn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>';
+          delBtn.addEventListener('click', () => removeUrlParam(idx));
+          
+          tdAct.appendChild(copyBtn);
+          tdAct.appendChild(delBtn);
+          
+          tr.appendChild(tdKey);
+          tr.appendChild(tdVal);
+          tr.appendChild(tdAct);
+          paramsTableBody.appendChild(tr);
+        });
+      }
+      
+      function rebuildUrlFromEntries(entries) {
+        if (!state.detectedUrl) return;
+        const u = new URL(state.detectedUrl.toString());
+        u.search = '';
+        entries.forEach(([k, v]) => {
+          if (k !== '') u.searchParams.append(k, v);
+        });
+        inputEl.value = u.toString();
+        runConversion();
+      }
+      
+      function updateUrlParam(index, newKey, newVal) {
+        if (!state.detectedUrl) return;
+        const entries = Array.from(state.detectedUrl.searchParams.entries());
+        entries[index] = [newKey, newVal];
+        rebuildUrlFromEntries(entries);
+        showToast('URL parameter updated');
+      }
+      
+      function removeUrlParam(index) {
+        if (!state.detectedUrl) return;
+        const entries = Array.from(state.detectedUrl.searchParams.entries());
+        entries.splice(index, 1);
+        rebuildUrlFromEntries(entries);
+        showToast('Parameter removed');
+      }
+      
+      btnAddParam.addEventListener('click', () => {
+        if (!state.detectedUrl) return;
+        const entries = Array.from(state.detectedUrl.searchParams.entries());
+        entries.push(['new_key', 'value']);
+        rebuildUrlFromEntries(entries);
+        showToast('Parameter added');
+      });
+      
+      btnToggleInspector.addEventListener('click', () => {
+        state.inspectorOpen = !state.inspectorOpen;
+        inspectorBody.classList.toggle('hidden', !state.inspectorOpen);
+        inspectorChevron.classList.toggle('-rotate-180', !state.inspectorOpen);
+      });
+      
+      // --- Local History ---
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem(STORAGE_HISTORY);
+          return raw ? JSON.parse(raw) : [];
+        } catch (_) {
+          return [];
+        }
+      }
+      
+      function saveHistory(items) {
+        try {
+          localStorage.setItem(STORAGE_HISTORY, JSON.stringify(items.slice(0, MAX_HISTORY)));
+        } catch (_) {}
+        renderHistory();
+      }
+      
+      function addCurrentToHistory(silent = false) {
+        const input = inputEl.value.trim();
+        const output = outputEl.value.trim();
+        if (!input || !output) {
+          if (!silent) showToast('Nothing to save', true);
+          return;
+        }
+        const items = loadHistory();
+        if (items.length && items[0].input === input && items[0].mode === state.mode && items[0].method === state.method) {
+          if (!silent) showToast('Already at top of history');
+          return;
+        }
+        items.unshift({
+          id: Date.now(),
+          mode: state.mode,
+          method: state.method,
+          input: inputEl.value,
+          output: outputEl.value,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        });
+        saveHistory(items);
+        if (!silent) showToast('Saved to history');
+      }
+      
+      function renderHistory() {
+        const items = loadHistory();
+        if (items.length > 0) {
+          historyBadge.textContent = items.length;
+          historyBadge.classList.remove('hidden');
+        } else {
+          historyBadge.classList.add('hidden');
+        }
+        
+        historyList.innerHTML = '';
+        if (items.length === 0) {
+          historyList.innerHTML = `
+            <div class="text-center py-12 px-4">
+              <div class="w-10 h-10 mx-auto mb-3 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <p class="text-sm font-medium text-slate-600 dark:text-slate-300">No saved conversions yet</p>
+              <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Click Save or press Ctrl/Cmd+Enter to store items locally.</p>
+            </div>
+          `;
+          return;
+        }
+        
+        items.forEach((item) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'w-full text-left p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-800 hover:border-brand-300 dark:hover:border-brand-500/50 transition-all group';
+          const modeLabel = item.mode === 'encode' ? 'Encode' : 'Decode';
+          const badgeClass = item.mode === 'encode'
+            ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200'
+            : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200';
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${badgeClass}">${modeLabel}</span>
+                <span class="text-[10px] font-mono text-slate-500 dark:text-slate-400">${item.method}</span>
+              </div>
+              <span class="text-[10px] text-slate-400">${item.time}</span>
+            </div>
+            <div class="font-mono text-xs text-slate-800 dark:text-slate-200 truncate">${escapeHtml(item.input)}</div>
+            <div class="font-mono text-[11px] text-slate-400 dark:text-slate-500 truncate mt-0.5">→ ${escapeHtml(item.output)}</div>
+          `;
+          card.addEventListener('click', () => {
+            state.mode = item.mode;
+            state.method = item.method;
+            setMode(item.mode);
+            setMethod(item.method);
+            inputEl.value = item.input;
+            runConversion();
+            closeHistoryDrawer();
+            showToast('Restored from history');
+          });
+          historyList.appendChild(card);
+        });
+      }
+      
+      function escapeHtml(str) {
+        return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+      
+      function openHistoryDrawer() {
+        renderHistory();
+        historyBackdrop.classList.remove('hidden');
+        historyDrawer.classList.remove('translate-x-full');
+      }
+      
+      function closeHistoryDrawer() {
+        historyBackdrop.classList.add('hidden');
+        historyDrawer.classList.add('translate-x-full');
+      }
+      
+      // --- Event Listeners ---
+      inputEl.addEventListener('input', () => {
+        if (state.live) runConversion();
+        else {
+          inputChars.textContent = inputEl.value.length.toLocaleString();
+          inputBytes.textContent = getByteLength(inputEl.value).toLocaleString();
+        }
+      });
+      
+      modeEncodeBtn.addEventListener('click', () => setMode('encode'));
+      modeDecodeBtn.addEventListener('click', () => setMode('decode'));
+      
+      methodBtns.forEach((btn) => {
+        btn.addEventListener('click', () => setMethod(btn.dataset.method));
+      });
+      
+      toggleLive.addEventListener('change', () => {
+        state.live = toggleLive.checked;
+        btnConvert.classList.toggle('hidden', state.live);
+        if (state.live) runConversion();
+      });
+      
+      btnConvert.addEventListener('click', () => {
+        runConversion();
+        addCurrentToHistory(true);
+      });
+      
+      btnSwap.addEventListener('click', () => {
+        const currentOut = outputEl.value;
+        inputEl.value = currentOut;
+        setMode(state.mode === 'encode' ? 'decode' : 'encode');
+        runConversion();
+        showToast('Swapped Input ↔ Output');
+      });
+      
+      btnSample.addEventListener('click', () => {
+        inputEl.value = 'https://example.com/search?q=coffee & cake ☕&city=Manchester, UK&price=<=£10#top-results';
+        setMode('encode');
+        runConversion();
+        showToast('Sample URL loaded');
+      });
+      
+      btnPasteInput.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const text = await navigator.clipboard.readText();
+            inputEl.value = text;
+            runConversion();
+            showToast('Pasted from clipboard');
+          } else {
+            inputEl.focus();
+            showToast('Press Ctrl/Cmd+V to paste', true);
+          }
+        } catch (_) {
+          inputEl.focus();
+          showToast('Clipboard access blocked — press Ctrl/Cmd+V', true);
+        }
+      });
+      
+      btnCopyInput.addEventListener('click', () => copyText(inputEl.value, btnCopyInput, 'Input copied!'));
+      btnCopyOutput.addEventListener('click', () => copyText(outputEl.value, btnCopyOutput, 'Output copied!'));
+      
+      btnClear.addEventListener('click', () => {
+        if (!inputEl.value && !outputEl.value) return;
+        inputEl.value = '';
+        outputEl.value = '';
+        errorBanner.classList.add('hidden');
+        updateStats('', '');
+        inspectUrl('');
+        showToast('Cleared');
+        inputEl.focus();
+      });
+      
+      btnSaveHistory.addEventListener('click', () => addCurrentToHistory(false));
+      btnToggleHistory.addEventListener('click', openHistoryDrawer);
+      btnCloseHistory.addEventListener('click', closeHistoryDrawer);
+      historyBackdrop.addEventListener('click', closeHistoryDrawer);
+      btnClearHistory.addEventListener('click', () => {
+        saveHistory([]);
+        showToast('History cleared');
+      });
+      
+      // Keyboard Shortcuts
+      document.addEventListener('keydown', (e) => {
+        const mod = e.metaKey || e.ctrlKey;
+        if (mod && e.key === 'Enter') {
+          e.preventDefault();
+          runConversion();
+          addCurrentToHistory(false);
+        } else if (mod && e.shiftKey && e.key.toLowerCase() === 'c') {
+          e.preventDefault();
+          copyText(outputEl.value, btnCopyOutput, 'Output copied!');
+        } else if (e.key === 'Escape') {
+          closeHistoryDrawer();
+        }
+      });
+      
+      // Initialize
+      renderHistory();
+      updateStats('', '');
+    })();
+  </script>
+  
+  <section class=seo>
+        Convert raw strings and percent-encoded addresses effortlessly with this browser-based text URL encoder and decoder,
+        designed with a clean light mode by default and a dark theme toggle for late-night debugging. Switch between
+        encodeURIComponent, encodeURI, and form/query (+) encoding to safely prepare API payloads, redirects, and search
+        strings without server round-trips. Built-in copy, paste, swap, clear, and sample controls pair with keyboard shortcuts,
+        UTF-8 byte and size-diff readouts, an interactive URL breakdown and query-string inspector, and local conversion history
+        so you can inspect and reuse links in seconds.
+  </section>
+  
+  
+</body>
+</html>
