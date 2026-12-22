@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DNS Lookup Tool — Client-Side DoH Inspector</title>
+  
+  <meta name="description" content="Free client-side DNS lookup tool. Query A, AAAA, MX, TXT, NS, CNAME, and CAA records, inspect TTLs and nameservers via DoH, compare resolvers, and export JSON/CSV/BIND.">
+  
+            <base href='https://ext-code.com/utils/misc/dns-lookup/dns-lookup.html'>
+            <link rel=canonical href='https://ext-code.com/utils/misc/dns-lookup/dns-lookup.html'>
+            
+            
+  <meta property="og:title" content="DNS Lookup Tool — Fast Client-Side DoH Inspector">
+  <meta property="og:description" content="Query A, AAAA, MX, TXT, NS, CNAME, and CAA records straight from your browser with Cloudflare, Google, and Quad9 DoH, side-by-side comparison, and instant exports.">
+  <meta property="og:type" content="website">
+  
+  
+<!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    /* Tabular numerals for crisp TTL and IP alignment */
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    
+    /* Subtle custom scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.65); }
+    
+    /* Toast animation */
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter { animation: slideUp 0.2s ease-out forwards; }
+    
+    /* Skeleton shimmer */
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 0.55; }
+      50% { opacity: 1; }
+    }
+    .skeleton { animation: pulseSoft 1.5s ease-in-out infinite; }
+  </style>
+  
+  
+  
+    <style>
+    
+    
+  .seo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    
+    
+    </style>
+    
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 antialiased">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shadow-brand-600/25">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-semibold tracking-tight leading-tight flex items-center gap-2">
+            DNS Lookup Tool
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-indigo-300 border border-brand-100 dark:border-indigo-500/25">DoH</span>
+          </h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Client-side DNS-over-HTTPS inspector</p>
+        </div>
+      </div>
+      
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2">
+        <!-- History Drawer Toggle -->
+        <button id="historyToggleBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="hidden sm:inline">History</span>
+          <span id="historyCountBadge" class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-slate-200 dark:bg-slate-700 text-[10px] font-semibold">0</span>
+        </button>
+        
+        <!-- Theme Toggle -->
+        <button id="themeToggleBtn" type="button" aria-label="Toggle dark mode" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors">
+          <!-- Sun icon (shown in dark mode) -->
+          <svg id="sunIcon" class="w-4 h-4 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <!-- Moon icon (shown in light mode) -->
+          <svg id="moonIcon" class="w-4 h-4 block dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+  
+    <!-- Query Control Panel -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-6 space-y-5">
+      <!-- Domain Input Form -->
+      <form id="lookupForm" class="flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1">
+          <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+          <input
+            id="domainInput"
+            type="text"
+            placeholder="Enter domain or paste URL (e.g. example.com)"
+            autocomplete="off"
+            spellcheck="false"
+            class="w-full pl-11 pr-10 py-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 font-mono text-sm sm:text-base transition"
+          />
+          <button id="clearDomainBtn" type="button" title="Clear input" class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        
+        <button
+          id="lookupBtn"
+          type="submit"
+          class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-semibold text-sm shadow-sm shadow-brand-600/20 transition disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
+        >
+          <svg id="lookupBtnIcon" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span id="lookupBtnText">Lookup DNS</span>
+        </button>
+      </form>
+      
+      <!-- Sample Domains Strip -->
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="text-slate-500 dark:text-slate-400 font-medium">Try:</span>
+        <button type="button" data-sample="example.com" class="sample-chip px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono transition">example.com</button>
+        <button type="button" data-sample="google.com" class="sample-chip px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono transition">google.com</button>
+        <button type="button" data-sample="github.com" class="sample-chip px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono transition">github.com</button>
+        <button type="button" data-sample="cloudflare.com" class="sample-chip px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono transition">cloudflare.com</button>
+      </div>
+      
+      <div class="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-4">
+        <!-- Record Type Selector -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Record Types</label>
+            <div class="flex items-center gap-2 text-xs">
+              <button id="selectDefaultTypesBtn" type="button" class="text-brand-600 dark:text-indigo-400 hover:underline font-medium">Default</button>
+              <span class="text-slate-300 dark:text-slate-700">·</span>
+              <button id="selectAllTypesBtn" type="button" class="text-brand-600 dark:text-indigo-400 hover:underline font-medium">All</button>
+              <span class="text-slate-300 dark:text-slate-700">·</span>
+              <button id="selectNoneTypesBtn" type="button" class="text-slate-500 dark:text-slate-400 hover:underline font-medium">None</button>
+            </div>
+          </div>
+          <div id="recordTypeChips" class="flex flex-wrap gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+        
+        <!-- Resolver & Options Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <!-- Resolver Picker -->
+          <div class="lg:col-span-5 space-y-2">
+            <label for="resolverSelect" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">DoH Resolver</label>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <select id="resolverSelect" class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500">
+                <option value="cloudflare">Cloudflare (1.1.1.1)</option>
+                <option value="google">Google Public DNS (8.8.8.8)</option>
+                <option value="quad9">Quad9 (9.9.9.9)</option>
+                <option value="custom">Custom DoH Endpoint…</option>
+              </select>
+            </div>
+            <!-- Custom Endpoint Input -->
+            <div id="customEndpointWrap" class="hidden pt-1">
+              <input
+                id="customEndpointInput"
+                type="url"
+                placeholder="https://dns.example.com/dns-query"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500"
+              />
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Must support CORS and DNS JSON (<code class="font-mono">Accept: application/dns-json</code>).</p>
+            </div>
+          </div>
+          
+          <!-- Advanced Flags & Compare Toggle -->
+          <div class="lg:col-span-7 flex flex-wrap items-end gap-3 sm:gap-4">
+            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition">
+              <input id="compareModeToggle" type="checkbox" class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300 dark:border-slate-600" />
+              <span class="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">Compare Resolvers</span>
+            </label>
+            
+            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition">
+              <input id="dnssecToggle" type="checkbox" class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300 dark:border-slate-600" />
+              <span class="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">DNSSEC (<span class="font-mono text-xs">DO</span>)</span>
+            </label>
+            
+            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition">
+              <input id="cdFlagToggle" type="checkbox" class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300 dark:border-slate-600" />
+              <span class="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">Bypass Validation (<span class="font-mono text-xs">CD</span>)</span>
+            </label>
+            
+            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition">
+              <input id="includeAuthorityToggle" type="checkbox" checked class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300 dark:border-slate-600" />
+              <span class="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">Authority / NS</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+    
+    <!-- Error Banner -->
+    <div id="errorBanner" class="hidden rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 p-4 flex items-start gap-3">
+      <svg class="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+      </svg>
+      <div class="flex-1 min-w-0">
+        <h3 id="errorTitle" class="text-sm font-semibold text-rose-900 dark:text-rose-200">Lookup Error</h3>
+        <p id="errorMessage" class="text-xs sm:text-sm text-rose-700 dark:text-rose-300 mt-0.5"></p>
+      </div>
+      <button id="dismissErrorBtn" type="button" class="text-rose-400 hover:text-rose-600 dark:hover:text-rose-200">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    
+    <!-- Loading Skeleton -->
+    <section id="loadingSkeleton" class="hidden space-y-4">
+      <div class="h-14 rounded-2xl bg-slate-200/70 dark:bg-slate-800/70 skeleton"></div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="h-36 rounded-2xl bg-slate-200/70 dark:bg-slate-800/70 skeleton"></div>
+        <div class="h-36 rounded-2xl bg-slate-200/70 dark:bg-slate-800/70 skeleton"></div>
+        <div class="h-36 rounded-2xl bg-slate-200/70 dark:bg-slate-800/70 skeleton"></div>
+        <div class="h-36 rounded-2xl bg-slate-200/70 dark:bg-slate-800/70 skeleton"></div>
+      </div>
+    </section>
+    
+    <!-- Results Container -->
+    <section id="resultsSection" class="hidden space-y-5">
+    
+      <!-- Summary Bar -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3 text-sm">
+          <span id="summaryStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold font-mono bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            NOERROR
+          </span>
+          <span class="font-mono font-semibold text-slate-900 dark:text-white" id="summaryDomain">example.com</span>
+          <span class="text-slate-300 dark:text-slate-700">|</span>
+          <span class="text-xs text-slate-600 dark:text-slate-400">Resolver: <strong id="summaryResolver" class="text-slate-800 dark:text-slate-200 font-medium">Cloudflare</strong></span>
+          <span class="text-slate-300 dark:text-slate-700">|</span>
+          <span class="text-xs text-slate-600 dark:text-slate-400 tabular-nums">Latency: <strong id="summaryLatency" class="text-slate-800 dark:text-slate-200 font-mono">0 ms</strong></span>
+          <span class="text-slate-300 dark:text-slate-700">|</span>
+          <span class="text-xs text-slate-600 dark:text-slate-400 tabular-nums"><strong id="summaryCount" class="text-slate-800 dark:text-slate-200">0</strong> records</span>
+        </div>
+        
+        <!-- Live Filter & View Toggle -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative flex-1 sm:w-56">
+            <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+            </svg>
+            <input
+              id="filterInput"
+              type="text"
+              placeholder="Filter records..."
+              class="w-full pl-9 pr-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/40"
+            />
+          </div>
+          
+          <div id="viewToggleGroup" class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
+            <button type="button" data-view="cards" class="view-toggle-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm transition">Cards</button>
+            <button type="button" data-view="table" class="view-toggle-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">Table</button>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Export & Share Toolbar -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="copyJsonBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            Copy JSON
+          </button>
+          <button id="copyBindBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            Copy BIND
+          </button>
+          <button id="downloadJsonBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            JSON
+          </button>
+          <button id="downloadCsvBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            CSV
+          </button>
+          <button id="downloadBindBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 transition">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            Zone (.zone)
+          </button>
+        </div>
+        
+        <button id="copyShareUrlBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-50 dark:bg-brand-500/15 border border-brand-100 dark:border-indigo-500/30 hover:bg-brand-100 dark:hover:bg-brand-500/25 text-xs font-medium text-brand-700 dark:text-indigo-300 transition">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+          Copy Share Link
+        </button>
+      </div>
+      
+      <!-- TTL Notice -->
+      <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 px-1">
+        <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span>TTL values represent the <strong>remaining resolver cache lifetime</strong> in seconds, not necessarily the authoritative zone's original configured TTL.</span>
+      </div>
+      
+      <!-- Single Resolver Cards View -->
+      <div id="cardsViewContainer" class="grid grid-cols-1 gap-4"></div>
+      
+      <!-- Single Resolver Table View -->
+      <div id="tableViewContainer" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <th class="px-4 py-3 cursor-pointer hover:text-slate-800 dark:hover:text-slate-200" data-sort="type">Type</th>
+                <th class="px-4 py-3 cursor-pointer hover:text-slate-800 dark:hover:text-slate-200" data-sort="name">Name</th>
+                <th class="px-4 py-3 cursor-pointer hover:text-slate-800 dark:hover:text-slate-200" data-sort="ttl">TTL</th>
+                <th class="px-4 py-3 cursor-pointer hover:text-slate-800 dark:hover:text-slate-200" data-sort="data">Value / Data</th>
+                <th class="px-4 py-3 text-right w-20">Copy</th>
+              </tr>
+            </thead>
+            <tbody id="tableViewBody" class="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+      
+      <!-- Side-by-Side Compare View -->
+      <div id="compareViewContainer" class="hidden space-y-4"></div>
+      
+      <!-- Authority / Nameservers Section -->
+      <div id="authoritySection" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/60 dark:bg-slate-950/40">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2" />
+            </svg>
+            <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-200">Nameservers &amp; Authority Records</h2>
+          </div>
+          <span id="authorityCountBadge" class="text-xs font-mono text-slate-500 dark:text-slate-400">0</span>
+        </div>
+        <div id="authorityContent" class="p-4 space-y-2"></div>
+      </div>
+      
+    </section>
+    
+    <!-- Empty Initial State -->
+    <section id="emptyState" class="py-16 text-center space-y-4">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-brand-50 dark:bg-brand-500/10 text-brand-600 dark:text-indigo-400 flex items-center justify-center border border-brand-100 dark:border-indigo-500/20">
+        <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+        </svg>
+      </div>
+      <div class="space-y-1 max-w-md mx-auto">
+        <h2 class="text-base font-semibold text-slate-800 dark:text-slate-200">Inspect DNS records straight from your browser</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Enter a domain above or click a sample chip to query <span class="font-mono text-xs">A</span>, <span class="font-mono text-xs">AAAA</span>, <span class="font-mono text-xs">MX</span>, <span class="font-mono text-xs">TXT</span>, <span class="font-mono text-xs">NS</span>, <span class="font-mono text-xs">CNAME</span>, and <span class="font-mono text-xs">CAA</span> records via DNS-over-HTTPS.</p>
+      </div>
+    </section>
+    
+  </main>
+  
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 dark:border-slate-800 py-5 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <span>100% client-side · Queries go directly from your browser to the selected DoH resolver.</span>
+      <span>No tracking · History stored locally in your browser.</span>
+    </div>
+  </footer>
+  
+  <!-- History Slide-Over Drawer -->
+  <div id="historyDrawerBackdrop" class="hidden fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm transition-opacity"></div>
+  <aside id="historyDrawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-sm bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl transform translate-x-full transition-transform duration-200 flex flex-col">
+    <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <h2 class="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+        <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        Recent Lookups
+      </h2>
+      <div class="flex items-center gap-2">
+        <button id="clearHistoryBtn" type="button" class="text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline">Clear</button>
+        <button id="closeHistoryBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div id="historyList" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+  </aside>
+  
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  
+  <script>
+    (() => {
+      'use strict';
+      
+      // ============================================================
+      // Configuration & Constants
+      // ============================================================
+      const RECORD_TYPES = ['A', 'AAAA', 'MX', 'TXT', 'NS', 'CNAME', 'CAA', 'SOA', 'PTR', 'SRV'];
+      const DEFAULT_TYPES = ['A', 'AAAA', 'MX', 'TXT', 'NS', 'CNAME', 'CAA'];
+      
+      const DNS_TYPE_MAP = {
+        1: 'A', 2: 'NS', 5: 'CNAME', 6: 'SOA', 12: 'PTR',
+        15: 'MX', 16: 'TXT', 28: 'AAAA', 33: 'SRV', 257: 'CAA'
+      };
+      
+      const DNS_STATUS_MAP = {
+        0: 'NOERROR',
+        1: 'FORMERR',
+        2: 'SERVFAIL',
+        3: 'NXDOMAIN',
+        4: 'NOTIMP',
+        5: 'REFUSED'
+      };
+      
+      const RESOLVERS = {
+        cloudflare: {
+          name: 'Cloudflare',
+          url: 'https://cloudflare-dns.com/dns-query',
+          headers: { accept: 'application/dns-json' }
+        },
+        google: {
+          name: 'Google Public DNS',
+          url: 'https://dns.google/resolve',
+          headers: { accept: 'application/json' }
+        },
+        quad9: {
+          name: 'Quad9',
+          url: 'https://dns.quad9.net:5053/dns-query',
+          headers: { accept: 'application/dns-json' }
+        }
+      };
+      
+      const TYPE_BADGE_CLASSES = {
+        A:     'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30',
+        AAAA:  'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30',
+        MX:    'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
+        TXT:   'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
+        NS:    'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30',
+        CNAME: 'bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-500/15 dark:text-cyan-300 dark:border-cyan-500/30',
+        CAA:   'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30',
+        SOA:   'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-700/40 dark:text-slate-300 dark:border-slate-600',
+        PTR:   'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-500/30',
+        SRV:   'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/30'
+      };
+      
+      const STORAGE_KEYS = {
+        theme: 'dns_tool_theme',
+        history: 'dns_tool_history'
+      };
+      
+      // ============================================================
+      // Application State
+      // ============================================================
+      const state = {
+        selectedTypes: new Set(DEFAULT_TYPES),
+        viewMode: 'cards', // 'cards' | 'table'
+        sortKey: 'type',
+        sortAsc: true,
+        lastQuery: null,   // { domain, resolverKey, resolverName, latencyMs, status, results, authority, compare }
+        history: []
+      };
+      
+      // ============================================================
+      // DOM References
+      // ============================================================
+      const el = {
+        html: document.documentElement,
+        themeToggleBtn: document.getElementById('themeToggleBtn'),
+        lookupForm: document.getElementById('lookupForm'),
+        domainInput: document.getElementById('domainInput'),
+        clearDomainBtn: document.getElementById('clearDomainBtn'),
+        lookupBtn: document.getElementById('lookupBtn'),
+        lookupBtnText: document.getElementById('lookupBtnText'),
+        recordTypeChips: document.getElementById('recordTypeChips'),
+        selectDefaultTypesBtn: document.getElementById('selectDefaultTypesBtn'),
+        selectAllTypesBtn: document.getElementById('selectAllTypesBtn'),
+        selectNoneTypesBtn: document.getElementById('selectNoneTypesBtn'),
+        resolverSelect: document.getElementById('resolverSelect'),
+        customEndpointWrap: document.getElementById('customEndpointWrap'),
+        customEndpointInput: document.getElementById('customEndpointInput'),
+        compareModeToggle: document.getElementById('compareModeToggle'),
+        dnssecToggle: document.getElementById('dnssecToggle'),
+        cdFlagToggle: document.getElementById('cdFlagToggle'),
+        includeAuthorityToggle: document.getElementById('includeAuthorityToggle'),
+        errorBanner: document.getElementById('errorBanner'),
+        errorTitle: document.getElementById('errorTitle'),
+        errorMessage: document.getElementById('errorMessage'),
+        dismissErrorBtn: document.getElementById('dismissErrorBtn'),
+        loadingSkeleton: document.getElementById('loadingSkeleton'),
+        emptyState: document.getElementById('emptyState'),
+        resultsSection: document.getElementById('resultsSection'),
+        summaryStatusBadge: document.getElementById('summaryStatusBadge'),
+        summaryDomain: document.getElementById('summaryDomain'),
+        summaryResolver: document.getElementById('summaryResolver'),
+        summaryLatency: document.getElementById('summaryLatency'),
+        summaryCount: document.getElementById('summaryCount'),
+        filterInput: document.getElementById('filterInput'),
+        viewToggleGroup: document.getElementById('viewToggleGroup'),
+        cardsViewContainer: document.getElementById('cardsViewContainer'),
+        tableViewContainer: document.getElementById('tableViewContainer'),
+        tableViewBody: document.getElementById('tableViewBody'),
+        compareViewContainer: document.getElementById('compareViewContainer'),
+        authoritySection: document.getElementById('authoritySection'),
+        authorityCountBadge: document.getElementById('authorityCountBadge'),
+        authorityContent: document.getElementById('authorityContent'),
+        copyJsonBtn: document.getElementById('copyJsonBtn'),
+        copyBindBtn: document.getElementById('copyBindBtn'),
+        downloadJsonBtn: document.getElementById('downloadJsonBtn'),
+        downloadCsvBtn: document.getElementById('downloadCsvBtn'),
+        downloadBindBtn: document.getElementById('downloadBindBtn'),
+        copyShareUrlBtn: document.getElementById('copyShareUrlBtn'),
+        historyToggleBtn: document.getElementById('historyToggleBtn'),
+        historyCountBadge: document.getElementById('historyCountBadge'),
+        historyDrawerBackdrop: document.getElementById('historyDrawerBackdrop'),
+        historyDrawer: document.getElementById('historyDrawer'),
+        closeHistoryBtn: document.getElementById('closeHistoryBtn'),
+        clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+        historyList: document.getElementById('historyList'),
+        toastContainer: document.getElementById('toastContainer')
+      };
+      
+      // ============================================================
+      // Utility Functions
+      // ============================================================
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+      
+      /** Strips protocol, path, port, query, and trailing dots from user input */
+      function normalizeDomain(raw) {
+        let value = raw.trim();
+        if (!value) return '';
+        // If user pasted a URL with protocol
+        if (/^https?:\/\//i.test(value)) {
+          try {
+            value = new URL(value).hostname;
+          } catch (_) {
+            value = value.replace(/^https?:\/\//i, '');
+          }
+        }
+        // Strip path/query/hash/port and trailing dot
+        value = value.split(/[/?#]/)[0].split(':')[0].replace(/\.+$/, '').toLowerCase();
+        return value;
+      }
+      
+      /** Formats TTL seconds into a concise human-readable duration */
+      function formatTtl(seconds) {
+        const s = Number(seconds);
+        if (!Number.isFinite(s) || s < 0) return '—';
+        if (s < 60) return `${s}s`;
+        if (s < 3600) return `${Math.floor(s / 60)}m${s % 60 ? ` ${s % 60}s` : ''}`;
+        if (s < 86400) return `${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60) ? ` ${Math.floor((s % 3600) / 60)}m` : ''}`;
+        return `${Math.floor(s / 86400)}d`;
+      }
+      
+      /** Reliable clipboard copy compatible with sandboxed iframes */
+      function copyToClipboard(text, successMsg = 'Copied to clipboard') {
+        try {
+          const textarea = document.createElement('textarea');
+          textarea.value = text;
+          textarea.setAttribute('readonly', '');
+          textarea.style.position = 'fixed';
+          textarea.style.left = '-9999px';
+          textarea.style.top = '0';
+          document.body.appendChild(textarea);
+          textarea.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(textarea);
+          if (ok) {
+            showToast(successMsg, 'success');
+            return;
+          }
+        } catch (_) { /* fall through */ }
+        
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text)
+            .then(() => showToast(successMsg, 'success'))
+            .catch(() => showToast('Copy failed. Please copy manually.', 'error'));
+        } else {
+          showToast('Copy failed. Please copy manually.', 'error');
+        }
+      }
+      
+      function downloadFile(filename, content, mime = 'text/plain') {
+        try {
+          const blob = new Blob([content], { type: `${mime};charset=utf-8` });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast(`Downloaded ${filename}`, 'success');
+        } catch (err) {
+          showToast('Download failed: ' + err.message, 'error');
+        }
+      }
+      
+      /** Neutralizes CSV formula injection */
+      function csvSafeCell(value) {
+        let s = String(value ?? '');
+        if (/^[=+\-@\t\r]/.test(s)) {
+          s = `'${s}`;
+        }
+        return `"${s.replace(/"/g, '""')}"`;
+      }
+      
+      function showToast(message, type = 'info') {
+        const colors = {
+          success: 'bg-slate-900 text-white dark:bg-emerald-600 border-slate-800 dark:border-emerald-500',
+          error: 'bg-rose-600 text-white border-rose-500',
+          info: 'bg-slate-800 text-white border-slate-700'
+        };
+        const toast = document.createElement('div');
+        toast.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-xs font-medium flex items-center gap-2 ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        el.toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 2600);
+      }
+      
+      function showError(title, message) {
+        el.errorTitle.textContent = title;
+        el.errorMessage.textContent = message;
+        el.errorBanner.classList.remove('hidden');
+      }
+      
+      function hideError() {
+        el.errorBanner.classList.add('hidden');
+      }
+      
+      // ============================================================
+      // Theme Management (Light mode default)
+      // ============================================================
+      function initTheme() {
+        const saved = localStorage.getItem(STORAGE_KEYS.theme);
+        if (saved === 'dark') {
+          el.html.classList.add('dark');
+        } else {
+          el.html.classList.remove('dark');
+        }
+      }
+      
+      function toggleTheme() {
+        const isDark = el.html.classList.toggle('dark');
+        localStorage.setItem(STORAGE_KEYS.theme, isDark ? 'dark' : 'light');
+      }
+      
+      // ============================================================
+      // Record Type Chips Rendering
+      // ============================================================
+      function renderRecordTypeChips() {
+        el.recordTypeChips.innerHTML = '';
+        RECORD_TYPES.forEach((type) => {
+          const active = state.selectedTypes.has(type);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.type = type;
+          btn.className = [
+            'px-3 py-1.5 rounded-lg text-xs font-mono font-semibold border transition-all select-none',
+            active
+              ? 'bg-brand-600 text-white border-brand-600 shadow-sm shadow-brand-600/20'
+              : 'bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+          ].join(' ');
+          btn.textContent = type;
+          btn.addEventListener('click', () => {
+            if (state.selectedTypes.has(type)) {
+              state.selectedTypes.delete(type);
+            } else {
+              state.selectedTypes.add(type);
+            }
+            renderRecordTypeChips();
+          });
+          el.recordTypeChips.appendChild(btn);
+        });
+      }
+      
+      // ============================================================
+      // DoH Querying
+      // ============================================================
+      function getActiveResolverConfig(keyOverride = null) {
+        const key = keyOverride || el.resolverSelect.value;
+        if (key === 'custom') {
+          const customUrl = el.customEndpointInput.value.trim();
+          return {
+            key: 'custom',
+            name: 'Custom DoH',
+            url: customUrl,
+            headers: { accept: 'application/dns-json' }
+          };
+        }
+        return { key, ...RESOLVERS[key] };
+      }
+      
+      async function querySingleType(resolver, domain, type, opts) {
+        const url = new URL(resolver.url);
+        url.searchParams.set('name', domain);
+        url.searchParams.set('type', type);
+        if (opts.dnssec) url.searchParams.set('do', '1');
+        if (opts.cdFlag) url.searchParams.set('cd', '1');
+        
+        const res = await fetch(url.toString(), { headers: resolver.headers });
+        if (res.status === 429) {
+          throw new Error(`Rate limited (HTTP 429) by ${resolver.name}. Please wait a moment and try again.`);
+        }
+        if (!res.ok) {
+          throw new Error(`${resolver.name} returned HTTP ${res.status} for ${type}.`);
+        }
+        const json = await res.json();
+        const statusCode = typeof json.Status === 'number' ? json.Status : 0;
+        const statusText = DNS_STATUS_MAP[statusCode] || `STATUS_${statusCode}`;
+        
+        const answers = (json.Answer || []).map((r) => ({
+          name: r.name,
+          type: DNS_TYPE_MAP[r.type] || type,
+          ttl: r.TTL,
+          data: r.data
+        }));
+        
+        const authority = (json.Authority || []).map((r) => ({
+          name: r.name,
+          type: DNS_TYPE_MAP[r.type] || String(r.type),
+          ttl: r.TTL,
+          data: r.data
+        }));
+        
+        return { type, statusCode, statusText, answers, authority, raw: json };
+      }
+      
+      async function queryResolver(resolver, domain, types, opts) {
+        const start = performance.now();
+        const settled = await Promise.all(
+          types.map((t) => querySingleType(resolver, domain, t, opts))
+        );
+        const latencyMs = Math.round(performance.now() - start);
+        
+        const allAnswers = [];
+        const allAuthority = [];
+        const seenAuth = new Set();
+        let primaryStatus = 'NOERROR';
+        
+        for (const item of settled) {
+          allAnswers.push(...item.answers);
+          if (item.statusCode !== 0 && allAnswers.length === 0) {
+            primaryStatus = item.statusText;
+          }
+          for (const auth of item.authority) {
+            const sig = `${auth.name}|${auth.type}|${auth.data}`;
+            if (!seenAuth.has(sig)) {
+              seenAuth.add(sig);
+              allAuthority.push(auth);
+            }
+          }
+        }
+        
+        return {
+          resolverKey: resolver.key,
+          resolverName: resolver.name,
+          latencyMs,
+          status: allAnswers.length > 0 ? 'NOERROR' : primaryStatus,
+          answers: allAnswers,
+          authority: allAuthority,
+          byType: settled
+        };
+      }
+      
+      // ============================================================
+      // Main Lookup Orchestrator
+      // ============================================================
+      async function runLookup(domainOverride = null) {
+        hideError();
+        const raw = domainOverride !== null ? domainOverride : el.domainInput.value;
+        const domain = normalizeDomain(raw);
+        
+        if (!domain || !domain.includes('.')) {
+          showError('Invalid domain name', 'Please enter a valid domain name such as example.com or github.com.');
+          el.domainInput.focus();
+          return;
+        }
+        
+        const types = Array.from(state.selectedTypes);
+        if (types.length === 0) {
+          showError('No record types selected', 'Select at least one DNS record type (e.g. A, AAAA, MX).');
+          return;
+        }
+        
+        const compare = el.compareModeToggle.checked;
+        const resolverCfg = getActiveResolverConfig();
+        if (!compare && resolverCfg.key === 'custom') {
+          if (!resolverCfg.url || !/^https:\/\//i.test(resolverCfg.url)) {
+            showError('Invalid custom DoH URL', 'Enter a valid HTTPS DoH JSON endpoint URL.');
+            return;
+          }
+        }
+        
+        el.domainInput.value = domain;
+        el.clearDomainBtn.classList.remove('hidden');
+        
+        // Loading UI
+        el.emptyState.classList.add('hidden');
+        el.resultsSection.classList.add('hidden');
+        el.loadingSkeleton.classList.remove('hidden');
+        el.lookupBtn.disabled = true;
+        el.lookupBtnText.textContent = 'Querying…';
+        
+        const opts = {
+          dnssec: el.dnssecToggle.checked,
+          cdFlag: el.cdFlagToggle.checked
+        };
+        
+        try {
+          if (compare) {
+            const [cfRes, gRes] = await Promise.all([
+              queryResolver({ key: 'cloudflare', ...RESOLVERS.cloudflare }, domain, types, opts),
+              queryResolver({ key: 'google', ...RESOLVERS.google }, domain, types, opts)
+            ]);
+            
+            state.lastQuery = {
+              domain,
+              types,
+              compare: true,
+              resolverName: 'Cloudflare vs Google',
+              latencyMs: Math.max(cfRes.latencyMs, gRes.latencyMs),
+              status: cfRes.status === 'NOERROR' || gRes.status === 'NOERROR' ? 'NOERROR' : cfRes.status,
+              cloudflare: cfRes,
+              google: gRes,
+              results: cfRes.answers, // default export baseline
+              authority: [...cfRes.authority]
+            };
+          } else {
+            const res = await queryResolver(resolverCfg, domain, types, opts);
+            state.lastQuery = {
+              domain,
+              types,
+              compare: false,
+              resolverKey: res.resolverKey,
+              resolverName: res.resolverName,
+              latencyMs: res.latencyMs,
+              status: res.status,
+              results: res.answers,
+              authority: res.authority
+            };
+          }
+          
+          saveToHistory(domain, types, resolverCfg.key);
+          renderResults();
+        } catch (err) {
+          const isNetworkOrCors = err instanceof TypeError || /fetch|network|cors/i.test(err.message);
+          if (isNetworkOrCors) {
+            showError(
+              'Network or CORS Error',
+              `Could not reach ${compare ? 'one of the resolvers' : resolverCfg.name}. If using a custom endpoint, verify it supports browser CORS and JSON format. Private/internal domains cannot be resolved by public DoH.`
+            );
+          } else {
+            showError('Lookup Failed', err.message || 'An unexpected error occurred.');
+          }
+          el.emptyState.classList.remove('hidden');
+        } finally {
+          el.loadingSkeleton.classList.add('hidden');
+          el.lookupBtn.disabled = false;
+          el.lookupBtnText.textContent = 'Lookup DNS';
+        }
+      }
+      
+      // ============================================================
+      // Formatting Helpers
+      // ============================================================
+      function formatRecordDataHtml(record) {
+        const raw = String(record.data || '');
+        if (record.type === 'MX') {
+          const parts = raw.trim().split(/\s+/);
+          if (parts.length >= 2) {
+            return `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-semibold mr-2">PRIO ${escapeHtml(parts[0])}</span><span class="break-all">${escapeHtml(parts.slice(1).join(' '))}</span>`;
+          }
+        }
+        if (record.type === 'CAA') {
+          const parts = raw.trim().split(/\s+/);
+          if (parts.length >= 3) {
+            return `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[11px] font-semibold mr-1.5">FLAG ${escapeHtml(parts[0])}</span><span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-semibold mr-2">${escapeHtml(parts[1])}</span><span class="break-all">${escapeHtml(parts.slice(2).join(' '))}</span>`;
+          }
+        }
+        return `<span class="break-all">${escapeHtml(raw)}</span>`;
+      }
+      
+      function renderTypeBadge(type) {
+        const cls = TYPE_BADGE_CLASSES[type] || TYPE_BADGE_CLASSES.SOA;
+        return `<span class="inline-flex items-center justify-center min-w-[50px] px-2 py-0.5 rounded-md border text-[11px] font-mono font-semibold ${cls}">${escapeHtml(type)}</span>`;
+      }
+      
+      function renderCopyRowBtn(text) {
+        const safe = escapeHtml(text);
+        return `
+          <button type="button" data-copy="${safe}" title="Copy value" class="copy-row-btn p-1.5 rounded-lg text-slate-400 hover:text-brand-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+            <svg class="w-4 h-4 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+          </button>`;
+      }
+      
+      // ============================================================
+      // Results Rendering
+      // ============================================================
+      function getFilteredRecords(records) {
+        const q = el.filterInput.value.trim().toLowerCase();
+        if (!q) return records;
+        return records.filter((r) =>
+          r.type.toLowerCase().includes(q) ||
+          r.name.toLowerCase().includes(q) ||
+          String(r.data).toLowerCase().includes(q)
+        );
+      }
+      
+      function renderResults() {
+        const data = state.lastQuery;
+        if (!data) return;
+        
+        el.resultsSection.classList.remove('hidden');
+        
+        // Summary Bar
+        el.summaryDomain.textContent = data.domain;
+        el.summaryResolver.textContent = data.resolverName;
+        el.summaryLatency.textContent = `${data.latencyMs} ms`;
+        el.summaryCount.textContent = data.compare
+          ? `${data.cloudflare.answers.length} / ${data.google.answers.length}`
+          : String(data.results.length);
+          
+        const isOk = data.status === 'NOERROR';
+        el.summaryStatusBadge.className = isOk
+          ? 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold font-mono bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
+          : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold font-mono bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30';
+        el.summaryStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${isOk ? 'bg-emerald-500' : 'bg-amber-500'}"></span>${escapeHtml(data.status)}`;
+        
+        if (data.compare) {
+          el.viewToggleGroup.classList.add('hidden');
+          el.cardsViewContainer.classList.add('hidden');
+          el.tableViewContainer.classList.add('hidden');
+          el.compareViewContainer.classList.remove('hidden');
+          renderCompareView(data);
+        } else {
+          el.viewToggleGroup.classList.remove('hidden');
+          el.compareViewContainer.classList.add('hidden');
+          const filtered = getFilteredRecords(data.results);
+          
+          if (state.viewMode === 'cards') {
+            el.cardsViewContainer.classList.remove('hidden');
+            el.tableViewContainer.classList.add('hidden');
+            renderCardsView(filtered);
+          } else {
+            el.cardsViewContainer.classList.add('hidden');
+            el.tableViewContainer.classList.remove('hidden');
+            renderTableView(filtered);
+          }
+        }
+        
+        // Authority Section
+        if (el.includeAuthorityToggle.checked && data.authority && data.authority.length > 0) {
+          el.authoritySection.classList.remove('hidden');
+          el.authorityCountBadge.textContent = `${data.authority.length} record${data.authority.length === 1 ? '' : 's'}`;
+          el.authorityContent.innerHTML = data.authority.map((r) => `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800">
+              <div class="flex items-start sm:items-center gap-3 min-w-0">
+                ${renderTypeBadge(r.type)}
+                <div class="min-w-0">
+                  <div class="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">${escapeHtml(r.name)}</div>
+                  <div class="text-xs sm:text-sm font-mono text-slate-900 dark:text-slate-100 break-all mt-0.5">${escapeHtml(r.data)}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-3 shrink-0">
+                <span class="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">${r.ttl}s <span class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-[10px]">${formatTtl(r.ttl)}</span></span>
+                ${renderCopyRowBtn(r.data)}
+              </div>
+            </div>
+          `).join('');
+        } else {
+          el.authoritySection.classList.add('hidden');
+        }
+      }
+      
+      function renderCardsView(records) {
+        if (records.length === 0) {
+          el.cardsViewContainer.innerHTML = `
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center">
+              <p class="text-sm font-medium text-slate-700 dark:text-slate-300">No matching DNS records found.</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Try selecting additional record types or clearing the filter box.</p>
+            </div>`;
+          return;
+        }
+        
+        // Group by record type
+        const grouped = new Map();
+        for (const r of records) {
+          if (!grouped.has(r.type)) grouped.set(r.type, []);
+          grouped.get(r.type).push(r);
+        }
+        
+        el.cardsViewContainer.innerHTML = Array.from(grouped.entries()).map(([type, items]) => `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="px-5 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                ${renderTypeBadge(type)}
+                <span class="text-xs font-medium text-slate-500 dark:text-slate-400">${items.length} record${items.length === 1 ? '' : 's'}</span>
+              </div>
+            </div>
+            <div class="divide-y divide-slate-100 dark:divide-slate-800">
+              ${items.map((r) => `
+                <div class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition">
+                  <div class="min-w-0 flex-1 space-y-0.5">
+                    <div class="text-[11px] font-mono text-slate-400 dark:text-slate-500 truncate">${escapeHtml(r.name)}</div>
+                    <div class="text-xs sm:text-sm font-mono text-slate-900 dark:text-slate-100">${formatRecordDataHtml(r)}</div>
+                  </div>
+                  <div class="flex items-center gap-3 shrink-0 self-end sm:self-center">
+                    <span class="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400" title="Remaining cache TTL">
+                      ${r.ttl}s
+                      <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-300">${formatTtl(r.ttl)}</span>
+                    </span>
+                    ${renderCopyRowBtn(r.data)}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+      
+      function renderTableView(records) {
+        if (records.length === 0) {
+          el.tableViewBody.innerHTML = `<tr><td colspan="5" class="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">No matching DNS records found.</td></tr>`;
+          return;
+        }
+        
+        const sorted = [...records].sort((a, b) => {
+          const av = a[state.sortKey];
+          const bv = b[state.sortKey];
+          if (state.sortKey === 'ttl') {
+            return state.sortAsc ? av - bv : bv - av;
+          }
+          return state.sortAsc
+            ? String(av).localeCompare(String(bv))
+            : String(bv).localeCompare(String(av));
+        });
+        
+        el.tableViewBody.innerHTML = sorted.map((r) => `
+          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition">
+            <td class="px-4 py-3 whitespace-nowrap">${renderTypeBadge(r.type)}</td>
+            <td class="px-4 py-3 font-mono text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">${escapeHtml(r.name)}</td>
+            <td class="px-4 py-3 font-mono text-xs tabular-nums whitespace-nowrap text-slate-600 dark:text-slate-400">
+              ${r.ttl}s <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px]">${formatTtl(r.ttl)}</span>
+            </td>
+            <td class="px-4 py-3 font-mono text-xs sm:text-sm text-slate-900 dark:text-slate-100">${formatRecordDataHtml(r)}</td>
+            <td class="px-4 py-3 text-right">${renderCopyRowBtn(r.data)}</td>
+          </tr>
+        `).join('');
+      }
+      
+      function renderCompareView(data) {
+        const cfSet = new Set(data.cloudflare.answers.map((r) => `${r.type}|${r.data}`));
+        const gSet = new Set(data.google.answers.map((r) => `${r.type}|${r.data}`));
+        const cfFiltered = getFilteredRecords(data.cloudflare.answers);
+        const gFiltered = getFilteredRecords(data.google.answers);
+        
+        const renderPanel = (title, latency, list, otherSet) => `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(title)}</h3>
+              <span class="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">${latency} ms · ${list.length} records</span>
+            </div>
+            <div class="divide-y divide-slate-100 dark:divide-slate-800">
+              ${list.length === 0 ? '<div class="p-6 text-center text-xs text-slate-500">No records returned.</div>' : list.map((r) => {
+                const isDiff = !otherSet.has(`${r.type}|${r.data}`);
+                return `
+                  <div class="px-4 py-3 flex items-start justify-between gap-2 ${isDiff ? 'bg-amber-50/70 dark:bg-amber-500/10' : ''}">
+                    <div class="min-w-0 flex-1 space-y-1">
+                      <div class="flex items-center gap-2">
+                        ${renderTypeBadge(r.type)}
+                        <span class="text-[11px] font-mono tabular-nums text-slate-500">${r.ttl}s</span>
+                        ${isDiff ? '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-900 dark:bg-amber-500/30 dark:text-amber-200">DIFF</span>' : ''}
+                      </div>
+                      <div class="text-xs font-mono text-slate-900 dark:text-slate-100 break-all">${escapeHtml(r.data)}</div>
+                    </div>
+                    ${renderCopyRowBtn(r.data)}
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+          
+        el.compareViewContainer.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            ${renderPanel('Cloudflare (1.1.1.1)', data.cloudflare.latencyMs, cfFiltered, gSet)}
+            ${renderPanel('Google Public DNS (8.8.8.8)', data.google.latencyMs, gFiltered, cfSet)}
+          </div>`;
+      }
+      
+      // ============================================================
+      // Export Generators
+      // ============================================================
+      function buildBindSnippet(data) {
+        const lines = [
+          `; DNS Lookup export for ${data.domain}`,
+          `; Resolver: ${data.resolverName}`,
+          `; Exported: ${new Date().toISOString()}`,
+          ''
+        ];
+        const all = data.results || [];
+        for (const r of all) {
+          lines.push(`${r.name.padEnd(28)} ${String(r.ttl).padEnd(8)} IN  ${r.type.padEnd(8)} ${r.data}`);
+        }
+        return lines.join('\n');
+      }
+      
+      function buildCsv(data) {
+        const headers = ['Type', 'Name', 'TTL', 'Data'];
+        const rows = [headers.map(csvSafeCell).join(',')];
+        for (const r of data.results || []) {
+          rows.push([r.type, r.name, r.ttl, r.data].map(csvSafeCell).join(','));
+        }
+        return rows.join('\r\n');
+      }
+      
+      // ============================================================
+      // History Persistence
+      // ============================================================
+      function loadHistory() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.history) || '[]');
+          state.history = Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+          state.history = [];
+        }
+        renderHistory();
+      }
+      
+      function saveToHistory(domain, types, resolverKey) {
+        const entry = { domain, types, resolverKey, ts: Date.now() };
+        state.history = [entry, ...state.history.filter((h) => h.domain !== domain)].slice(0, 20);
+        try {
+          localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(state.history));
+        } catch (_) { /* ignore quota errors */ }
+        renderHistory();
+      }
+      
+      function renderHistory() {
+        el.historyCountBadge.textContent = String(state.history.length);
+        if (state.history.length === 0) {
+          el.historyList.innerHTML = `<div class="p-6 text-center text-xs text-slate-500 dark:text-slate-400">No recent lookups yet.</div>`;
+          return;
+        }
+        el.historyList.innerHTML = state.history.map((h) => `
+          <button type="button" data-domain="${escapeHtml(h.domain)}" class="history-item w-full text-left p-3 rounded-xl bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 transition">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-sm font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(h.domain)}</span>
+              <span class="text-[10px] text-slate-400 shrink-0">${new Date(h.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+            </div>
+            <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1 truncate">${escapeHtml((h.types || []).join(', '))}</div>
+          </button>
+        `).join('');
+      }
+      
+      function openHistoryDrawer() {
+        el.historyDrawerBackdrop.classList.remove('hidden');
+        el.historyDrawer.classList.remove('translate-x-full');
+      }
+      
+      function closeHistoryDrawer() {
+        el.historyDrawerBackdrop.classList.add('hidden');
+        el.historyDrawer.classList.add('translate-x-full');
+      }
+      
+      // ============================================================
+      // Shareable URL State (via hash to avoid reloading iframe)
+      // ============================================================
+      function buildShareUrl() {
+        const domain = normalizeDomain(el.domainInput.value);
+        const params = new URLSearchParams();
+        if (domain) params.set('domain', domain);
+        params.set('types', Array.from(state.selectedTypes).join(','));
+        params.set('resolver', el.resolverSelect.value);
+        if (el.compareModeToggle.checked) params.set('compare', '1');
+        return `${window.location.href.split('#')[0]}#${params.toString()}`;
+      }
+      
+      function restoreFromHash() {
+        const hash = window.location.hash.replace(/^#/, '');
+        if (!hash) return false;
+        const params = new URLSearchParams(hash);
+        const domain = params.get('domain');
+        const typesParam = params.get('types');
+        const resolverParam = params.get('resolver');
+        if (typesParam) {
+          const valid = typesParam.split(',').map((s) => s.trim().toUpperCase()).filter((s) => RECORD_TYPES.includes(s));
+          if (valid.length > 0) {
+            state.selectedTypes = new Set(valid);
+            renderRecordTypeChips();
+          }
+        }
+        if (resolverParam && (RESOLVERS[resolverParam] || resolverParam === 'custom')) {
+          el.resolverSelect.value = resolverParam;
+          el.customEndpointWrap.classList.toggle('hidden', resolverParam !== 'custom');
+        }
+        if (params.get('compare') === '1') {
+          el.compareModeToggle.checked = true;
+        }
+        if (domain) {
+          el.domainInput.value = domain;
+          el.clearDomainBtn.classList.remove('hidden');
+          runLookup(domain);
+          return true;
+        }
+        return false;
+      }
+      
+      // ============================================================
+      // Event Listeners
+      // ============================================================
+      function bindEvents() {
+        el.themeToggleBtn.addEventListener('click', toggleTheme);
+        
+        el.lookupForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          runLookup();
+        });
+        
+        el.domainInput.addEventListener('input', () => {
+          el.clearDomainBtn.classList.toggle('hidden', !el.domainInput.value);
+        });
+        
+        el.clearDomainBtn.addEventListener('click', () => {
+          el.domainInput.value = '';
+          el.clearDomainBtn.classList.add('hidden');
+          el.domainInput.focus();
+        });
+        
+        document.querySelectorAll('.sample-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            el.domainInput.value = btn.dataset.sample;
+            el.clearDomainBtn.classList.remove('hidden');
+            runLookup(btn.dataset.sample);
+          });
+        });
+        
+        el.selectDefaultTypesBtn.addEventListener('click', () => {
+          state.selectedTypes = new Set(DEFAULT_TYPES);
+          renderRecordTypeChips();
+        });
+        
+        el.selectAllTypesBtn.addEventListener('click', () => {
+          state.selectedTypes = new Set(RECORD_TYPES);
+          renderRecordTypeChips();
+        });
+        
+        el.selectNoneTypesBtn.addEventListener('click', () => {
+          state.selectedTypes.clear();
+          renderRecordTypeChips();
+        });
+        
+        el.resolverSelect.addEventListener('change', () => {
+          el.customEndpointWrap.classList.toggle('hidden', el.resolverSelect.value !== 'custom');
+        });
+        
+        el.dismissErrorBtn.addEventListener('click', hideError);
+        
+        el.filterInput.addEventListener('input', () => {
+          if (state.lastQuery) renderResults();
+        });
+        
+        el.viewToggleGroup.querySelectorAll('.view-toggle-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.viewMode = btn.dataset.view;
+            el.viewToggleGroup.querySelectorAll('.view-toggle-btn').forEach((b) => {
+              const active = b.dataset.view === state.viewMode;
+              b.className = active
+                ? 'view-toggle-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm transition'
+                : 'view-toggle-btn px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+            });
+            if (state.lastQuery) renderResults();
+          });
+        });
+        
+        // Sortable table headers
+        document.querySelectorAll('th[data-sort]').forEach((th) => {
+          th.addEventListener('click', () => {
+            const key = th.dataset.sort;
+            if (state.sortKey === key) {
+              state.sortAsc = !state.sortAsc;
+            } else {
+              state.sortKey = key;
+              state.sortAsc = true;
+            }
+            if (state.lastQuery) renderResults();
+          });
+        });
+        
+        // Delegated per-row copy button
+        document.addEventListener('click', (e) => {
+          const btn = e.target.closest('.copy-row-btn');
+          if (btn) {
+            copyToClipboard(btn.dataset.copy, 'Record value copied');
+          }
+        });
+        
+        // Export & Share Toolbar
+        el.copyJsonBtn.addEventListener('click', () => {
+          if (!state.lastQuery) return;
+          copyToClipboard(JSON.stringify(state.lastQuery, null, 2), 'JSON copied to clipboard');
+        });
+        
+        el.copyBindBtn.addEventListener('click', () => {
+          if (!state.lastQuery) return;
+          copyToClipboard(buildBindSnippet(state.lastQuery), 'BIND zone snippet copied');
+        });
+        
+        el.downloadJsonBtn.addEventListener('click', () => {
+          if (!state.lastQuery) return;
+          downloadFile(`${state.lastQuery.domain}-dns.json`, JSON.stringify(state.lastQuery, null, 2), 'application/json');
+        });
+        
+        el.downloadCsvBtn.addEventListener('click', () => {
+          if (!state.lastQuery) return;
+          downloadFile(`${state.lastQuery.domain}-dns.csv`, buildCsv(state.lastQuery), 'text/csv');
+        });
+        
+        el.downloadBindBtn.addEventListener('click', () => {
+          if (!state.lastQuery) return;
+          downloadFile(`${state.lastQuery.domain}.zone`, buildBindSnippet(state.lastQuery), 'text/plain');
+        });
+        
+        el.copyShareUrlBtn.addEventListener('click', () => {
+          copyToClipboard(buildShareUrl(), 'Shareable link copied');
+        });
+        
+        // History Drawer
+        el.historyToggleBtn.addEventListener('click', openHistoryDrawer);
+        el.closeHistoryBtn.addEventListener('click', closeHistoryDrawer);
+        el.historyDrawerBackdrop.addEventListener('click', closeHistoryDrawer);
+        
+        el.clearHistoryBtn.addEventListener('click', () => {
+          state.history = [];
+          localStorage.removeItem(STORAGE_KEYS.history);
+          renderHistory();
+          showToast('History cleared', 'info');
+        });
+        
+        el.historyList.addEventListener('click', (e) => {
+          const item = e.target.closest('.history-item');
+          if (item) {
+            closeHistoryDrawer();
+            el.domainInput.value = item.dataset.domain;
+            runLookup(item.dataset.domain);
+          }
+        });
+      }
+      
+      // ============================================================
+      // Init
+      // ============================================================
+      initTheme();
+      renderRecordTypeChips();
+      loadHistory();
+      bindEvents();
+      restoreFromHash();
+    })();
+  </script>
+  
+  
+  
+  <section class=seo>
+        Run fast, private DNS lookups directly in your browser with no server-side logging or installation required.
+        Query A, AAAA, MX, TXT, NS, CNAME, and CAA records in real time using DNS-over-HTTPS (DoH) via Cloudflare,
+        Google, Quad9, or your own custom endpoint. Inspect remaining TTL values, verify nameservers and authority
+        records, check DNSSEC flags, and compare resolver responses side by side to catch propagation delays or
+        cache discrepancies. Switch between card and sortable table views, save lookup history locally, and copy
+        or export clean results as JSON, CSV, or BIND zone files—all in a crisp, responsive interface with light
+        and dark modes.
+  </section>
+  
+  
+</body>
+</html>
