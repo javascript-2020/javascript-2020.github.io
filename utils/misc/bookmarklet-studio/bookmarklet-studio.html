@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bookmarklet Studio</title>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              300: '#a5b4fc',
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              800: '#3730a3',
+              900: '#312e81',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Subtle custom scrollbars for editor & output */
+    .custom-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background-color: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background-color: rgba(100, 116, 139, 0.65);
+    }
+    
+    /* Ensure editor textarea and line numbers align perfectly */
+    .editor-metrics {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-size: 13px;
+      line-height: 21px;
+      tab-size: 2;
+      box-sizing: border-box;
+    }
+    
+    /* Individual gutter row elements */
+    .line-num-row {
+      height: 21px;
+      line-height: 21px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      user-select: none;
+      cursor: pointer;
+      transition: background-color 0.1s ease, color 0.1s ease;
+    }
+    .line-num-row:hover {
+      background-color: rgba(99, 102, 241, 0.1);
+      color: #4f46e5;
+    }
+    .dark .line-num-row:hover {
+      background-color: rgba(129, 140, 248, 0.14);
+      color: #a5b4fc;
+    }
+    .line-num-row.is-active {
+      background-color: rgba(99, 102, 241, 0.14);
+      color: #4338ca;
+      font-weight: 600;
+    }
+    .dark .line-num-row.is-active {
+      background-color: rgba(129, 140, 248, 0.2);
+      color: #c7d2fe;
+      font-weight: 600;
+    }
+    
+    /* Tactile draggable pill animation */
+    .drag-pill {
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    .drag-pill:hover {
+      transform: translateY(-1px);
+    }
+    .drag-pill:active {
+      transform: translateY(1px) scale(0.99);
+    }
+    
+    /* Toast animation */
+    @keyframes toastIn {
+      from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .toast-enter {
+      animation: toastIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+  
+    <style>
+    
+    
+  .seo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    
+    
+    </style>
+    
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col antialiased transition-colors duration-200">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Logo & Title -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white flex items-center justify-center shadow-sm shadow-brand-500/30 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate">
+            Bookmarklet Studio
+          </h1>
+          <p class="hidden sm:block text-xs text-slate-500 dark:text-slate-400">
+            Write, format, compile &amp; drag JavaScript bookmarklets
+          </p>
+        </div>
+      </div>
+      
+      <!-- Header Actions -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Master Launcher Pill (draggable to bookmarks bar, left of How to use) -->
+        <a
+          id="launcher-draggable-link"
+          href="javascript:void(0)"
+          draggable="true"
+          title="Drag to your bookmarks bar to open a searchable picker for all saved bookmarklets on any site"
+          class="drag-pill inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-b from-slate-800 to-slate-950 dark:from-brand-500/20 dark:to-brand-600/20 hover:from-slate-700 hover:to-slate-900 text-white dark:text-brand-200 font-semibold text-xs sm:text-sm shadow-sm ring-1 ring-inset ring-white/15 dark:ring-brand-400/30 cursor-grab active:cursor-grabbing shrink-0"
+        >
+          <svg class="w-4 h-4 shrink-0 opacity-90" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" />
+          </svg>
+          <span>Launcher</span>
+          <span id="launcher-badge-count" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-white/15 text-white">0</span>
+        </a>
+        
+        <!-- How to Use Trigger -->
+        <button
+          id="btn-help"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" />
+          </svg>
+          <span class="hidden sm:inline">How to use</span>
+        </button>
+        
+        <!-- Theme Toggle -->
+        <button
+          id="btn-theme"
+          type="button"
+          aria-label="Toggle dark mode"
+          title="Toggle light / dark mode"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-600 dark:text-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+        >
+          <!-- Sun icon (shown in dark mode) -->
+          <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" />
+          </svg>
+          <!-- Moon icon (shown in light mode) -->
+          <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+  
+    <!-- Workspace Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    
+      <!-- Left Panel: Code Editor (7 cols on lg) -->
+      <section class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col">
+        <!-- Panel Header: Name & Templates -->
+        <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <!-- Name Input -->
+            <div class="sm:col-span-6">
+              <label for="bm-name" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                Bookmarklet Name
+              </label>
+              <input
+                id="bm-name"
+                type="text"
+                value="Highlight All Links"
+                placeholder="e.g. Toggle Dark Mode"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all"
+              />
+            </div>
+            
+            <!-- Preset Templates Dropdown -->
+            <div class="sm:col-span-6">
+              <label for="bm-template" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                Preset Templates
+              </label>
+              <select
+                id="bm-template"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition-all cursor-pointer"
+              >
+                <option value="">Choose a starter snippet...</option>
+                <option value="toggleDark">Toggle Dark Mode</option>
+                <option value="highlightLinks" selected>Highlight All Links</option>
+                <option value="wordCount">Word &amp; Character Count</option>
+                <option value="pageEdit">Enable Page Editing</option>
+                <option value="scrollTop">Scroll to Top</option>
+                <option value="copyTitleUrl">Copy Title &amp; URL</option>
+                <option value="showImages">Show All Images</option>
+                <option value="removeFixed">Remove Fixed Headers</option>
+              </select>
+            </div>
+          </div>
+          
+          <!-- Editor Action Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                id="btn-paste"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                title="Paste code from clipboard"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184" />
+                </svg>
+                Paste
+              </button>
+              
+              <button
+                id="btn-format"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                title="Auto-indent &amp; beautify JavaScript"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h12m-12 5.25h16.5" />
+                </svg>
+                Format
+              </button>
+              
+              <button
+                id="btn-clear"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-rose-100 dark:bg-slate-800 dark:hover:bg-rose-950/60 text-slate-700 hover:text-rose-700 dark:text-slate-200 dark:hover:text-rose-300 transition-colors cursor-pointer"
+                title="Clear code editor"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                </svg>
+                Clear
+              </button>
+            </div>
+            
+            <button
+              id="btn-save"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition-colors cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" />
+              </svg>
+              Save to Library
+            </button>
+          </div>
+        </div>
+        
+        <!-- Editor Body: Line Gutter + Textarea -->
+        <div class="relative flex flex-1 min-h-[360px] bg-slate-50/70 dark:bg-slate-950">
+          <div
+            id="line-numbers"
+            aria-hidden="true"
+            class="editor-metrics w-12 sm:w-14 shrink-0 py-4 bg-slate-100/80 dark:bg-slate-900/80 border-r border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-600 overflow-hidden select-none"
+          ></div>
+          <textarea
+            id="code-editor"
+            wrap="off"
+            spellcheck="false"
+            placeholder="// Write your JavaScript here..."
+            class="editor-metrics custom-scroll flex-1 w-full py-4 px-4 bg-transparent text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none resize-none whitespace-pre overflow-x-auto"
+          ></textarea>
+        </div>
+        
+        <!-- Editor Footer -->
+        <div class="px-4 sm:px-5 py-2.5 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <span>Tab / Shift+Tab to indent &middot; Click line number to select</span>
+          <span id="cursor-info" class="font-mono">Ln 1, Col 1</span>
+        </div>
+      </section>
+      
+      <!-- Right Panel: Draggable Pills, Master Launcher & Compiled Output (5 cols on lg) -->
+      <section class="lg:col-span-5 space-y-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Drag to Bookmarks Bar
+            </h2>
+            <span class="text-[11px] text-slate-400 dark:text-slate-500">Individual bookmarklet</span>
+          </div>
+          
+          <div class="py-4 px-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-dashed border-slate-300 dark:border-slate-700 flex flex-wrap items-center justify-center gap-3 min-h-[84px]">
+            <a
+              id="draggable-link"
+              href="javascript:void(0)"
+              draggable="true"
+              title="Drag this individual bookmarklet to your bookmarks bar"
+              class="drag-pill inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-b from-brand-500 to-brand-600 hover:from-brand-500 hover:to-brand-700 text-white font-semibold text-sm shadow-md shadow-brand-500/25 ring-1 ring-inset ring-white/20 cursor-grab active:cursor-grabbing max-w-full"
+            >
+              <svg class="w-4 h-4 shrink-0 opacity-90" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" />
+              </svg>
+              <span id="draggable-label" class="truncate">Highlight All Links</span>
+            </a>
+          </div>
+          
+          <!-- Master Launcher Snapshot Controls -->
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3.5 text-left space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-slate-800 dark:text-slate-200">Master Launcher Snapshot</span>
+                <span id="launcher-size-pill" class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">0 chars</span>
+                <span id="launcher-warning-pill" class="hidden px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Large URI</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button
+                  id="btn-sync-launcher"
+                  type="button"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-brand-400 transition-colors cursor-pointer"
+                >
+                  Sync Snapshot
+                </button>
+                <button
+                  id="btn-preview-launcher"
+                  type="button"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-brand-50 hover:bg-brand-100 dark:bg-brand-500/15 dark:hover:bg-brand-500/25 text-brand-700 dark:text-brand-300 transition-colors cursor-pointer"
+                >
+                  Preview Overlay
+                </button>
+                <button
+                  id="btn-copy-launcher"
+                  type="button"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 transition-colors cursor-pointer"
+                >
+                  Copy Launcher
+                </button>
+              </div>
+            </div>
+            <label class="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
+              <span>Auto-sync embedded library snapshot on save, load, or delete</span>
+              <input id="opt-launcher-autosync" type="checkbox" checked class="w-3.5 h-3.5 rounded text-brand-600 focus:ring-brand-500 border-slate-300 dark:border-slate-600 cursor-pointer" />
+            </label>
+          </div>
+          
+          <!-- Build Options -->
+          <div class="pt-1 text-left">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
+              Build Options
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer hover:border-brand-300 dark:hover:border-brand-700 transition-colors">
+                <input id="opt-iife" type="checkbox" checked class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 cursor-pointer" />
+                <span class="text-xs font-medium text-slate-700 dark:text-slate-200">Wrap in IIFE</span>
+              </label>
+              
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer hover:border-brand-300 dark:hover:border-brand-700 transition-colors">
+                <input id="opt-comments" type="checkbox" checked class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 cursor-pointer" />
+                <span class="text-xs font-medium text-slate-700 dark:text-slate-200">Strip comments</span>
+              </label>
+              
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer hover:border-brand-300 dark:hover:border-brand-700 transition-colors">
+                <input id="opt-minify" type="checkbox" checked class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 cursor-pointer" />
+                <span class="text-xs font-medium text-slate-700 dark:text-slate-200">Minify whitespace</span>
+              </label>
+              
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer hover:border-brand-300 dark:hover:border-brand-700 transition-colors">
+                <input id="opt-encode" type="checkbox" checked class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 cursor-pointer" />
+                <span class="text-xs font-medium text-slate-700 dark:text-slate-200">URL-encode URI</span>
+              </label>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Compiled Output Card -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Compiled Output URI
+            </h2>
+            <button
+              id="btn-copy-output"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-50 hover:bg-brand-100 dark:bg-brand-500/15 dark:hover:bg-brand-500/25 text-brand-700 dark:text-brand-300 transition-colors cursor-pointer"
+            >
+              <svg id="copy-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 0 0-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 0 1-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 0 0-3.375-3.375h-1.5a1.125 1.125 0 0 1-1.125-1.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H9.75" />
+              </svg>
+              <span id="copy-label">Copy URI</span>
+            </button>
+          </div>
+          
+          <div class="p-4 bg-slate-50/70 dark:bg-slate-950">
+            <textarea
+              id="output-uri"
+              readonly
+              rows="5"
+              class="custom-scroll w-full bg-transparent font-mono text-xs leading-relaxed text-slate-700 dark:text-slate-300 focus:outline-none resize-none break-all"
+            ></textarea>
+          </div>
+          
+          <!-- Stats Bar -->
+          <div class="px-4 py-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-3 text-slate-600 dark:text-slate-400">
+              <span>Raw: <strong id="stat-raw" class="text-slate-900 dark:text-white font-mono">0 B</strong></span>
+              <span>Compiled: <strong id="stat-compiled" class="text-slate-900 dark:text-white font-mono">0 B</strong></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="stat-ratio" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                0%
+              </span>
+              <span id="stat-warning" class="hidden px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                &gt; 2,000 chars
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    
+    <!-- Saved Bookmarklets Library -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5">
+          <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Saved Library</h2>
+          <span id="library-count" class="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            0
+          </span>
+        </div>
+        <span class="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">Stored locally in your browser</span>
+      </div>
+      
+      <div id="library-grid" class="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Cards injected by JS -->
+      </div>
+    </section>
+  </main>
+  
+  <!-- How to Use Modal -->
+  <div id="help-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="text-base font-semibold text-slate-900 dark:text-white">How to use Bookmarklet Studio</h3>
+        <button id="btn-close-help" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-3 text-sm text-slate-600 dark:text-slate-300">
+        <ol class="list-decimal list-inside space-y-2.5">
+          <li><strong>Write or pick a template:</strong> Type JavaScript in the editor or choose one from the Preset Templates menu.</li>
+          <li><strong>Configure build options:</strong> Keep IIFE wrapping, comment stripping, minification, and URL-encoding enabled for maximum compatibility.</li>
+          <li><strong>Install it:</strong> Drag the blue bookmarklet pill (or the <strong>Launcher</strong> pill in the header) onto your browser's bookmarks bar (press <kbd class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-xs font-mono">Ctrl+Shift+B</kbd> or <kbd class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-xs font-mono">Cmd+Shift+B</kbd> to show it).</li>
+          <li><strong>Save for later:</strong> Click <em>Save to Library</em> to keep your favorite bookmarklets in local storage.</li>
+        </ol>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+        <button id="btn-close-help-footer" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white transition-colors cursor-pointer">
+          Got it
+        </button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  
+  <script>
+    // =========================================================================
+    // 1. Preset Bookmarklet Templates
+    // =========================================================================
+    const TEMPLATES = {
+      toggleDark: {
+        name: 'Toggle Dark Mode',
+        code: `// Invert page colors while keeping images & videos natural
+const id = 'bm-dark-mode-style';
+const existing = document.getElementById(id);
+if (existing) {
+  existing.remove();
+} else {
+  const style = document.createElement('style');
+  style.id = id;
+  style.textContent = \`
+    html { filter: invert(0.92) hue-rotate(180deg) !important; background: #111 !important; }
+    img, video, picture, canvas, svg { filter: invert(1) hue-rotate(180deg) !important; }
+  \`;
+  document.head.appendChild(style);
+}`
+      },
+      highlightLinks: {
+        name: 'Highlight All Links',
+        code: `// Toggle a crisp highlight outline on every link on the page
+const links = document.querySelectorAll('a');
+const active = document.body.dataset.bmLinks === '1';
+links.forEach(a => {
+  a.style.outline = active ? '' : '2px solid #4f46e5';
+  a.style.backgroundColor = active ? '' : 'rgba(99, 102, 241, 0.12)';
+  a.style.borderRadius = active ? '' : '3px';
+});
+document.body.dataset.bmLinks = active ? '0' : '1';`
+      },
+      wordCount: {
+        name: 'Word & Character Count',
+        code: `// Count words & characters (selection or full page)
+const text = (window.getSelection().toString() || document.body.innerText || '').trim();
+const words = text ? text.split(/\\s+/).length : 0;
+const chars = text.length;
+const badge = document.createElement('div');
+badge.textContent = \`Words: \${words.toLocaleString()}  •  Chars: \${chars.toLocaleString()}\`;
+badge.style.cssText = 'position:fixed;top:16px;right:16px;z-index:2147483647;background:#0f172a;color:#fff;padding:10px 14px;border-radius:10px;font:600 13px system-ui,sans-serif;box-shadow:0 10px 25px rgba(0,0,0,0.25);';
+document.body.appendChild(badge);
+setTimeout(() => badge.remove(), 4000);`
+      },
+      pageEdit: {
+        name: 'Enable Page Editing',
+        code: `// Toggle live editing of any text on the current webpage
+const isOn = document.designMode === 'on';
+document.designMode = isOn ? 'off' : 'on';
+document.body.contentEditable = isOn ? 'false' : 'true';
+const msg = document.createElement('div');
+msg.textContent = isOn ? 'Page Editing: OFF' : 'Page Editing: ON (click any text)';
+msg.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#4f46e5;color:#fff;padding:8px 16px;border-radius:999px;font:600 13px system-ui,sans-serif;box-shadow:0 8px 20px rgba(79,70,229,0.35);';
+document.body.appendChild(msg);
+setTimeout(() => msg.remove(), 2500);`
+      },
+      scrollTop: {
+        name: 'Scroll to Top',
+        code: `// Smoothly scroll back to the top of the page
+window.scrollTo({ top: 0, behavior: 'smooth' });`
+      },
+      copyTitleUrl: {
+        name: 'Copy Title & URL',
+        code: `// Copy page title and URL in Markdown link format
+const text = \`[\${document.title}](\${location.href})\`;
+navigator.clipboard.writeText(text).catch(() => {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  ta.remove();
+});
+console.log('Copied:', text);`
+      },
+      showImages: {
+        name: 'Show All Images',
+        code: `// Open a clean gallery overlay of all unique images on the page
+const srcs = [...new Set([...document.images].map(i => i.currentSrc || i.src).filter(Boolean))];
+const box = document.createElement('div');
+box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,0.92);padding:24px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;align-content:start;';
+box.onclick = e => { if (e.target === box) box.remove(); };
+srcs.forEach(src => {
+  const img = document.createElement('img');
+  img.src = src;
+  img.style.cssText = 'width:100%;height:160px;object-fit:contain;background:#1e293b;border-radius:10px;padding:6px;cursor:pointer;';
+  img.onclick = () => window.open(src, '_blank');
+  box.appendChild(img);
+});
+document.body.appendChild(box);`
+      },
+      removeFixed: {
+        name: 'Remove Fixed Headers',
+        code: `// Hide sticky and fixed overlays blocking your reading view
+let count = 0;
+document.querySelectorAll('*').forEach(el => {
+  const pos = getComputedStyle(el).position;
+  if (pos === 'fixed' || pos === 'sticky') {
+    el.style.display = 'none';
+    count++;
+  }
+});
+console.log(\`Hidden \${count} fixed/sticky elements.\`);`
+      }
+    };
+    
+    // =========================================================================
+    // 2. DOM References
+    // =========================================================================
+    const elName = document.getElementById('bm-name');
+    const elTemplate = document.getElementById('bm-template');
+    const elEditor = document.getElementById('code-editor');
+    const elLineNumbers = document.getElementById('line-numbers');
+    const elCursorInfo = document.getElementById('cursor-info');
+    
+    const elOptIIFE = document.getElementById('opt-iife');
+    const elOptComments = document.getElementById('opt-comments');
+    const elOptMinify = document.getElementById('opt-minify');
+    const elOptEncode = document.getElementById('opt-encode');
+    
+    const elDraggableLink = document.getElementById('draggable-link');
+    const elDraggableLabel = document.getElementById('draggable-label');
+    const elLauncherLink = document.getElementById('launcher-draggable-link');
+    const elLauncherBadge = document.getElementById('launcher-badge-count');
+    const elLauncherSize = document.getElementById('launcher-size-pill');
+    const elLauncherWarning = document.getElementById('launcher-warning-pill');
+    const elOptLauncherAutoSync = document.getElementById('opt-launcher-autosync');
+    const elOutputUri = document.getElementById('output-uri');
+    
+    const elStatRaw = document.getElementById('stat-raw');
+    const elStatCompiled = document.getElementById('stat-compiled');
+    const elStatRatio = document.getElementById('stat-ratio');
+    const elStatWarning = document.getElementById('stat-warning');
+    
+    const elLibraryGrid = document.getElementById('library-grid');
+    const elLibraryCount = document.getElementById('library-count');
+    const elHelpModal = document.getElementById('help-modal');
+    const elToastContainer = document.getElementById('toast-container');
+    
+    const STORAGE_KEY_LIBRARY = 'bm_studio_library_v1';
+    const STORAGE_KEY_THEME = 'bm_studio_theme_v1';
+    
+    // =========================================================================
+    // 3. Utilities: Theme, Toast, Clipboard, Format Bytes
+    // =========================================================================
+    function applyTheme(theme) {
+      if (theme === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY_THEME, theme);
+      } catch (_) {}
+    }
+    
+    function initTheme() {
+      let saved = 'light'; // Default to light mode
+      try {
+        saved = localStorage.getItem(STORAGE_KEY_THEME) || 'light';
+      } catch (_) {}
+      applyTheme(saved);
+    }
+    
+    function showToast(message, type = 'info') {
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        info: 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900',
+      };
+      const toast = document.createElement('div');
+      toast.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      elToastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 2400);
+    }
+    
+    async function copyToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (_) {
+          // Fall through to execCommand fallback
+        }
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (_) {
+        ok = false;
+      }
+      ta.remove();
+      return ok;
+    }
+    
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      return `${(bytes / 1024).toFixed(2)} KB`;
+    }
+    
+    // =========================================================================
+    // 4. Compilation Engine (Strip comments, Minify, Wrap IIFE, URL-encode)
+    // =========================================================================
+    function stripComments(code) {
+      return code.replace(
+        /(\"(?:\\.|[^\"\\])*\"|\'(?:\\.|[^\'\\])*\'|`(?:\\.|[^`\\])*`)|(\/\/[^\n]*|\/\*[\s\S]*?\*\/)/g,
+        (match, str) => (str ? str : '')
+      );
+    }
+    
+    function minifyWhitespace(code) {
+      return code
+        .replace(
+          /(\"(?:\\.|[^\"\\])*\"|\'(?:\\.|[^\'\\])*\'|`(?:\\.|[^`\\])*`)|(\s+)/g,
+          (match, str) => (str ? str : ' ')
+        )
+        .replace(/\s*([{};,=()<>!+\-*/:&|?])\s*/g, '$1')
+        .trim();
+    }
+    
+    function compileBookmarklet() {
+      const rawCode = elEditor.value;
+      const name = elName.value.trim() || 'My Bookmarklet';
+      let code = rawCode;
+      
+      if (elOptComments.checked) {
+        code = stripComments(code);
+      }
+      
+      if (elOptMinify.checked) {
+        code = minifyWhitespace(code);
+      } else {
+        code = code.trim();
+      }
+      
+      if (code.length > 0 && elOptIIFE.checked) {
+        code = `(() => {${elOptMinify.checked ? '' : '\n'}${code}${elOptMinify.checked ? '' : '\n'}})();`;
+      }
+      
+      const uri = code.length > 0
+        ? `javascript:${elOptEncode.checked ? encodeURIComponent(code) : code}`
+        : 'javascript:void(0)';
+        
+      elOutputUri.value = uri;
+      elDraggableLink.setAttribute('href', uri);
+      elDraggableLabel.textContent = name;
+      
+      const rawBytes = new TextEncoder().encode(rawCode).length;
+      const compiledBytes = new TextEncoder().encode(uri).length;
+      elStatRaw.textContent = formatBytes(rawBytes);
+      elStatCompiled.textContent = formatBytes(compiledBytes);
+      
+      if (rawBytes > 0) {
+        const diff = Math.round(((compiledBytes - rawBytes) / rawBytes) * 100);
+        const sign = diff > 0 ? '+' : '';
+        elStatRatio.textContent = `${sign}${diff}%`;
+        if (diff <= 0) {
+          elStatRatio.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300';
+        } else {
+          elStatRatio.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+        }
+      } else {
+        elStatRatio.textContent = '0%';
+      }
+      
+      if (uri.length > 2000) {
+        elStatWarning.classList.remove('hidden');
+      } else {
+        elStatWarning.classList.add('hidden');
+      }
+      
+      return uri;
+    }
+    
+    // =========================================================================
+    // 5. Line Numbers & Editor Helpers
+    // =========================================================================
+    let scrollRafId = null;
+    let activeLineIndex = 0;
+    
+    function getActiveLineIndex() {
+      const pos = elEditor.selectionStart ?? 0;
+      return elEditor.value.slice(0, pos).split('\n').length - 1;
+    }
+    
+    function updateActiveLineHighlight() {
+      const nextActive = getActiveLineIndex();
+      if (nextActive === activeLineIndex && elLineNumbers.children.length > 0) {
+        const col = elEditor.selectionStart - (elEditor.value.lastIndexOf('\n', elEditor.selectionStart - 1) + 1) + 1;
+        elCursorInfo.textContent = `Ln ${nextActive + 1}, Col ${Math.max(1, col)}`;
+        return;
+      }
+      const prevRow = elLineNumbers.children[activeLineIndex];
+      if (prevRow) prevRow.classList.remove('is-active');
+      
+      activeLineIndex = nextActive;
+      const nextRow = elLineNumbers.children[activeLineIndex];
+      if (nextRow) nextRow.classList.add('is-active');
+      
+      const lineStart = elEditor.value.lastIndexOf('\n', elEditor.selectionStart - 1) + 1;
+      const col = (elEditor.selectionStart ?? 0) - lineStart + 1;
+      elCursorInfo.textContent = `Ln ${activeLineIndex + 1}, Col ${Math.max(1, col)}`;
+    }
+    
+    function updateLineNumbers() {
+      const lines = elEditor.value.split('\n');
+      const count = lines.length;
+      const currentActive = getActiveLineIndex();
+      
+      if (elLineNumbers.children.length !== count) {
+        const fragment = document.createDocumentFragment();
+        for (let i = 0; i < count; i++) {
+          const row = document.createElement('div');
+          row.className = 'line-num-row' + (i === currentActive ? ' is-active' : '');
+          row.dataset.line = String(i + 1);
+          row.textContent = String(i + 1);
+          fragment.appendChild(row);
+        }
+        elLineNumbers.replaceChildren(fragment);
+      }
+      
+      activeLineIndex = currentActive;
+      updateActiveLineHighlight();
+      syncGutterScroll();
+    }
+    
+    function syncGutterScroll() {
+      if (scrollRafId !== null) return;
+      scrollRafId = requestAnimationFrame(() => {
+        elLineNumbers.scrollTop = elEditor.scrollTop;
+        scrollRafId = null;
+      });
+    }
+    
+    function selectLine(lineNumber) {
+      const lines = elEditor.value.split('\n');
+      const idx = Math.max(0, Math.min(lines.length - 1, lineNumber - 1));
+      let start = 0;
+      for (let i = 0; i < idx; i++) {
+        start += lines[i].length + 1;
+      }
+      const end = start + lines[idx].length;
+      elEditor.focus();
+      elEditor.setSelectionRange(start, end);
+      updateActiveLineHighlight();
+    }
+    
+    function beautifyJS(code) {
+      const lines = code.replace(/\r\n/g, '\n').split('\n');
+      let indent = 0;
+      const result = [];
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) {
+          result.push('');
+          continue;
+        }
+        if (/^[}\])]/.test(line)) {
+          indent = Math.max(0, indent - 1);
+        }
+        result.push('  '.repeat(indent) + line);
+        const opens = (line.match(/[{\[(]/g) || []).length;
+        const closes = (line.match(/[}\])]/g) || []).length;
+        const net = opens - closes;
+        if (net > 0) indent += net;
+        if (indent < 0) indent = 0;
+      }
+      return result.join('\n').trim();
+    }
+    
+    // =========================================================================
+    // 6. Saved Library (localStorage)
+    // =========================================================================
+    function getLibrary() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY_LIBRARY) || '[]');
+      } catch (_) {
+        return [];
+      }
+    }
+    
+    function saveLibrary(items) {
+      try {
+        localStorage.setItem(STORAGE_KEY_LIBRARY, JSON.stringify(items));
+      } catch (_) {
+        showToast('Could not save to localStorage.', 'error');
+      }
+    }
+    
+    function renderLibrary() {
+      const items = getLibrary();
+      elLibraryCount.textContent = items.length;
+      if (elOptLauncherAutoSync && elOptLauncherAutoSync.checked) {
+        updateMasterLauncher(items);
+      } else {
+        elLauncherBadge.textContent = String(items.length);
+      }
+      
+      if (items.length === 0) {
+        elLibraryGrid.innerHTML = `
+          <div class="col-span-full py-10 text-center text-sm text-slate-400 dark:text-slate-500">
+            No saved bookmarklets yet. Click <strong class="text-slate-600 dark:text-slate-300">Save to Library</strong> above to store your first one.
+          </div>`;
+        return;
+      }
+      
+      elLibraryGrid.innerHTML = items.map(item => `
+        <article class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 p-4 flex flex-col gap-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(item.name)}</h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                ${formatBytes(new TextEncoder().encode(item.uri).length)} &middot; ${new Date(item.savedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+              </p>
+            </div>
+            <a
+              href="${escapeAttr(item.uri)}"
+              draggable="true"
+              title="Drag to bookmarks bar"
+              class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-brand-600 hover:bg-brand-700 text-white cursor-grab active:cursor-grabbing"
+              onclick="event.preventDefault(); showToast('Drag this pill to your bookmarks bar!', 'info');"
+            >
+              Drag
+            </a>
+          </div>
+          
+          <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/80 dark:border-slate-800">
+            <button
+              type="button"
+              data-action="load"
+              data-id="${item.id}"
+              class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-brand-400 transition-colors cursor-pointer"
+            >
+              Load
+            </button>
+            <button
+              type="button"
+              data-action="copy"
+              data-id="${item.id}"
+              class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-brand-400 transition-colors cursor-pointer"
+            >
+              Copy URI
+            </button>
+            <button
+              type="button"
+              data-action="launcher-copy"
+              data-id="${item.id}"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+              title="Copy Master Launcher URI"
+            >
+              Copy Launcher
+            </button>
+            <button
+              type="button"
+              data-action="launcher-preview"
+              data-id="${item.id}"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-500/25 transition-colors cursor-pointer"
+              title="Preview floating launcher overlay"
+            >
+              Preview Launcher
+            </button>
+            <button
+              type="button"
+              data-action="delete"
+              data-id="${item.id}"
+              aria-label="Delete"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
+            >
+              Delete
+            </button>
+          </div>
+        </article>
+      `).join('');
+    }
+    
+    // =========================================================================
+    // 6b. Master Launcher Payload & Floating Overlay Preview
+    // =========================================================================
+    function buildMasterLauncherUri(items) {
+      const snapshot = (items || getLibrary()).map(item => ({
+        id: item.id,
+        name: item.name,
+        uri: item.uri
+      }));
+      const encodedSnapshot = encodeURIComponent(JSON.stringify(snapshot));
+      const payload = `(()=>{const ID='bm-studio-launcher';const old=document.getElementById(ID);if(old){old.remove();return;}let items=[];try{const raw=localStorage.getItem('bm_studio_library_v1');if(raw)items=JSON.parse(raw);}catch(_){}if(!Array.isArray(items)||!items.length){try{items=JSON.parse(decodeURIComponent('${encodedSnapshot}'));}catch(_){items=[];}}const wrap=document.createElement('div');wrap.id=ID;wrap.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;font:500 13px/1.4 system-ui,-apple-system,sans-serif;';const card=document.createElement('div');card.style.cssText='width:min(460px,100%);max-height:78vh;background:#fff;color:#0f172a;border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.35);overflow:hidden;display:flex;flex-direction:column;';const head=document.createElement('div');head.style.cssText='padding:14px 16px;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;gap:10px;';const input=document.createElement('input');input.placeholder='Search saved bookmarklets...';input.style.cssText='flex:1;padding:8px 12px;border:1px solid #cbd5e1;border-radius:10px;outline:none;font-size:13px;';const close=document.createElement('button');close.textContent='✕';close.style.cssText='border:0;background:#f1f5f9;color:#334155;width:30px;height:30px;border-radius:8px;cursor:pointer;font-weight:700;';close.onclick=()=>wrap.remove();head.append(input,close);const list=document.createElement('div');list.style.cssText='padding:10px;overflow:auto;display:flex;flex-direction:column;gap:6px;';const render=q=>{list.innerHTML='';const f=items.filter(x=>!q||String(x.name||'').toLowerCase().includes(q));if(!f.length){const e=document.createElement('div');e.textContent='No matching bookmarklets.';e.style.cssText='padding:20px;text-align:center;color:#64748b;';list.append(e);return;}f.forEach(x=>{const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:12px;';const t=document.createElement('span');t.textContent=x.name||'Untitled';t.style.cssText='font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';const acts=document.createElement('div');acts.style.cssText='display:flex;gap:6px;flex-shrink:0;';const run=document.createElement('button');run.textContent='Run';run.style.cssText='background:#4f46e5;color:#fff;border:0;border-radius:8px;padding:5px 10px;cursor:pointer;font-weight:600;';run.onclick=()=>{wrap.remove();if(typeof x.uri==='string'&&x.uri.startsWith('javascript:')){location.href=x.uri;}};const cp=document.createElement('button');cp.textContent='Copy';cp.style.cssText='background:#f1f5f9;color:#0f172a;border:0;border-radius:8px;padding:5px 10px;cursor:pointer;font-weight:600;';cp.onclick=()=>{if(navigator.clipboard)navigator.clipboard.writeText(x.uri||'');cp.textContent='Copied';};acts.append(run,cp);row.append(t,acts);list.append(row);});};input.oninput=()=>render(input.value.trim().toLowerCase());render('');card.append(head,list);wrap.append(card);wrap.onclick=e=>{if(e.target===wrap)wrap.remove();};document.body.appendChild(wrap);input.focus();})();`;
+      return `javascript:${encodeURIComponent(payload)}`;
+    }
+    
+    function updateMasterLauncher(items) {
+      const list = items || getLibrary();
+      const uri = buildMasterLauncherUri(list);
+      elLauncherLink.setAttribute('href', uri);
+      elLauncherBadge.textContent = String(list.length);
+      elLauncherSize.textContent = `${uri.length.toLocaleString()} chars`;
+      if (uri.length > 8000) {
+        elLauncherWarning.classList.remove('hidden');
+      } else {
+        elLauncherWarning.classList.add('hidden');
+      }
+      return uri;
+    }
+    
+    function openLauncherOverlayPreview(focusId = null) {
+      const existing = document.getElementById('bm-studio-launcher-preview');
+      if (existing) existing.remove();
+      const items = getLibrary();
+      const overlay = document.createElement('div');
+      overlay.id = 'bm-studio-launcher-preview';
+      overlay.className = 'fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4';
+      overlay.innerHTML = `
+        <div class="w-full max-w-md max-h-[80vh] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col">
+          <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
+            <input id="launcher-preview-search" type="text" placeholder="Search saved bookmarklets..." class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/40" />
+            <button id="launcher-preview-close" type="button" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold cursor-pointer">✕</button>
+          </div>
+          <div id="launcher-preview-list" class="p-3 overflow-y-auto space-y-2"></div>
+        </div>`;
+      document.body.appendChild(overlay);
+      
+      const listEl = document.getElementById('launcher-preview-list');
+      const searchEl = document.getElementById('launcher-preview-search');
+      const closeOverlay = () => overlay.remove();
+      
+      const draw = (q = '') => {
+        const filtered = items.filter(x => !q || String(x.name || '').toLowerCase().includes(q));
+        if (!filtered.length) {
+          listEl.innerHTML = '<div class="py-8 text-center text-sm text-slate-400">No matching bookmarklets in library.</div>';
+          return;
+        }
+        listEl.innerHTML = filtered.map(item => `
+          <div class="flex items-center justify-between gap-2 p-3 rounded-xl border ${item.id === focusId ? 'border-brand-500 bg-brand-50/40 dark:bg-brand-500/10' : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950'}">
+            <span class="text-sm font-semibold truncate">${escapeHtml(item.name)}</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-run-id="${item.id}" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white cursor-pointer">Run</button>
+              <button type="button" data-copy-id="${item.id}" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 cursor-pointer">Copy</button>
+            </div>
+          </div>`).join('');
+      };
+      
+      listEl.addEventListener('click', async e => {
+        const runBtn = e.target.closest('[data-run-id]');
+        if (runBtn) {
+          const found = items.find(i => i.id === runBtn.dataset.runId);
+          if (found) {
+            elName.value = found.name;
+            elEditor.value = found.code;
+            updateLineNumbers();
+            compileBookmarklet();
+            closeOverlay();
+            showToast(`Loaded & triggered "${found.name}" in studio`, 'success');
+          }
+          return;
+        }
+        const copyBtn = e.target.closest('[data-copy-id]');
+        if (copyBtn) {
+          const found = items.find(i => i.id === copyBtn.dataset.copyId);
+          if (found) {
+            const ok = await copyToClipboard(found.uri);
+            showToast(ok ? `Copied "${found.name}" URI!` : 'Copy failed.', ok ? 'success' : 'error');
+          }
+        }
+      });
+      
+      searchEl.addEventListener('input', () => draw(searchEl.value.trim().toLowerCase()));
+      document.getElementById('launcher-preview-close').addEventListener('click', closeOverlay);
+      overlay.addEventListener('click', e => { if (e.target === overlay) closeOverlay(); });
+      draw('');
+      searchEl.focus();
+    }
+    
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+    function escapeAttr(str) {
+      return String(str).replace(/"/g, '&quot;');
+    }
+    
+    // =========================================================================
+    // 7. Event Listeners
+    // =========================================================================
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      const isDark = document.documentElement.classList.contains('dark');
+      applyTheme(isDark ? 'light' : 'dark');
+    });
+    
+    document.getElementById('btn-help').addEventListener('click', () => {
+      elHelpModal.classList.remove('hidden');
+      elHelpModal.classList.add('flex');
+    });
+    const closeHelp = () => {
+      elHelpModal.classList.add('hidden');
+      elHelpModal.classList.remove('flex');
+    };
+    document.getElementById('btn-close-help').addEventListener('click', closeHelp);
+    document.getElementById('btn-close-help-footer').addEventListener('click', closeHelp);
+    elHelpModal.addEventListener('click', e => { if (e.target === elHelpModal) closeHelp(); });
+    
+    elEditor.addEventListener('input', () => {
+      updateLineNumbers();
+      compileBookmarklet();
+    });
+    elEditor.addEventListener('scroll', syncGutterScroll, { passive: true });
+    elEditor.addEventListener('click', updateActiveLineHighlight);
+    elEditor.addEventListener('keyup', updateActiveLineHighlight);
+    elEditor.addEventListener('select', updateActiveLineHighlight);
+    elName.addEventListener('input', compileBookmarklet);
+    
+    elLineNumbers.addEventListener('click', e => {
+      const row = e.target.closest('.line-num-row');
+      if (!row) return;
+      const lineNum = Number(row.dataset.line);
+      if (Number.isFinite(lineNum)) {
+        selectLine(lineNum);
+      }
+    });
+    
+    elEditor.addEventListener('keydown', e => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = elEditor.selectionStart;
+        const end = elEditor.selectionEnd;
+        const value = elEditor.value;
+        
+        if (!e.shiftKey) {
+          elEditor.value = value.substring(0, start) + '  ' + value.substring(end);
+          elEditor.selectionStart = elEditor.selectionEnd = start + 2;
+        } else {
+          const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+          if (value.substring(lineStart, lineStart + 2) === '  ') {
+            elEditor.value = value.substring(0, lineStart) + value.substring(lineStart + 2);
+            elEditor.selectionStart = elEditor.selectionEnd = Math.max(lineStart, start - 2);
+          }
+        }
+        updateLineNumbers();
+        compileBookmarklet();
+      }
+    });
+    
+    [elOptIIFE, elOptComments, elOptMinify, elOptEncode].forEach(el => {
+      el.addEventListener('change', compileBookmarklet);
+    });
+    
+    elTemplate.addEventListener('change', () => {
+      const key = elTemplate.value;
+      if (!key || !TEMPLATES[key]) return;
+      elName.value = TEMPLATES[key].name;
+      elEditor.value = TEMPLATES[key].code;
+      updateLineNumbers();
+      compileBookmarklet();
+      showToast(`Loaded "${TEMPLATES[key].name}"`, 'success');
+    });
+    
+    elDraggableLink.addEventListener('click', e => {
+      e.preventDefault();
+      showToast('Drag this button up to your bookmarks bar to install it.', 'info');
+    });
+    
+    elLauncherLink.addEventListener('click', e => {
+      e.preventDefault();
+      openLauncherOverlayPreview();
+    });
+    
+    document.getElementById('btn-sync-launcher').addEventListener('click', () => {
+      const uri = updateMasterLauncher(getLibrary());
+      showToast(`Synced Master Launcher (${uri.length.toLocaleString()} chars)`, 'success');
+    });
+    
+    document.getElementById('btn-preview-launcher').addEventListener('click', () => {
+      openLauncherOverlayPreview();
+    });
+    
+    document.getElementById('btn-copy-launcher').addEventListener('click', async () => {
+      const uri = updateMasterLauncher(getLibrary());
+      const ok = await copyToClipboard(uri);
+      showToast(ok ? 'Master Launcher URI copied!' : 'Copy failed.', ok ? 'success' : 'error');
+    });
+    
+    document.getElementById('btn-paste').addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (!text) {
+          showToast('Clipboard is empty.', 'warning');
+          return;
+        }
+        elEditor.value = text;
+        updateLineNumbers();
+        compileBookmarklet();
+        showToast('Pasted from clipboard!', 'success');
+      } catch (_) {
+        elEditor.focus();
+        showToast('Clipboard access blocked — press Ctrl/Cmd+V to paste.', 'warning');
+      }
+    });
+    
+    document.getElementById('btn-format').addEventListener('click', () => {
+      if (!elEditor.value.trim()) {
+        showToast('Nothing to format.', 'warning');
+        return;
+      }
+      elEditor.value = beautifyJS(elEditor.value);
+      updateLineNumbers();
+      compileBookmarklet();
+      showToast('Code formatted!', 'success');
+    });
+    
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      elEditor.value = '';
+      elTemplate.value = '';
+      updateLineNumbers();
+      compileBookmarklet();
+      showToast('Editor cleared.', 'info');
+    });
+    
+    document.getElementById('btn-copy-output').addEventListener('click', async () => {
+      const uri = elOutputUri.value;
+      const ok = await copyToClipboard(uri);
+      if (ok) {
+        const lbl = document.getElementById('copy-label');
+        lbl.textContent = 'Copied!';
+        showToast('Bookmarklet URI copied to clipboard!', 'success');
+        setTimeout(() => { lbl.textContent = 'Copy URI'; }, 1800);
+      } else {
+        showToast('Failed to copy URI.', 'error');
+      }
+    });
+    
+    document.getElementById('btn-save').addEventListener('click', () => {
+      const code = elEditor.value.trim();
+      if (!code) {
+        showToast('Write some code before saving.', 'warning');
+        return;
+      }
+      const name = elName.value.trim() || 'Untitled Bookmarklet';
+      const uri = compileBookmarklet();
+      const items = getLibrary();
+      items.unshift({
+        id: 'bm_' + Date.now(),
+        name,
+        code: elEditor.value,
+        uri,
+        savedAt: Date.now()
+      });
+      saveLibrary(items);
+      renderLibrary();
+      showToast(`Saved "${name}" to library!`, 'success');
+    });
+    
+    elLibraryGrid.addEventListener('click', async e => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+      const items = getLibrary();
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      
+      if (action === 'load') {
+        elName.value = item.name;
+        elEditor.value = item.code;
+        updateLineNumbers();
+        compileBookmarklet();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showToast(`Loaded "${item.name}"`, 'success');
+      } else if (action === 'copy') {
+        const ok = await copyToClipboard(item.uri);
+        showToast(ok ? 'URI copied!' : 'Copy failed.', ok ? 'success' : 'error');
+      } else if (action === 'launcher-copy') {
+        const uri = updateMasterLauncher(items);
+        const ok = await copyToClipboard(uri);
+        showToast(ok ? 'Master Launcher URI copied!' : 'Copy failed.', ok ? 'success' : 'error');
+      } else if (action === 'launcher-preview') {
+        openLauncherOverlayPreview(item.id);
+      } else if (action === 'delete') {
+        saveLibrary(items.filter(i => i.id !== id));
+        renderLibrary();
+        showToast(`Deleted "${item.name}"`, 'info');
+      }
+    });
+    
+    // =========================================================================
+    // 8. Initialize App
+    // =========================================================================
+    initTheme();
+    elEditor.value = TEMPLATES.highlightLinks.code;
+    updateLineNumbers();
+    compileBookmarklet();
+    renderLibrary();
+    updateMasterLauncher(getLibrary());
+  </script>
+  
+  
+  <section class=seo>
+        Bookmarklet Studio is a browser-based bookmarklet creator that turns JavaScript snippets into ready-to-drag
+        javascript: URIs with light mode by default, dark mode support, copy and paste actions, auto-formatting,
+        comment stripping, IIFE wrapping, URL encoding, and a local library backed by a searchable Master Launcher.
+  </section>
+  
+  
+</body>
+</html>
