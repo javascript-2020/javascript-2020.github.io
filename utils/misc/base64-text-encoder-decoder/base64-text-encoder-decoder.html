@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Base64 Studio — Modern Encoder & Decoder</title>
+  
+  <meta name=description content='Free online text to Base64 encoder and decoder. Fast, browser-based UTF-8 conversion with URL-safe options, drag-and-drop files, and one-click copy/paste.'>
+  
+  
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    // Configure Tailwind for class-based dark mode and custom fonts
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          boxShadow: {
+            'soft': '0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.03)',
+            'soft-dark': '0 4px 24px -2px rgba(0, 0, 0, 0.35)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Smooth scrollbars and subtle transitions */
+    textarea::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    textarea::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    textarea::-webkit-scrollbar-thumb {
+      background-color: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+    textarea::-webkit-scrollbar-thumb:hover {
+      background-color: rgba(100, 116, 139, 0.6);
+    }
+    .drop-active {
+      border-color: #4f46e5 !important;
+      background-color: rgba(79, 70, 229, 0.06) !important;
+    }
+  </style>
+  
+    <style>
+    
+    
+  .seo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    
+    
+    </style>
+    
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen transition-colors duration-200 flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- Inline SVG Logo -->
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-tight">
+            Base64 Studio
+          </h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
+            UTF-8 safe encoder, decoder &amp; file converter
+          </p>
+        </div>
+      </div>
+      
+      <!-- Header Right Controls -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Sample Text Button -->
+        <button id="btnSample" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/70 transition-all shadow-sm active:scale-95">
+          <svg class="w-4 h-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span>Sample</span>
+        </button>
+        
+        <!-- Light / Dark Mode Toggle -->
+        <button id="btnTheme" type="button" aria-label="Toggle dark mode"
+          class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/70 transition-all shadow-sm active:scale-95">
+          <!-- Moon icon (shown in light mode) -->
+          <svg id="iconMoon" class="w-5 h-5 block dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+          <!-- Sun icon (shown in dark mode) -->
+          <svg id="iconSun" class="w-5 h-5 hidden dark:block text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  
+  <!-- Main Workspace -->
+  <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col gap-5">
+  
+    <!-- Toolbar: Modes, Options & Manual Actions -->
+    <section class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-soft dark:shadow-soft-dark flex flex-wrap items-center justify-between gap-3">
+      <!-- Left: Toggles -->
+      <div class="flex flex-wrap items-center gap-3 sm:gap-5">
+        <!-- Live Mode Toggle -->
+        <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+          <div class="relative">
+            <input id="chkLive" type="checkbox" checked class="sr-only peer" />
+            <div class="w-10 h-5 bg-slate-200 dark:bg-slate-700 rounded-full peer peer-checked:bg-indigo-600 transition-colors"></div>
+            <div class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform peer-checked:translate-x-5"></div>
+          </div>
+          <span class="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">Live Mode</span>
+        </label>
+        
+        <div class="h-5 w-px bg-slate-200 dark:bg-slate-700 hidden sm:block"></div>
+        
+        <!-- URL-Safe Toggle -->
+        <label class="inline-flex items-center gap-2.5 cursor-pointer select-none" title="Replaces + with - and / with _">
+          <div class="relative">
+            <input id="chkUrlSafe" type="checkbox" class="sr-only peer" />
+            <div class="w-10 h-5 bg-slate-200 dark:bg-slate-700 rounded-full peer peer-checked:bg-indigo-600 transition-colors"></div>
+            <div class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform peer-checked:translate-x-5"></div>
+          </div>
+          <span class="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">URL-Safe <span class="hidden md:inline text-slate-400 font-mono text-xs">(-_)</span></span>
+        </label>
+        
+        <!-- Remove Padding Toggle -->
+        <label class="inline-flex items-center gap-2.5 cursor-pointer select-none" title="Strips trailing = padding characters">
+          <div class="relative">
+            <input id="chkNoPadding" type="checkbox" class="sr-only peer" />
+            <div class="w-10 h-5 bg-slate-200 dark:bg-slate-700 rounded-full peer peer-checked:bg-indigo-600 transition-colors"></div>
+            <div class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform peer-checked:translate-x-5"></div>
+          </div>
+          <span class="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">No Padding <span class="hidden md:inline text-slate-400 font-mono text-xs">(=)</span></span>
+        </label>
+      </div>
+      
+      <!-- Right: Manual Action Buttons -->
+      <div class="flex items-center gap-2 w-full sm:w-auto">
+        <button id="btnEncode" type="button"
+          class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-all active:scale-95">
+          Encode
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+          </svg>
+        </button>
+        <button id="btnDecode" type="button"
+          class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/70 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all active:scale-95">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+          </svg>
+          Decode
+        </button>
+      </div>
+    </section>
+    
+    <!-- Two-Pane Editor Area with Center Swap Button -->
+    <div class="relative grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6 items-stretch">
+    
+      <!-- Left Pane: Plain Text -->
+      <section id="plainDropZone"
+        class="flex flex-col bg-white dark:bg-slate-900 border-2 border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-soft dark:shadow-soft-dark transition-all overflow-hidden">
+        <!-- Pane Header -->
+        <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/60 dark:bg-slate-900/50">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Plain Text</h2>
+            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400">UTF-8</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <!-- File Upload Button -->
+            <label for="fileInput" title="Upload any file to encode"
+              class="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              <span class="hidden sm:inline">File</span>
+            </label>
+            <input id="fileInput" type="file" class="hidden" />
+            
+            <!-- Paste Plain Text -->
+            <button id="btnPastePlain" type="button" title="Paste Plain Text from clipboard"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:bg-indigo-50 hover:text-indigo-700 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-300 transition-colors active:scale-95">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+              </svg>
+              <span class="paste-label hidden sm:inline">Paste</span>
+            </button>
+            
+            <!-- Clear Plain Text -->
+            <button id="btnClearPlain" type="button" title="Clear Plain Text"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+              <span class="hidden sm:inline">Clear</span>
+            </button>
+            
+            <!-- Copy Plain Text -->
+            <button id="btnCopyPlain" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 hover:text-indigo-700 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-300 transition-all active:scale-95">
+              <svg class="w-3.5 h-3.5 copy-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span class="copy-label">Copy</span>
+            </button>
+          </div>
+        </div>
+        
+        <!-- Textarea -->
+        <div class="relative flex-1 flex flex-col">
+          <textarea id="plainInput" rows="12" spellcheck="false"
+            placeholder="Type, paste text (emojis &amp; UTF-8 supported ✨), or drop a file here to encode..."
+            class="w-full flex-1 min-h-[260px] sm:min-h-[320px] p-4 bg-transparent text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed resize-none focus:outline-none"></textarea>
+        </div>
+        
+        <!-- Pane Footer Stats -->
+        <div class="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <div class="flex items-center gap-3">
+            <span><strong id="plainChars" class="font-semibold text-slate-700 dark:text-slate-200">0</strong> chars</span>
+            <span><strong id="plainBytes" class="font-semibold text-slate-700 dark:text-slate-200">0</strong> bytes</span>
+          </div>
+          <span class="text-[11px] text-slate-400 dark:text-slate-500">Drop any file to encode</span>
+        </div>
+      </section>
+      
+      <!-- Center Floating Swap Button -->
+      <div class="flex lg:flex-col items-center justify-center lg:absolute lg:left-1/2 lg:top-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2 z-20 -my-2 lg:my-0">
+        <button id="btnSwap" type="button" title="Swap Plain Text & Base64"
+          class="p-2.5 sm:p-3 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-300 dark:hover:border-indigo-700 shadow-md hover:shadow-lg transition-all active:scale-90">
+          <svg class="w-5 h-5 rotate-90 lg:rotate-0 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+          </svg>
+        </button>
+      </div>
+      
+      <!-- Right Pane: Base64 Output -->
+      <section id="base64Pane"
+        class="flex flex-col bg-white dark:bg-slate-900 border-2 border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-soft dark:shadow-soft-dark transition-all overflow-hidden">
+        <!-- Pane Header -->
+        <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/60 dark:bg-slate-900/50">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+            <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Base64</h2>
+            <span id="formatBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">Standard</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <!-- Download Decoded Button -->
+            <button id="btnDownload" type="button" title="Download Base64 as decoded file"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span class="hidden sm:inline">Save</span>
+            </button>
+            
+            <!-- Paste Base64 -->
+            <button id="btnPasteBase64" type="button" title="Paste Base64 from clipboard"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:bg-indigo-50 hover:text-indigo-700 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-300 transition-colors active:scale-95">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+              </svg>
+              <span class="paste-label hidden sm:inline">Paste</span>
+            </button>
+            
+            <!-- Clear Base64 -->
+            <button id="btnClearBase64" type="button" title="Clear Base64"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+              <span class="hidden sm:inline">Clear</span>
+            </button>
+            
+            <!-- Copy Base64 -->
+            <button id="btnCopyBase64" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 hover:text-indigo-700 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-300 transition-all active:scale-95">
+              <svg class="w-3.5 h-3.5 copy-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span class="copy-label">Copy</span>
+            </button>
+          </div>
+        </div>
+        
+        <!-- Base64 Textarea -->
+        <div class="relative flex-1 flex flex-col">
+          <textarea id="base64Input" rows="12" spellcheck="false"
+            placeholder="Base64 encoded string will appear here, or paste a Base64 string to decode..."
+            class="w-full flex-1 min-h-[260px] sm:min-h-[320px] p-4 bg-transparent text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed break-all resize-none focus:outline-none"></textarea>
+        </div>
+        
+        <!-- Inline Error Banner (hidden by default) -->
+        <div id="errorBanner" class="hidden px-4 py-2.5 bg-rose-50 dark:bg-rose-950/40 border-t border-rose-200 dark:border-rose-900/60 flex items-start gap-2 text-xs text-rose-700 dark:text-rose-300">
+          <svg class="w-4 h-4 shrink-0 mt-0.5 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span id="errorText">Invalid Base64 string.</span>
+        </div>
+        
+        <!-- Pane Footer Stats -->
+        <div class="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <div class="flex items-center gap-3">
+            <span><strong id="b64Chars" class="font-semibold text-slate-700 dark:text-slate-200">0</strong> chars</span>
+            <span><strong id="b64Bytes" class="font-semibold text-slate-700 dark:text-slate-200">0</strong> bytes</span>
+          </div>
+          <span id="overheadStat" class="font-medium text-indigo-600 dark:text-indigo-400">Size diff: 0%</span>
+        </div>
+      </section>
+    </div>
+    
+    <!-- Subtle Info Strip -->
+    <div class="text-center text-xs text-slate-400 dark:text-slate-500 py-2">
+      All encoding and decoding happens 100% locally in your browser. Nothing is ever sent to a server.
+    </div>
+  </main>
+  
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-200">
+    <div class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-medium shadow-lg">
+      <svg class="w-4 h-4 text-emerald-400 dark:text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toastMsg">Copied to clipboard!</span>
+    </div>
+  </div>
+  
+  <script>
+    // =========================================================================
+    // DOM Element References
+    // =========================================================================
+    const htmlEl = document.documentElement;
+    const plainInput = document.getElementById('plainInput');
+    const base64Input = document.getElementById('base64Input');
+    const plainDropZone = document.getElementById('plainDropZone');
+    const base64Pane = document.getElementById('base64Pane');
+    const fileInput = document.getElementById('fileInput');
+    
+    const chkLive = document.getElementById('chkLive');
+    const chkUrlSafe = document.getElementById('chkUrlSafe');
+    const chkNoPadding = document.getElementById('chkNoPadding');
+    const formatBadge = document.getElementById('formatBadge');
+    
+    const btnEncode = document.getElementById('btnEncode');
+    const btnDecode = document.getElementById('btnDecode');
+    const btnSwap = document.getElementById('btnSwap');
+    const btnSample = document.getElementById('btnSample');
+    const btnTheme = document.getElementById('btnTheme');
+    const btnDownload = document.getElementById('btnDownload');
+    
+    const btnClearPlain = document.getElementById('btnClearPlain');
+    const btnClearBase64 = document.getElementById('btnClearBase64');
+    const btnPastePlain = document.getElementById('btnPastePlain');
+    const btnPasteBase64 = document.getElementById('btnPasteBase64');
+    const btnCopyPlain = document.getElementById('btnCopyPlain');
+    const btnCopyBase64 = document.getElementById('btnCopyBase64');
+    
+    const plainChars = document.getElementById('plainChars');
+    const plainBytes = document.getElementById('plainBytes');
+    const b64Chars = document.getElementById('b64Chars');
+    const b64Bytes = document.getElementById('b64Bytes');
+    const overheadStat = document.getElementById('overheadStat');
+    
+    const errorBanner = document.getElementById('errorBanner');
+    const errorText = document.getElementById('errorText');
+    const toast = document.getElementById('toast');
+    const toastMsg = document.getElementById('toastMsg');
+    
+    // TextEncoder & TextDecoder for full UTF-8 / Emoji support
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder('utf-8', { fatal: false });
+    let lastActive = 'plain'; // Tracks which pane triggered the last edit
+    let toastTimeout = null;
+    
+    // =========================================================================
+    // Theme Management (Default: Light Mode)
+    // =========================================================================
+    function initTheme() {
+      const savedTheme = localStorage.getItem('b64_theme');
+      if (savedTheme === 'dark') {
+        htmlEl.classList.add('dark');
+      } else {
+        htmlEl.classList.remove('dark');
+      }
+    }
+    
+    btnTheme.addEventListener('click', () => {
+      const isDark = htmlEl.classList.toggle('dark');
+      localStorage.setItem('b64_theme', isDark ? 'dark' : 'light');
+    });
+    
+    // =========================================================================
+    // UTF-8 Safe Base64 Encoding & Decoding
+    // =========================================================================
+    function uint8ToBase64(bytes) {
+      let binary = '';
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+      }
+      let b64 = btoa(binary);
+      if (chkUrlSafe.checked) {
+        b64 = b64.replace(/\+/g, '-').replace(/\//g, '_');
+      }
+      if (chkNoPadding.checked) {
+        b64 = b64.replace(/=+$/, '');
+      }
+      return b64;
+    }
+    
+    function base64ToUint8(rawB64) {
+      // Remove whitespace/linebreaks
+      let normalized = rawB64.replace(/\s+/g, '');
+      if (!normalized) return new Uint8Array(0);
+      
+      // Convert URL-safe characters back to standard Base64
+      normalized = normalized.replace(/-/g, '+').replace(/_/g, '/');
+      
+      // Validate allowed characters before decoding
+      if (!/^[A-Za-z0-9+/]*={0,2}$/.test(normalized)) {
+        throw new Error('Contains invalid Base64 characters. Allowed: A-Z, a-z, 0-9, +, / (or - and _ in URL-safe mode).');
+      }
+      
+      // Restore padding if missing
+      const mod = normalized.length % 4;
+      if (mod === 1) {
+        throw new Error('Invalid Base64 length. A Base64 string cannot have a length modulo 4 of 1.');
+      } else if (mod === 2) {
+        normalized += '==';
+      } else if (mod === 3) {
+        normalized += '=';
+      }
+      
+      const binary = atob(normalized);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes;
+    }
+    
+    function performEncode() {
+      clearError();
+      const text = plainInput.value;
+      if (!text) {
+        base64Input.value = '';
+        updateStats();
+        return;
+      }
+      try {
+        const bytes = encoder.encode(text);
+        base64Input.value = uint8ToBase64(bytes);
+      } catch (err) {
+        showError('Encoding failed: ' + err.message);
+      }
+      updateStats();
+    }
+    
+    function performDecode() {
+      clearError();
+      const b64 = base64Input.value;
+      if (!b64.trim()) {
+        plainInput.value = '';
+        updateStats();
+        return;
+      }
+      try {
+        const bytes = base64ToUint8(b64);
+        plainInput.value = decoder.decode(bytes);
+      } catch (err) {
+        showError(err.message);
+      }
+      updateStats();
+    }
+    
+    // =========================================================================
+    // UI Helpers: Errors, Toast, Stats, Badge
+    // =========================================================================
+    function showError(message) {
+      errorText.textContent = message;
+      errorBanner.classList.remove('hidden');
+      base64Pane.classList.add('border-rose-400', 'dark:border-rose-700');
+      base64Pane.classList.remove('border-slate-200/90', 'dark:border-slate-800');
+    }
+    
+    function clearError() {
+      errorBanner.classList.add('hidden');
+      base64Pane.classList.remove('border-rose-400', 'dark:border-rose-700');
+      base64Pane.classList.add('border-slate-200/90', 'dark:border-slate-800');
+    }
+    
+    function showToast(message) {
+      toastMsg.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-3');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-3');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+    
+    function updateFormatBadge() {
+      const parts = [];
+      if (chkUrlSafe.checked) parts.push('URL-Safe');
+      else parts.push('Standard');
+      if (chkNoPadding.checked) parts.push('No =');
+      formatBadge.textContent = parts.join(' • ');
+    }
+    
+    function updateStats() {
+      const pText = plainInput.value;
+      const bText = base64Input.value;
+      
+      const pBytes = encoder.encode(pText).length;
+      const bBytes = encoder.encode(bText).length;
+      
+      plainChars.textContent = pText.length.toLocaleString();
+      plainBytes.textContent = pBytes.toLocaleString();
+      b64Chars.textContent = bText.length.toLocaleString();
+      b64Bytes.textContent = bBytes.toLocaleString();
+      
+      if (pBytes === 0 && bBytes === 0) {
+        overheadStat.textContent = 'Size diff: 0%';
+      } else if (pBytes === 0) {
+        overheadStat.textContent = 'Size diff: —';
+      } else {
+        const diff = bBytes - pBytes;
+        const pct = ((diff / pBytes) * 100).toFixed(1);
+        const sign = diff >= 0 ? '+' : '';
+        overheadStat.textContent = `Overhead: ${sign}${pct}% (${sign}${diff} B)`;
+      }
+    }
+    
+    // =========================================================================
+    // Copy to Clipboard (iFrame-safe using document.execCommand)
+    // =========================================================================
+    function copyText(textarea, button, label) {
+      if (!textarea.value) {
+        showToast('Nothing to copy yet');
+        return;
+      }
+      const prevStart = textarea.selectionStart;
+      const prevEnd = textarea.selectionEnd;
+      
+      textarea.focus();
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(`${label} copied to clipboard!`);
+        
+        // Temporary checkmark feedback on button
+        const labelSpan = button.querySelector('.copy-label');
+        const originalText = labelSpan.textContent;
+        labelSpan.textContent = 'Copied!';
+        button.classList.add('text-emerald-600', 'dark:text-emerald-400');
+        setTimeout(() => {
+          labelSpan.textContent = originalText;
+          button.classList.remove('text-emerald-600', 'dark:text-emerald-400');
+        }, 1600);
+      } catch (err) {
+        showToast('Failed to copy text');
+      } finally {
+        textarea.setSelectionRange(prevStart, prevEnd);
+      }
+    }
+    
+    // =========================================================================
+    // Paste from Clipboard (navigator.clipboard.readText with graceful fallback)
+    // =========================================================================
+    async function pasteText(textarea, button, targetPane, label) {
+      if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
+        textarea.focus();
+        showToast('Clipboard API unavailable — press Ctrl/Cmd+V to paste');
+        return;
+      }
+      
+      try {
+        const text = await navigator.clipboard.readText();
+        if (!text) {
+          showToast('Clipboard is empty');
+          return;
+        }
+        
+        textarea.value = text;
+        lastActive = targetPane;
+        if (chkLive.checked) {
+          if (targetPane === 'plain') performEncode();
+          else performDecode();
+        } else {
+          updateStats();
+        }
+        
+        showToast(`${label} pasted from clipboard!`);
+        
+        // Temporary feedback on button
+        const labelSpan = button.querySelector('.paste-label');
+        if (labelSpan) {
+          const originalText = labelSpan.textContent;
+          labelSpan.textContent = 'Pasted!';
+          button.classList.add('text-emerald-600', 'dark:text-emerald-400');
+          setTimeout(() => {
+            labelSpan.textContent = originalText;
+            button.classList.remove('text-emerald-600', 'dark:text-emerald-400');
+          }, 1600);
+        }
+      } catch (err) {
+        textarea.focus();
+        showToast('Clipboard permission denied — press Ctrl/Cmd+V to paste');
+      }
+    }
+    
+    // =========================================================================
+    // File Upload (Drag & Drop or Picker) & Download
+    // =========================================================================
+    function handleFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const arrayBuffer = e.target.result;
+        const bytes = new Uint8Array(arrayBuffer);
+        try {
+          clearError();
+          base64Input.value = uint8ToBase64(bytes);
+          // Show UTF-8 preview if it's a text-like file
+          if (file.type.startsWith('text/') || /\.(txt|json|csv|md|xml|html|js|css|svg)$/i.test(file.name)) {
+            plainInput.value = decoder.decode(bytes);
+          } else {
+            plainInput.value = `[Binary file loaded: ${file.name} (${bytes.length.toLocaleString()} bytes)]`;
+          }
+          updateStats();
+          showToast(`Encoded "${file.name}"`);
+        } catch (err) {
+          showError('Could not encode file: ' + err.message);
+        }
+      };
+      reader.onerror = () => showError('Failed to read the selected file.');
+      reader.readAsArrayBuffer(file);
+    }
+    
+    // Drag & Drop events on Plain Text pane
+    ['dragenter', 'dragover'].forEach((evt) => {
+      plainDropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        plainDropZone.classList.add('drop-active');
+      });
+    });
+    
+    ['dragleave', 'drop'].forEach((evt) => {
+      plainDropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        plainDropZone.classList.remove('drop-active');
+      });
+    });
+    
+    plainDropZone.addEventListener('drop', (e) => {
+      const files = e.dataTransfer?.files;
+      if (files && files.length > 0) handleFile(files[0]);
+    });
+    
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length > 0) {
+        handleFile(e.target.files[0]);
+        e.target.value = '';
+      }
+    });
+    
+    // Download decoded Base64 as a file
+    btnDownload.addEventListener('click', () => {
+      const raw = base64Input.value.trim();
+      if (!raw) {
+        showToast('Nothing to download');
+        return;
+      }
+      try {
+        const bytes = base64ToUint8(raw);
+        const blob = new Blob([bytes], { type: 'application/octet-stream' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'decoded-output.txt';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Downloaded decoded file!');
+      } catch (err) {
+        showError('Cannot download: ' + err.message);
+      }
+    });
+    
+    // =========================================================================
+    // Event Listeners
+    // =========================================================================
+    plainInput.addEventListener('input', () => {
+      lastActive = 'plain';
+      if (chkLive.checked) performEncode();
+      else updateStats();
+    });
+    
+    base64Input.addEventListener('input', () => {
+      lastActive = 'base64';
+      if (chkLive.checked) performDecode();
+      else updateStats();
+    });
+    
+    [chkUrlSafe, chkNoPadding].forEach((el) => {
+      el.addEventListener('change', () => {
+        updateFormatBadge();
+        if (lastActive === 'plain' && plainInput.value) performEncode();
+        else if (plainInput.value) performEncode();
+      });
+    });
+    
+    btnEncode.addEventListener('click', () => {
+      lastActive = 'plain';
+      performEncode();
+      showToast('Encoded to Base64');
+    });
+    
+    btnDecode.addEventListener('click', () => {
+      lastActive = 'base64';
+      performDecode();
+      if (errorBanner.classList.contains('hidden')) showToast('Decoded to Plain Text');
+    });
+    
+    btnSwap.addEventListener('click', () => {
+      const temp = plainInput.value;
+      plainInput.value = base64Input.value;
+      base64Input.value = temp;
+      clearError();
+      updateStats();
+      showToast('Swapped panes');
+    });
+    
+    btnSample.addEventListener('click', () => {
+      plainInput.value = 'Hello, Base64 Studio! 🚀\nUTF-8 works seamlessly: café, naïve, 日本語, €100.';
+      lastActive = 'plain';
+      performEncode();
+      showToast('Sample text loaded');
+    });
+    
+    btnClearPlain.addEventListener('click', () => {
+      plainInput.value = '';
+      if (chkLive.checked) base64Input.value = '';
+      clearError();
+      updateStats();
+    });
+    
+    btnClearBase64.addEventListener('click', () => {
+      base64Input.value = '';
+      if (chkLive.checked) plainInput.value = '';
+      clearError();
+      updateStats();
+    });
+    
+    btnPastePlain.addEventListener('click', () => pasteText(plainInput, btnPastePlain, 'plain', 'Plain text'));
+    btnPasteBase64.addEventListener('click', () => pasteText(base64Input, btnPasteBase64, 'base64', 'Base64'));
+    
+    btnCopyPlain.addEventListener('click', () => copyText(plainInput, btnCopyPlain, 'Plain text'));
+    btnCopyBase64.addEventListener('click', () => copyText(base64Input, btnCopyBase64, 'Base64'));
+    
+    // Initialize on load
+    initTheme();
+    updateFormatBadge();
+    updateStats();
+  </script>
+  
+  
+  
+  <section class=seo>
+        Quickly encode text to Base64 or decode Base64 strings back to plain text with our free, privacy-first
+        online converter. Built for developers, designers, and everyday workflows, this fast browser-based tool
+        handles full UTF-8 and emoji support without sending your data to a server. Toggle between standard and
+        URL-safe Base64, strip padding, track live byte counts and size overhead, or drag and drop files for
+        instant conversion. With real-time live mode, built-in validation, light and dark themes, and one-click
+        copy and paste buttons, Base64 encoding and decoding has never been simpler.
+  </section>
+  
+  
+  
+  
+</body>
+</html>
