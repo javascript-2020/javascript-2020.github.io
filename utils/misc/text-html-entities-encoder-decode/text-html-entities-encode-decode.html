@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EntityForge — Text ↔ HTML Entities Converter</title>
+  
+  <meta name=description content='Convert text to HTML entities and decode entities back to plain text instantly. Free online tool with named, decimal, and hex modes, dark mode, and one-click copy.'>
+  
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  
+  <style>
+    /* Smooth theme & interactive transitions */
+    html, body {
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    
+    /* Subtle custom scrollbars */
+    textarea::-webkit-scrollbar,
+    .custom-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    textarea::-webkit-scrollbar-track,
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    textarea::-webkit-scrollbar-thumb,
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background-color: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+    textarea::-webkit-scrollbar-thumb:hover,
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background-color: rgba(100, 116, 139, 0.6);
+    }
+    
+    /* Toast animation */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes toastOut {
+      from { opacity: 1; transform: translateY(0) scale(1); }
+      to { opacity: 0; transform: translateY(8px) scale(0.96); }
+    }
+    .toast-enter { animation: toastIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .toast-exit { animation: toastOut 0.18s ease-in forwards; }
+  </style>
+  
+  
+    <style>
+    
+    
+  .seo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    
+    
+    </style>
+    
+    
+</head>
+<body class="bg-[#f8fafc] text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen font-sans antialiased flex flex-col">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center shadow-sm shadow-indigo-500/20 shrink-0 font-mono font-semibold text-sm">
+          &amp;;
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate">
+            EntityForge
+          </h1>
+          <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
+            Text ↔ HTML Entities Converter
+          </p>
+        </div>
+      </div>
+      
+      <!-- Right Header Controls -->
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <span class="hidden md:inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
+          <kbd class="font-mono text-[11px] font-medium text-slate-700 dark:text-slate-200">Ctrl</kbd>+<kbd class="font-mono text-[11px] font-medium text-slate-700 dark:text-slate-200">Enter</kbd>
+          <span>copy output</span>
+        </span>
+        
+        <!-- Light/Dark Theme Toggle -->
+        <button
+          id="themeToggle"
+          type="button"
+          aria-label="Toggle dark mode"
+          title="Toggle light/dark mode"
+          class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/80 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+        >
+          <!-- Sun icon (shown in dark mode) -->
+          <svg id="sunIcon" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" stroke-linecap="round"></path>
+          </svg>
+          <!-- Moon icon (shown in light mode) -->
+          <svg id="moonIcon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+  
+    <!-- Mode Toggle & Encoding Options Bar -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <!-- Segmented Mode Toggle -->
+        <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 w-full md:w-auto">
+          <button
+            id="modeEncodeBtn"
+            type="button"
+            class="flex-1 md:flex-none px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-150 bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
+          >
+            Encode <span class="hidden sm:inline font-normal opacity-80">(Text → Entities)</span>
+          </button>
+          <button
+            id="modeDecodeBtn"
+            type="button"
+            class="flex-1 md:flex-none px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-150 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+          >
+            Decode <span class="hidden sm:inline font-normal opacity-80">(Entities → Text)</span>
+          </button>
+        </div>
+        
+        <!-- Subtle Mode Hint -->
+        <p id="modeHint" class="text-xs text-slate-500 dark:text-slate-400">
+          Converts special characters &amp; symbols into safe HTML entities in real time.
+        </p>
+      </div>
+      
+      <!-- Encoding Options (hidden or dimmed in Decode mode) -->
+      <div id="encodeOptionsPanel" class="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <!-- Format Selector -->
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Entity Format</span>
+          <select id="formatSelect" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500">
+            <option value="named" selected>Named (e.g., &amp;copy;, &amp;lt;)</option>
+            <option value="decimal">Decimal (e.g., &amp;#169;)</option>
+            <option value="hex">Hexadecimal (e.g., &amp;#xA9;)</option>
+          </select>
+        </label>
+        
+        <!-- Scope Selector -->
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Encoding Scope</span>
+          <select id="scopeSelect" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500">
+            <option value="non-ascii" selected>HTML Reserved &amp; Non-ASCII</option>
+            <option value="reserved">HTML Reserved Only (&amp; &lt; &gt; " ')</option>
+            <option value="all">All Characters</option>
+          </select>
+        </label>
+        
+        <!-- Toggle: Encode Quotes -->
+        <label class="flex items-center gap-3 p-2.5 sm:mt-4 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-500/50 transition-colors select-none">
+          <input id="encodeQuotesToggle" type="checkbox" checked class="w-4 h-4 rounded text-indigo-600 border-slate-300 dark:border-slate-600 focus:ring-indigo-500 accent-indigo-600" />
+          <div class="leading-tight">
+            <span class="block text-sm font-medium text-slate-700 dark:text-slate-200">Encode quotes</span>
+            <span class="block text-[11px] text-slate-500 dark:text-slate-400">Convert <code class="font-mono">'</code> and <code class="font-mono">"</code></span>
+          </div>
+        </label>
+        
+        <!-- Toggle: Keep Newlines -->
+        <label class="flex items-center gap-3 p-2.5 sm:mt-4 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-500/50 transition-colors select-none">
+          <input id="keepNewlinesToggle" type="checkbox" checked class="w-4 h-4 rounded text-indigo-600 border-slate-300 dark:border-slate-600 focus:ring-indigo-500 accent-indigo-600" />
+          <div class="leading-tight">
+            <span class="block text-sm font-medium text-slate-700 dark:text-slate-200">Keep newlines</span>
+            <span class="block text-[11px] text-slate-500 dark:text-slate-400">Preserve line breaks</span>
+          </div>
+        </label>
+      </div>
+    </section>
+    
+    <!-- Two-Pane Converter Area -->
+    <section class="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] gap-4 items-stretch">
+    
+      <!-- Input Pane -->
+      <div class="flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-400 dark:focus-within:border-indigo-500/60 transition-all">
+        <!-- Input Header -->
+        <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60 dark:bg-slate-900">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            <h2 id="inputLabel" class="text-sm font-semibold text-slate-800 dark:text-slate-100">Plain Text Input</h2>
+          </div>
+          
+          <div class="flex items-center gap-1.5">
+            <button id="sampleBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+              Sample
+            </button>
+            <button id="pasteBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+              Paste
+            </button>
+            <button id="clearBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-500/40 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              Clear
+            </button>
+          </div>
+        </div>
+        
+        <!-- Input Textarea -->
+        <textarea
+          id="inputArea"
+          rows="11"
+          spellcheck="false"
+          placeholder="Type or paste your text here..."
+          class="flex-1 w-full p-4 bg-transparent text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed resize-y focus:outline-none min-h-[240px]"
+        ></textarea>
+        
+        <!-- Input Status Bar -->
+        <div class="px-4 py-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono">
+          <div class="flex items-center gap-3">
+            <span id="inputCharCount">0 chars</span>
+            <span id="inputLineCount">0 lines</span>
+          </div>
+          <span id="inputExtraStat" class="text-slate-400 dark:text-slate-500">Ready</span>
+        </div>
+      </div>
+      
+      <!-- Center Swap Button -->
+      <div class="flex items-center justify-center lg:py-4">
+        <button
+          id="swapBtn"
+          type="button"
+          title="Swap input & output and flip mode"
+          aria-label="Swap input and output"
+          class="group p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 shadow-sm hover:border-indigo-300 dark:hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400 hover:shadow transition-all active:scale-95 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+        >
+          <svg class="w-5 h-5 transition-transform duration-200 group-hover:rotate-180 lg:rotate-0 rotate-90" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+          </svg>
+        </button>
+      </div>
+      
+      <!-- Output Pane -->
+      <div class="flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <!-- Output Header -->
+        <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60 dark:bg-slate-900">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <h2 id="outputLabel" class="text-sm font-semibold text-slate-800 dark:text-slate-100">HTML Entities Output</h2>
+          </div>
+          
+          <div class="flex items-center gap-1.5">
+            <button id="downloadBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Download
+            </button>
+            <button id="copyBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] shadow-sm shadow-indigo-500/20 transition-all">
+              <svg id="copyIconDefault" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+              <svg id="copyIconCheck" class="w-3.5 h-3.5 hidden" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              <span id="copyBtnText">Copy</span>
+            </button>
+          </div>
+        </div>
+        
+        <!-- Output Textarea -->
+        <textarea
+          id="outputArea"
+          rows="11"
+          readonly
+          spellcheck="false"
+          placeholder="Converted output will appear here..."
+          class="flex-1 w-full p-4 bg-slate-50/40 dark:bg-slate-950/30 text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 font-mono text-sm leading-relaxed resize-y focus:outline-none min-h-[240px]"
+        ></textarea>
+        
+        <!-- Output Status Bar -->
+        <div class="px-4 py-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono">
+          <div class="flex items-center gap-3">
+            <span id="outputCharCount">0 chars</span>
+            <span id="outputLineCount">0 lines</span>
+          </div>
+          <span id="outputExtraStat" class="text-indigo-600 dark:text-indigo-400 font-medium">0 entities</span>
+        </div>
+      </div>
+    </section>
+    
+    <!-- Collapsible Quick Reference Cheat Sheet -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <button
+        id="cheatSheetToggle"
+        type="button"
+        class="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+      >
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          </div>
+          <div>
+            <h3 class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">Quick Reference Cheat Sheet</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Search common HTML entities. Click any symbol or code to copy, or use <span class="font-mono">+</span> to insert.</p>
+          </div>
+        </div>
+        <svg id="cheatSheetChevron" class="w-5 h-5 text-slate-400 transition-transform duration-200 rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+        </svg>
+      </button>
+      
+      <div id="cheatSheetBody" class="border-t border-slate-100 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+        <!-- Search & Category Tabs -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div id="categoryTabs" class="flex flex-wrap items-center gap-1.5">
+            <!-- Populated by JS -->
+          </div>
+          
+          <div class="relative w-full md:w-64 shrink-0">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35" stroke-linecap="round"></path>
+            </svg>
+            <input
+              id="cheatSearch"
+              type="text"
+              placeholder="Search name, symbol, entity..."
+              class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500"
+            />
+          </div>
+        </div>
+        
+        <!-- Table -->
+        <div class="overflow-x-auto custom-scroll rounded-xl border border-slate-200 dark:border-slate-800">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 dark:bg-slate-800/70 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th class="px-4 py-2.5 font-semibold">Char</th>
+                <th class="px-4 py-2.5 font-semibold">Description</th>
+                <th class="px-4 py-2.5 font-semibold">Named</th>
+                <th class="px-4 py-2.5 font-semibold">Decimal</th>
+                <th class="px-4 py-2.5 font-semibold">Hex</th>
+                <th class="px-4 py-2.5 font-semibold text-right">Insert</th>
+              </tr>
+            </thead>
+            <tbody id="cheatTableBody" class="divide-y divide-slate-100 dark:divide-slate-800">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+        <p id="cheatEmptyState" class="hidden text-center text-sm text-slate-500 dark:text-slate-400 py-6">
+          No matching HTML entities found.
+        </p>
+      </div>
+    </section>
+  </main>
+  
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  
+  <script>
+    /* =========================================================
+     * EntityForge — Application Logic
+     * ========================================================= */
+    (function () {
+      'use strict';
+      
+      // --- Curated Named Entity Map (common HTML entities) ---
+      const NAMED_ENTITIES = {
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+        '\u00A0': '&nbsp;', '¡': '&iexcl;', '¢': '&cent;', '£': '&pound;', '¤': '&curren;',
+        '¥': '&yen;', '¦': '&brvbar;', '§': '&sect;', '¨': '&uml;', '©': '&copy;',
+        'ª': '&ordf;', '«': '&laquo;', '¬': '&not;', '®': '&reg;', '¯': '&macr;',
+        '°': '&deg;', '±': '&plusmn;', '²': '&sup2;', '³': '&sup3;', '´': '&acute;',
+        'µ': '&micro;', '¶': '&para;', '·': '&middot;', '¸': '&cedil;', '¹': '&sup1;',
+        'º': '&ordm;', '»': '&raquo;', '¼': '&frac14;', '½': '&frac12;', '¾': '&frac34;',
+        '¿': '&iquest;', '×': '&times;', '÷': '&divide;', '€': '&euro;',
+        '–': '&ndash;', '—': '&mdash;', '‘': '&lsquo;', '’': '&rsquo;', '‚': '&sbquo;',
+        '“': '&ldquo;', '”': '&rdquo;', '„': '&bdquo;', '†': '&dagger;', '‡': '&Dagger;',
+        '•': '&bull;', '…': '&hellip;', '‰': '&permil;', '′': '&prime;', '″': '&Prime;',
+        '‹': '&lsaquo;', '›': '&rsaquo;', '™': '&trade;', '←': '&larr;', '↑': '&uarr;',
+        '→': '&rarr;', '↓': '&darr;', '↔': '&harr;', '↵': '&crarr;', '⇐': '&lArr;',
+        '⇑': '&uArr;', '⇒': '&rArr;', '⇓': '&dArr;', '⇔': '&hArr;', '∀': '&forall;',
+        '∂': '&part;', '∃': '&exist;', '∅': '&empty;', '∇': '&nabla;', '∈': '&isin;',
+        '∉': '&notin;', '∏': '&prod;', '∑': '&sum;', '−': '&minus;', '√': '&radic;',
+        '∞': '&infin;', '∠': '&ang;', '∩': '&cap;', '∪': '&cup;', '∫': '&int;',
+        '≈': '&asymp;', '≠': '&ne;', '≡': '&equiv;', '≤': '&le;', '≥': '&ge;',
+        '♠': '&spades;', '♣': '&clubs;', '♥': '&hearts;', '♦': '&diams;', '★': '&starf;'
+      };
+      
+      // --- Quick Reference Cheat Sheet Data ---
+      const CHEAT_DATA = [
+        { char: '&', name: 'Ampersand', cat: 'Reserved', named: '&amp;' },
+        { char: '<', name: 'Less-than sign', cat: 'Reserved', named: '&lt;' },
+        { char: '>', name: 'Greater-than sign', cat: 'Reserved', named: '&gt;' },
+        { char: '"', name: 'Double quotation mark', cat: 'Reserved', named: '&quot;' },
+        { char: "'", name: 'Single quote / apostrophe', cat: 'Reserved', named: '&apos;' },
+        { char: '\u00A0', name: 'Non-breaking space', cat: 'Reserved', named: '&nbsp;', displayChar: 'NBSP' },
+        
+        { char: '€', name: 'Euro sign', cat: 'Currency', named: '&euro;' },
+        { char: '£', name: 'Pound sterling', cat: 'Currency', named: '&pound;' },
+        { char: '¥', name: 'Yen sign', cat: 'Currency', named: '&yen;' },
+        { char: '¢', name: 'Cent sign', cat: 'Currency', named: '&cent;' },
+        { char: '¤', name: 'Generic currency', cat: 'Currency', named: '&curren;' },
+        
+        { char: '©', name: 'Copyright', cat: 'Symbols', named: '&copy;' },
+        { char: '®', name: 'Registered trademark', cat: 'Symbols', named: '&reg;' },
+        { char: '™', name: 'Trademark', cat: 'Symbols', named: '&trade;' },
+        { char: '§', name: 'Section sign', cat: 'Symbols', named: '&sect;' },
+        { char: '¶', name: 'Pilcrow / paragraph', cat: 'Symbols', named: '&para;' },
+        { char: '°', name: 'Degree sign', cat: 'Symbols', named: '&deg;' },
+        { char: '♥', name: 'Black heart suit', cat: 'Symbols', named: '&hearts;' },
+        { char: '♠', name: 'Black spade suit', cat: 'Symbols', named: '&spades;' },
+        { char: '♣', name: 'Black club suit', cat: 'Symbols', named: '&clubs;' },
+        { char: '♦', name: 'Black diamond suit', cat: 'Symbols', named: '&diams;' },
+        
+        { char: '—', name: 'Em dash', cat: 'Typography', named: '&mdash;' },
+        { char: '–', name: 'En dash', cat: 'Typography', named: '&ndash;' },
+        { char: '…', name: 'Horizontal ellipsis', cat: 'Typography', named: '&hellip;' },
+        { char: '•', name: 'Bullet', cat: 'Typography', named: '&bull;' },
+        { char: '‘', name: 'Left single quote', cat: 'Typography', named: '&lsquo;' },
+        { char: '’', name: 'Right single quote', cat: 'Typography', named: '&rsquo;' },
+        { char: '“', name: 'Left double quote', cat: 'Typography', named: '&ldquo;' },
+        { char: '”', name: 'Right double quote', cat: 'Typography', named: '&rdquo;' },
+        { char: '«', name: 'Left guillemet', cat: 'Typography', named: '&laquo;' },
+        { char: '»', name: 'Right guillemet', cat: 'Typography', named: '&raquo;' },
+        
+        { char: '←', name: 'Left arrow', cat: 'Arrows', named: '&larr;' },
+        { char: '→', name: 'Right arrow', cat: 'Arrows', named: '&rarr;' },
+        { char: '↑', name: 'Up arrow', cat: 'Arrows', named: '&uarr;' },
+        { char: '↓', name: 'Down arrow', cat: 'Arrows', named: '&darr;' },
+        { char: '↔', name: 'Left-right arrow', cat: 'Arrows', named: '&harr;' },
+        { char: '⇒', name: 'Right double arrow', cat: 'Arrows', named: '&rArr;' },
+        
+        { char: '±', name: 'Plus-minus sign', cat: 'Math', named: '&plusmn;' },
+        { char: '×', name: 'Multiplication sign', cat: 'Math', named: '&times;' },
+        { char: '÷', name: 'Division sign', cat: 'Math', named: '&divide;' },
+        { char: '≠', name: 'Not equal to', cat: 'Math', named: '&ne;' },
+        { char: '≤', name: 'Less than or equal', cat: 'Math', named: '&le;' },
+        { char: '≥', name: 'Greater than or equal', cat: 'Math', named: '&ge;' },
+        { char: '≈', name: 'Almost equal to', cat: 'Math', named: '&asymp;' },
+        { char: '∞', name: 'Infinity', cat: 'Math', named: '&infin;' },
+        { char: '√', name: 'Square root', cat: 'Math', named: '&radic;' },
+        { char: '∑', name: 'N-ary summation', cat: 'Math', named: '&sum;' },
+      ];
+      
+      const CATEGORIES = ['All', 'Reserved', 'Currency', 'Typography', 'Arrows', 'Math', 'Symbols'];
+      
+      // --- State ---
+      let mode = 'encode'; // 'encode' | 'decode'
+      let activeCategory = 'All';
+      let copyResetTimer = null;
+      
+      // --- DOM Elements ---
+      const els = {
+        themeToggle: document.getElementById('themeToggle'),
+        modeEncodeBtn: document.getElementById('modeEncodeBtn'),
+        modeDecodeBtn: document.getElementById('modeDecodeBtn'),
+        modeHint: document.getElementById('modeHint'),
+        encodeOptionsPanel: document.getElementById('encodeOptionsPanel'),
+        formatSelect: document.getElementById('formatSelect'),
+        scopeSelect: document.getElementById('scopeSelect'),
+        encodeQuotesToggle: document.getElementById('encodeQuotesToggle'),
+        keepNewlinesToggle: document.getElementById('keepNewlinesToggle'),
+        inputLabel: document.getElementById('inputLabel'),
+        outputLabel: document.getElementById('outputLabel'),
+        inputArea: document.getElementById('inputArea'),
+        outputArea: document.getElementById('outputArea'),
+        inputCharCount: document.getElementById('inputCharCount'),
+        inputLineCount: document.getElementById('inputLineCount'),
+        inputExtraStat: document.getElementById('inputExtraStat'),
+        outputCharCount: document.getElementById('outputCharCount'),
+        outputLineCount: document.getElementById('outputLineCount'),
+        outputExtraStat: document.getElementById('outputExtraStat'),
+        sampleBtn: document.getElementById('sampleBtn'),
+        pasteBtn: document.getElementById('pasteBtn'),
+        clearBtn: document.getElementById('clearBtn'),
+        swapBtn: document.getElementById('swapBtn'),
+        copyBtn: document.getElementById('copyBtn'),
+        copyBtnText: document.getElementById('copyBtnText'),
+        copyIconDefault: document.getElementById('copyIconDefault'),
+        copyIconCheck: document.getElementById('copyIconCheck'),
+        downloadBtn: document.getElementById('downloadBtn'),
+        cheatSheetToggle: document.getElementById('cheatSheetToggle'),
+        cheatSheetChevron: document.getElementById('cheatSheetChevron'),
+        cheatSheetBody: document.getElementById('cheatSheetBody'),
+        categoryTabs: document.getElementById('categoryTabs'),
+        cheatSearch: document.getElementById('cheatSearch'),
+        cheatTableBody: document.getElementById('cheatTableBody'),
+        cheatEmptyState: document.getElementById('cheatEmptyState'),
+        toastContainer: document.getElementById('toastContainer'),
+      };
+      
+      // --- Theme Management (Light mode by default, persisted in localStorage) ---
+      function initTheme() {
+        const saved = localStorage.getItem('entityforge-theme');
+        if (saved === 'dark') {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      }
+      
+      function toggleTheme() {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem('entityforge-theme', isDark ? 'dark' : 'light');
+      }
+      
+      // --- Toast Notification System ---
+      function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        const colors = {
+          success: 'bg-slate-900 dark:bg-emerald-600 text-white border-slate-800 dark:border-emerald-500',
+          error: 'bg-rose-600 text-white border-rose-500',
+          info: 'bg-slate-900 dark:bg-slate-800 text-white border-slate-700',
+        };
+        toast.className = `toast-enter pointer-events-auto flex items-center gap-2 px-3.5 py-2.5 rounded-xl border shadow-lg text-xs font-medium ${colors[type] || colors.info}`;
+        toast.innerHTML = `
+          ${type === 'success' ? '<svg class="w-4 h-4 text-emerald-400 dark:text-white shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+          ${type === 'error' ? '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' : ''}
+          <span>${message}</span>
+        `;
+        els.toastContainer.appendChild(toast);
+        
+        setTimeout(() => {
+          toast.classList.remove('toast-enter');
+          toast.classList.add('toast-exit');
+          setTimeout(() => toast.remove(), 200);
+        }, 2200);
+      }
+      
+      // --- Clipboard Helper (uses execCommand fallback for sandbox/iframe compatibility) ---
+      function copyTextToClipboard(text, successMsg = 'Copied to clipboard!') {
+        if (!text) {
+          showToast('Nothing to copy yet.', 'info');
+          return false;
+        }
+        try {
+          const temp = document.createElement('textarea');
+          temp.value = text;
+          temp.style.position = 'fixed';
+          temp.style.opacity = '0';
+          temp.setAttribute('readonly', '');
+          document.body.appendChild(temp);
+          temp.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(temp);
+          if (ok) {
+            showToast(successMsg, 'success');
+            return true;
+          }
+        } catch (err) {
+          // Fall through to async clipboard API
+        }
+        
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text)
+            .then(() => showToast(successMsg, 'success'))
+            .catch(() => showToast('Copy blocked by browser permissions.', 'error'));
+          return true;
+        }
+        showToast('Unable to copy automatically.', 'error');
+        return false;
+      }
+      
+      // --- Core Encoding Logic ---
+      function encodeText(input) {
+        const format = els.formatSelect.value; // named | decimal | hex
+        const scope = els.scopeSelect.value;   // non-ascii | reserved | all
+        const encodeQuotes = els.encodeQuotesToggle.checked;
+        const keepNewlines = els.keepNewlinesToggle.checked;
+        
+        let encodedCount = 0;
+        let result = '';
+        
+        // Iterate by Unicode code point to handle emojis & surrogate pairs cleanly
+        for (const char of input) {
+          const code = char.codePointAt(0);
+          const isNewline = char === '\n' || char === '\r';
+          const isQuote = char === '"' || char === "'";
+          const isBasicReserved = char === '&' || char === '<' || char === '>';
+          const isReserved = isBasicReserved || (encodeQuotes && isQuote);
+          const isNonAscii = code > 127;
+          
+          if (isNewline && keepNewlines) {
+            result += char;
+            continue;
+          }
+          
+          let shouldEncode = false;
+          if (scope === 'all') {
+            shouldEncode = true;
+          } else if (scope === 'reserved') {
+            shouldEncode = isReserved;
+          } else {
+            // 'non-ascii': HTML Reserved & Non-ASCII
+            shouldEncode = isReserved || isNonAscii;
+          }
+          
+          if (!shouldEncode) {
+            result += char;
+            continue;
+          }
+          
+          encodedCount++;
+          if (format === 'named' && NAMED_ENTITIES[char]) {
+            result += NAMED_ENTITIES[char];
+          } else if (format === 'hex') {
+            result += `&#x${code.toString(16).toUpperCase()};`;
+          } else {
+            result += `&#${code};`;
+          }
+        }
+        
+        return { result, count: encodedCount };
+      }
+      
+      // --- Core Decoding Logic (uses DOMParser for accurate named/decimal/hex decoding) ---
+      function decodeText(input) {
+        if (!input) return { result: '', count: 0 };
+        
+        // Count entity-like tokens before decoding
+        const entityMatches = input.match(/&(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]+);/g);
+        const count = entityMatches ? entityMatches.length : 0;
+        
+        // Safe HTML entity decoding via DOMParser (does not execute scripts)
+        const doc = new DOMParser().parseFromString(`<!DOCTYPE html><body>${input}`, 'text/html');
+        const decoded = doc.body.textContent || '';
+        return { result: decoded, count };
+      }
+      
+      // --- Live Conversion & Stats Update ---
+      function countLines(str) {
+        return str ? str.split(/\r\n|\r|\n/).length : 0;
+      }
+      
+      function convert() {
+        const input = els.inputArea.value;
+        let output = '';
+        let count = 0;
+        
+        if (mode === 'encode') {
+          const res = encodeText(input);
+          output = res.result;
+          count = res.count;
+          els.outputExtraStat.textContent = `${count} encoded`;
+          els.inputExtraStat.textContent = input ? 'Plain text' : 'Ready';
+        } else {
+          const res = decodeText(input);
+          output = res.result;
+          count = res.count;
+          els.outputExtraStat.textContent = `${count} decoded`;
+          els.inputExtraStat.textContent = count ? `${count} entities found` : (input ? 'No entities detected' : 'Ready');
+        }
+        
+        els.outputArea.value = output;
+        
+        // Update counts
+        const inChars = Array.from(input).length;
+        const outChars = Array.from(output).length;
+        els.inputCharCount.textContent = `${inChars.toLocaleString()} ${inChars === 1 ? 'char' : 'chars'}`;
+        els.inputLineCount.textContent = `${countLines(input).toLocaleString()} ${countLines(input) === 1 ? 'line' : 'lines'}`;
+        els.outputCharCount.textContent = `${outChars.toLocaleString()} ${outChars === 1 ? 'char' : 'chars'}`;
+        els.outputLineCount.textContent = `${countLines(output).toLocaleString()} ${countLines(output) === 1 ? 'line' : 'lines'}`;
+      }
+      
+      // --- Mode Switching ---
+      function setMode(newMode) {
+        mode = newMode;
+        const activeClasses = ['bg-white', 'dark:bg-slate-900', 'text-indigo-600', 'dark:text-indigo-400', 'shadow-sm'];
+        const inactiveClasses = ['text-slate-600', 'dark:text-slate-400', 'hover:text-slate-900', 'dark:hover:text-slate-200'];
+        
+        if (mode === 'encode') {
+          els.modeEncodeBtn.classList.add(...activeClasses);
+          els.modeEncodeBtn.classList.remove(...inactiveClasses);
+          els.modeDecodeBtn.classList.remove(...activeClasses);
+          els.modeDecodeBtn.classList.add(...inactiveClasses);
+          
+          els.encodeOptionsPanel.classList.remove('opacity-50', 'pointer-events-none');
+          els.modeHint.textContent = 'Converts special characters & symbols into safe HTML entities in real time.';
+          els.inputLabel.textContent = 'Plain Text Input';
+          els.outputLabel.textContent = 'HTML Entities Output';
+          els.inputArea.placeholder = 'Type or paste your text here (e.g., <h1>Price: €49 ©</h1>)...';
+        } else {
+          els.modeDecodeBtn.classList.add(...activeClasses);
+          els.modeDecodeBtn.classList.remove(...inactiveClasses);
+          els.modeEncodeBtn.classList.remove(...activeClasses);
+          els.modeEncodeBtn.classList.add(...inactiveClasses);
+          
+          els.encodeOptionsPanel.classList.add('opacity-50', 'pointer-events-none');
+          els.modeHint.textContent = 'Automatically decodes named, decimal (&#...;), and hex (&#x...;) HTML entities.';
+          els.inputLabel.textContent = 'HTML Entities Input';
+          els.outputLabel.textContent = 'Decoded Plain Text Output';
+          els.inputArea.placeholder = 'Paste encoded HTML entities here (e.g., &lt;h1&gt;Price: &euro;49 &copy;&lt;/h1&gt;)...';
+        }
+        convert();
+      }
+      
+      // --- Utility Actions ---
+      function loadSample() {
+        if (mode === 'encode') {
+          els.inputArea.value = `<div class="card">\n  <h2>EntityForge — "Fast & Safe"</h2>\n  <p>Price: €49.99 £39.99 © 2026</p>\n  <p>Made with ♥ & caffeine → ☕✨🚀</p>\n</div>`;
+        } else {
+          els.inputArea.value = `&lt;div class=&quot;card&quot;&gt;\n  &lt;h2&gt;EntityForge &mdash; &quot;Fast &amp; Safe&quot;&lt;/h2&gt;\n  &lt;p&gt;Price: &euro;49.99 &pound;39.99 &copy; 2026&lt;/p&gt;\n  &lt;p&gt;Made with &hearts; &amp; caffeine &rarr; &#x2615;&#x2728;&#128640;&lt;/p&gt;\n&lt;/div&gt;`;
+        }
+        convert();
+        showToast('Sample loaded!', 'info');
+      }
+      
+      async function pasteFromClipboard() {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          try {
+            const text = await navigator.clipboard.readText();
+            if (text) {
+              els.inputArea.value = text;
+              convert();
+              showToast('Pasted from clipboard!', 'success');
+            } else {
+              showToast('Clipboard is empty.', 'info');
+            }
+          } catch (err) {
+            showToast('Clipboard access blocked — press Ctrl+V / Cmd+V to paste.', 'error');
+            els.inputArea.focus();
+          }
+        } else {
+          showToast('Use Ctrl+V / Cmd+V to paste into the input box.', 'info');
+          els.inputArea.focus();
+        }
+      }
+      
+      function clearAll() {
+        if (!els.inputArea.value) return;
+        els.inputArea.value = '';
+        convert();
+        els.inputArea.focus();
+        showToast('Cleared input.', 'info');
+      }
+      
+      function swapPanes() {
+        const currentOutput = els.outputArea.value;
+        const nextMode = mode === 'encode' ? 'decode' : 'encode';
+        els.inputArea.value = currentOutput;
+        setMode(nextMode);
+        showToast(`Swapped & switched to ${nextMode === 'encode' ? 'Encode' : 'Decode'} mode.`, 'info');
+      }
+      
+      function copyOutput() {
+        const ok = copyTextToClipboard(els.outputArea.value, 'Output copied to clipboard!');
+        if (ok) {
+          els.copyIconDefault.classList.add('hidden');
+          els.copyIconCheck.classList.remove('hidden');
+          els.copyBtnText.textContent = 'Copied!';
+          clearTimeout(copyResetTimer);
+          copyResetTimer = setTimeout(() => {
+            els.copyIconDefault.classList.remove('hidden');
+            els.copyIconCheck.classList.add('hidden');
+            els.copyBtnText.textContent = 'Copy';
+          }, 1600);
+        }
+      }
+      
+      function downloadOutput() {
+        const content = els.outputArea.value;
+        if (!content) {
+          showToast('Nothing to download yet.', 'info');
+          return;
+        }
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = mode === 'encode' ? 'entityforge-encoded.txt' : 'entityforge-decoded.txt';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Downloaded as .txt!', 'success');
+      }
+      
+      // --- Quick Reference Cheat Sheet ---
+      function renderCategoryTabs() {
+        els.categoryTabs.innerHTML = '';
+        CATEGORIES.forEach(cat => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isActive = cat === activeCategory;
+          btn.className = isActive
+            ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow-sm transition-colors'
+            : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors';
+          btn.textContent = cat;
+          btn.addEventListener('click', () => {
+            activeCategory = cat;
+            renderCategoryTabs();
+            renderCheatTable();
+          });
+          els.categoryTabs.appendChild(btn);
+        });
+      }
+      
+      function escapeHtmlForDisplay(str) {
+        return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+      
+      function renderCheatTable() {
+        const query = els.cheatSearch.value.trim().toLowerCase();
+        const filtered = CHEAT_DATA.filter(item => {
+          const matchesCat = activeCategory === 'All' || item.cat === activeCategory;
+          if (!matchesCat) return false;
+          if (!query) return true;
+          const code = item.char.codePointAt(0);
+          const dec = `&#${code};`;
+          const hex = `&#x${code.toString(16).toUpperCase()};`;
+          return (
+            item.name.toLowerCase().includes(query) ||
+            item.char.toLowerCase().includes(query) ||
+            item.named.toLowerCase().includes(query) ||
+            dec.includes(query) ||
+            hex.toLowerCase().includes(query)
+          );
+        });
+        
+        els.cheatTableBody.innerHTML = '';
+        if (filtered.length === 0) {
+          els.cheatEmptyState.classList.remove('hidden');
+          return;
+        }
+        els.cheatEmptyState.classList.add('hidden');
+        
+        filtered.forEach(item => {
+          const code = item.char.codePointAt(0);
+          const dec = `&#${code};`;
+          const hex = `&#x${code.toString(16).toUpperCase()};`;
+          const displayChar = item.displayChar || item.char;
+          
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors';
+          tr.innerHTML = `
+            <td class="px-4 py-2">
+              <button type="button" data-copy="${escapeHtmlForDisplay(item.char)}" title="Click to copy character"
+                class="min-w-[2.25rem] h-8 px-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 text-slate-900 dark:text-white font-semibold text-sm flex items-center justify-center transition-colors">
+                ${escapeHtmlForDisplay(displayChar)}
+              </button>
+            </td>
+            <td class="px-4 py-2 text-slate-700 dark:text-slate-200 font-medium">${item.name}</td>
+            <td class="px-4 py-2">
+              <button type="button" data-copy="${escapeHtmlForDisplay(item.named)}" title="Click to copy named entity"
+                class="font-mono text-xs px-2 py-1 rounded-md bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition-colors">
+                ${escapeHtmlForDisplay(item.named)}
+              </button>
+            </td>
+            <td class="px-4 py-2">
+              <button type="button" data-copy="${escapeHtmlForDisplay(dec)}" title="Click to copy decimal entity"
+                class="font-mono text-xs px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+                ${escapeHtmlForDisplay(dec)}
+              </button>
+            </td>
+            <td class="px-4 py-2">
+              <button type="button" data-copy="${escapeHtmlForDisplay(hex)}" title="Click to copy hex entity"
+                class="font-mono text-xs px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+                ${escapeHtmlForDisplay(hex)}
+              </button>
+            </td>
+            <td class="px-4 py-2 text-right">
+              <button type="button" data-insert="${escapeHtmlForDisplay(mode === 'encode' ? item.char : item.named)}" title="Insert into input box"
+                class="w-7 h-7 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition-colors font-mono font-bold text-sm">
+                +
+              </button>
+            </td>
+          `;
+          els.cheatTableBody.appendChild(tr);
+        });
+      }
+      
+      // Event delegation for cheat sheet copy & insert buttons
+      els.cheatTableBody.addEventListener('click', (e) => {
+        const copyBtn = e.target.closest('[data-copy]');
+        if (copyBtn) {
+          const val = copyBtn.getAttribute('data-copy');
+          copyTextToClipboard(val, `Copied ${val}`);
+          return;
+        }
+        const insertBtn = e.target.closest('[data-insert]');
+        if (insertBtn) {
+          const val = insertBtn.getAttribute('data-insert');
+          const el = els.inputArea;
+          const start = el.selectionStart || el.value.length;
+          const end = el.selectionEnd || el.value.length;
+          el.value = el.value.slice(0, start) + val + el.value.slice(end);
+          el.selectionStart = el.selectionEnd = start + val.length;
+          el.focus();
+          convert();
+          showToast(`Inserted ${val}`, 'info');
+        }
+      });
+      
+      // --- Wire up Events ---
+      els.themeToggle.addEventListener('click', toggleTheme);
+      els.modeEncodeBtn.addEventListener('click', () => setMode('encode'));
+      els.modeDecodeBtn.addEventListener('click', () => setMode('decode'));
+      
+      els.formatSelect.addEventListener('change', convert);
+      els.scopeSelect.addEventListener('change', convert);
+      els.encodeQuotesToggle.addEventListener('change', convert);
+      els.keepNewlinesToggle.addEventListener('change', convert);
+      els.inputArea.addEventListener('input', convert);
+      
+      els.sampleBtn.addEventListener('click', loadSample);
+      els.pasteBtn.addEventListener('click', pasteFromClipboard);
+      els.clearBtn.addEventListener('click', clearAll);
+      els.swapBtn.addEventListener('click', swapPanes);
+      els.copyBtn.addEventListener('click', copyOutput);
+      els.downloadBtn.addEventListener('click', downloadOutput);
+      
+      els.cheatSheetToggle.addEventListener('click', () => {
+        const isHidden = els.cheatSheetBody.classList.toggle('hidden');
+        els.cheatSheetChevron.classList.toggle('rotate-180', !isHidden);
+      });
+      els.cheatSearch.addEventListener('input', renderCheatTable);
+      
+      // Keyboard shortcut: Ctrl/Cmd + Enter to copy output
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          copyOutput();
+        }
+      });
+      
+      // --- Initialize ---
+      initTheme();
+      renderCategoryTabs();
+      renderCheatTable();
+      convert();
+    })();
+  </script>
+  
+  
+  
+  <section class=seo>
+        EntityForge is a fast, free online text to HTML entities converter that lets you encode plain text and decode
+        HTML entities back to readable characters in real time. Whether you are sanitizing user input, displaying code
+        snippets safely inside web pages, or cleaning up scraped markup, you can switch seamlessly between named
+        entities (like &amp;amp; and &amp;lt;), decimal numeric references, and hexadecimal formats. Built for
+        developers and content editors alike, EntityForge runs completely in your browser with no data sent to
+        a server, and includes one-click copy and paste buttons, quote and newline handling, live character and
+        entity counts, a searchable quick-reference cheat sheet, and both light and dark modes.
+  </section>
+  
+  
+</body>
+</html>
