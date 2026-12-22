@@ -1,0 +1,1924 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DomainScope — WHOIS, RDAP & Security Lookup</title>
+  
+  <meta name=description content='Look up live RDAP/WHOIS domain registration data, MX/SPF/DMARC email security grades, and SSL subdomain history in your browser—light mode by default, no API keys required.'>
+  
+  
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              300: '#a5b4fc',
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              800: '#3730a3',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* JSON Syntax Highlighting */
+    .json-key { color: #4f46e5; }
+    .dark .json-key { color: #a5b4fc; }
+    .json-string { color: #059669; }
+    .dark .json-string { color: #6ee7b7; }
+    .json-number { color: #d97706; }
+    .dark .json-number { color: #fcd34d; }
+    .json-boolean { color: #e11d48; }
+    .dark .json-boolean { color: #fda4af; }
+    .json-null { color: #64748b; }
+    .dark .json-null { color: #94a3b8; }
+    
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in-up {
+      animation: fadeInUp 0.25s ease-out forwards;
+    }
+    
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-toast-in {
+      animation: toastIn 0.2s ease-out forwards;
+    }
+    
+    /* Hide scrollbar cleanly on horizontal tab strip */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+  
+  
+    <style>
+    
+    
+  .seo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    
+    
+    </style>
+    
+    
+    
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- Sticky Navigation Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <!-- Brand -->
+      <a href="#" id="brandReset" class="flex items-center gap-2.5 group focus:outline-none">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shadow-brand-600/20 group-hover:bg-brand-700 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path stroke-linecap="round" d="M3.6 9h16.8M3.6 15h16.8M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18" />
+          </svg>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-lg tracking-tight text-slate-900 dark:text-white">DomainScope</span>
+          <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold tracking-wide bg-brand-50 text-brand-700 border border-brand-200/70 dark:bg-brand-950/60 dark:text-brand-300 dark:border-brand-800/70">
+            RDAP &amp; Security
+          </span>
+        </div>
+      </a>
+      
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2">
+        <button
+          id="themeToggle"
+          type="button"
+          aria-label="Toggle dark mode"
+          class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-sm cursor-pointer"
+        >
+          <svg class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4" />
+            <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+          </svg>
+          <svg class="w-4 h-4 block dark:hidden text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+          </svg>
+          <span class="hidden sm:inline" id="themeLabel">Dark</span>
+        </button>
+      </div>
+    </div>
+  </header>
+  
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+  
+    <!-- Hero Section -->
+    <section class="text-center max-w-2xl mx-auto mb-7 sm:mb-9">
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-3">
+        WHOIS, RDAP &amp; Security Lookup
+      </h1>
+      <p class="text-slate-600 dark:text-slate-400 text-base sm:text-lg leading-relaxed">
+        Inspect domain registration events, audit live SPF/DMARC/MX email security, and explore SSL certificate transparency &amp; subdomain history.
+      </p>
+    </section>
+    
+    <!-- Smart Search Card -->
+    <section class="max-w-3xl mx-auto mb-8">
+      <form id="lookupForm" class="relative flex flex-col sm:flex-row gap-2.5 p-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg shadow-slate-200/50 dark:shadow-none focus-within:ring-2 focus-within:ring-brand-500/30 focus-within:border-brand-500 transition-all">
+        <div class="relative flex-1 flex items-center">
+          <svg class="absolute left-3.5 w-5 h-5 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7" />
+            <path stroke-linecap="round" d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            id="domainInput"
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            placeholder="Paste a domain, URL, email, or subdomain (e.g. github.com)"
+            class="w-full pl-11 pr-9 py-3 rounded-xl bg-transparent text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-base font-medium focus:outline-none"
+          />
+          <button
+            id="clearInputBtn"
+            type="button"
+            aria-label="Clear input"
+            class="hidden absolute right-2.5 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" d="M6 18 18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <button
+          id="lookupBtn"
+          type="submit"
+          class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm sm:text-base shadow-sm shadow-brand-600/25 transition-all cursor-pointer"
+        >
+          <svg id="lookupSpinner" class="hidden animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+          </svg>
+          <span id="lookupBtnText">Look up</span>
+        </button>
+      </form>
+      
+      <!-- Example Pills -->
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm">
+        <span class="text-slate-500 dark:text-slate-400 font-medium mr-1">Try:</span>
+        <button type="button" data-example="example.com" class="example-pill px-3 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-brand-300 dark:hover:border-brand-700 hover:text-brand-700 dark:hover:text-brand-300 transition-colors cursor-pointer font-mono text-xs">example.com</button>
+        <button type="button" data-example="github.com" class="example-pill px-3 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-brand-300 dark:hover:border-brand-700 hover:text-brand-700 dark:hover:text-brand-300 transition-colors cursor-pointer font-mono text-xs">github.com</button>
+        <button type="button" data-example="cloudflare.com" class="example-pill px-3 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-brand-300 dark:hover:border-brand-700 hover:text-brand-700 dark:hover:text-brand-300 transition-colors cursor-pointer font-mono text-xs">cloudflare.com</button>
+        <button type="button" data-example="openai.com" class="example-pill px-3 py-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-brand-300 dark:hover:border-brand-700 hover:text-brand-700 dark:hover:text-brand-300 transition-colors cursor-pointer font-mono text-xs">openai.com</button>
+      </div>
+      
+      <!-- Recent Searches -->
+      <div id="recentContainer" class="hidden mt-4 flex flex-wrap items-center justify-center gap-2 text-xs">
+        <span class="text-slate-400 dark:text-slate-500 font-medium">Recent:</span>
+        <div id="recentList" class="flex flex-wrap items-center justify-center gap-1.5"></div>
+        <button id="clearRecentBtn" type="button" class="text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 underline underline-offset-2 ml-1 cursor-pointer">Clear</button>
+      </div>
+    </section>
+    
+    <!-- Error / Fallback Banner for RDAP -->
+    <div id="errorBanner" class="hidden max-w-3xl mx-auto mb-8 p-5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 animate-fade-in-up">
+      <div class="flex flex-col sm:flex-row sm:items-start gap-4">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+          </svg>
+        </div>
+        <div class="flex-1 min-w-0">
+          <h3 id="errorTitle" class="font-semibold text-base mb-1">Could not fetch live RDAP record</h3>
+          <p id="errorMessage" class="text-sm text-amber-800/90 dark:text-amber-300/90 leading-relaxed mb-3"></p>
+          <div class="flex flex-wrap gap-2">
+            <button id="loadSampleBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium transition-colors cursor-pointer">
+              Load Sample RDAP Record
+            </button>
+            <button id="retryBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 hover:bg-amber-100/60 dark:hover:bg-amber-900/40 text-sm font-medium transition-colors cursor-pointer">
+              Retry Lookup
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Loading Skeleton -->
+    <div id="loadingSkeleton" class="hidden space-y-6 animate-pulse">
+      <div class="h-36 rounded-2xl bg-slate-200/70 dark:bg-slate-800/70"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="h-64 rounded-2xl bg-slate-200/70 dark:bg-slate-800/70"></div>
+        <div class="h-64 rounded-2xl bg-slate-200/70 dark:bg-slate-800/70"></div>
+      </div>
+    </div>
+    
+    <!-- Results Dashboard -->
+    <section id="resultsSection" class="hidden space-y-6 animate-fade-in-up">
+    
+      <!-- Overview Banner -->
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-7">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+              <span id="sourceBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                Live RDAP
+              </span>
+              <span id="dnssecBadge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">
+                DNSSEC: Unknown
+              </span>
+              <span id="handleBadge" class="hidden font-mono text-xs text-slate-500 dark:text-slate-400"></span>
+            </div>
+            
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 id="resDomainName" class="text-2xl sm:text-3xl font-extrabold tracking-tight font-mono text-slate-900 dark:text-white break-all">
+                example.com
+              </h2>
+              <button
+                id="copyDomainBtn"
+                type="button"
+                title="Copy domain name"
+                class="p-2 rounded-lg text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+              </button>
+              <button
+                id="downloadIcsBtn"
+                type="button"
+                class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors cursor-pointer"
+                title="Download .ics calendar reminder 30 days before expiry"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                  <path stroke-linecap="round" d="M16 2v4M8 2v4M3 10h18" />
+                </svg>
+                Add .ics Reminder
+              </button>
+              <button
+                id="copyShareLinkBtn"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors cursor-pointer"
+                title="Copy shareable URL"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                </svg>
+                Share Link
+              </button>
+            </div>
+          </div>
+          
+          <!-- Age & Expiry Stats -->
+          <div class="grid grid-cols-2 sm:flex sm:items-center gap-4 shrink-0">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 min-w-[125px]">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Domain Age</div>
+              <div id="statAge" class="text-lg font-bold text-slate-900 dark:text-white">—</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 min-w-[165px]">
+              <div class="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                <span>Expiry</span>
+                <span id="statExpiryLabel" class="font-bold text-slate-700 dark:text-slate-200">—</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden mt-2">
+                <div id="expiryProgressBar" class="h-full rounded-full bg-emerald-500 transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Tabs Navigation -->
+      <div class="border-b border-slate-200 dark:border-slate-800 overflow-x-auto no-scrollbar">
+        <div class="flex items-center gap-1" role="tablist">
+          <button type="button" data-tab="overview" class="tab-btn px-4 py-3 text-sm font-semibold border-b-2 border-brand-600 text-brand-600 dark:text-brand-400 dark:border-brand-400 whitespace-nowrap cursor-pointer transition-colors">
+            Overview (RDAP)
+          </button>
+          <button type="button" data-tab="email" class="tab-btn px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 whitespace-nowrap cursor-pointer transition-colors inline-flex items-center gap-2">
+            <span>Email Security</span>
+            <span id="emailTabBadge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded-full"></span>
+          </button>
+          <button type="button" data-tab="ssl" class="tab-btn px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 whitespace-nowrap cursor-pointer transition-colors inline-flex items-center gap-2">
+            <span>Subdomains &amp; SSL</span>
+            <span id="sslTabBadge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"></span>
+          </button>
+          <button type="button" data-tab="json" class="tab-btn px-4 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 whitespace-nowrap cursor-pointer transition-colors">
+            Raw JSON
+          </button>
+        </div>
+      </div>
+      
+      <!-- Tab Panel 1: Overview (RDAP) -->
+      <div id="tab-overview" class="tab-panel space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Registry Events Card -->
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 flex flex-col">
+            <div class="flex items-center gap-2.5 mb-5">
+              <div class="w-8 h-8 rounded-lg bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                  <path stroke-linecap="round" d="M16 2v4M8 2v4M3 10h18" />
+                </svg>
+              </div>
+              <h3 class="font-bold text-base text-slate-900 dark:text-white">Registry Events</h3>
+            </div>
+            <div id="eventsTimeline" class="space-y-4 flex-1"></div>
+          </div>
+          
+          <!-- Registrar Details Card -->
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 flex flex-col">
+            <div class="flex items-center gap-2.5 mb-5">
+              <div class="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v4" />
+                </svg>
+              </div>
+              <h3 class="font-bold text-base text-slate-900 dark:text-white">Registrar Details</h3>
+            </div>
+            <div id="registrarDetails" class="space-y-3.5 text-sm flex-1"></div>
+          </div>
+          
+          <!-- Nameservers Card -->
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 flex flex-col">
+            <div class="flex items-center justify-between gap-2 mb-5">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <rect x="2" y="3" width="20" height="6" rx="2" />
+                    <rect x="2" y="15" width="20" height="6" rx="2" />
+                    <path stroke-linecap="round" d="M6 6h.01M6 18h.01" />
+                  </svg>
+                </div>
+                <h3 class="font-bold text-base text-slate-900 dark:text-white">Nameservers</h3>
+                <span id="nsCount" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+              </div>
+              <button id="copyAllNsBtn" type="button" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer">
+                Copy all
+              </button>
+            </div>
+            <div id="nameserversList" class="space-y-2.5 flex-1"></div>
+          </div>
+          
+          <!-- EPP Status Codes Card -->
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 flex flex-col">
+            <div class="flex items-center gap-2.5 mb-5">
+              <div class="w-8 h-8 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
+              </div>
+              <h3 class="font-bold text-base text-slate-900 dark:text-white">EPP Status Codes</h3>
+            </div>
+            <div id="statusList" class="space-y-2.5 flex-1"></div>
+          </div>
+        </div>
+        
+        <!-- Privacy / Redacted Notice -->
+        <div id="redactedCard" class="hidden rounded-2xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 p-5 sm:p-6">
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path stroke-linecap="round" d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <h3 class="font-bold text-sm text-slate-900 dark:text-white mb-1">Privacy &amp; Redacted Fields</h3>
+              <p id="redactedSummary" class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-2"></p>
+              <div id="redactedChips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Per-Domain Local Notes -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-1.5">
+            <h3 class="font-bold text-base text-slate-900 dark:text-white">Personal Notes</h3>
+            <span id="noteSavedStatus" class="text-xs text-emerald-600 dark:text-emerald-400 font-medium opacity-0 transition-opacity">Saved locally</span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Saved privately in your browser's localStorage for this domain.</p>
+          <textarea
+            id="domainNotes"
+            rows="3"
+            placeholder="Add renewal reminders, migration notes, or owner context..."
+            class="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 transition-all"
+          ></textarea>
+        </div>
+      </div>
+      
+      <!-- Tab Panel 2: Email Security Audit (SPF / DMARC / MX) -->
+      <div id="tab-email" class="tab-panel hidden space-y-6">
+        <!-- Email Loading State -->
+        <div id="emailLoading" class="hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 text-center">
+          <svg class="animate-spin w-6 h-6 text-brand-600 mx-auto mb-3" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+          </svg>
+          <p class="text-sm font-medium text-slate-700 dark:text-slate-300">Running live DNS-over-HTTPS audit for MX, SPF &amp; DMARC...</p>
+        </div>
+        
+        <!-- Email Error / Fallback State -->
+        <div id="emailError" class="hidden rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="text-sm text-amber-900 dark:text-amber-200">
+            <strong class="font-semibold block mb-0.5">Live DNS-over-HTTPS query failed</strong>
+            <span id="emailErrorMsg">Both Google and Cloudflare DoH endpoints were unreachable.</span>
+          </div>
+          <div class="flex gap-2 shrink-0">
+            <button id="emailSampleBtn" type="button" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer">Load Sample</button>
+            <button id="emailRetryBtn" type="button" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-semibold cursor-pointer">Retry</button>
+          </div>
+        </div>
+        
+        <!-- Email Content -->
+        <div id="emailContent" class="hidden space-y-6">
+          <!-- Overall Score Banner -->
+          <div id="emailScoreBanner" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <div id="emailScoreCircle" class="w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-extrabold shrink-0">
+                —
+              </div>
+              <div>
+                <div class="flex items-center gap-2 mb-1">
+                  <h3 class="font-bold text-lg text-slate-900 dark:text-white">Email Security Grade</h3>
+                  <span id="emailGradeBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide"></span>
+                  <span id="emailSourceTag" class="text-[11px] font-medium text-slate-400"></span>
+                </div>
+                <p id="emailGradeSummary" class="text-sm text-slate-600 dark:text-slate-400"></p>
+              </div>
+            </div>
+            <button id="emailRefreshBtn" type="button" class="self-start sm:self-center inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer">
+              Re-scan DNS
+            </button>
+          </div>
+          
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- SPF Card -->
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-4">
+                <h3 class="font-bold text-base text-slate-900 dark:text-white">SPF Record</h3>
+                <span id="spfVerdictBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold"></span>
+              </div>
+              <div id="spfBody" class="space-y-3 text-sm flex-1"></div>
+            </div>
+            
+            <!-- DMARC Card -->
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-4">
+                <h3 class="font-bold text-base text-slate-900 dark:text-white">DMARC Policy <span class="font-mono text-xs font-normal text-slate-400">(_dmarc)</span></h3>
+                <span id="dmarcVerdictBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold"></span>
+              </div>
+              <div id="dmarcBody" class="space-y-3 text-sm flex-1"></div>
+            </div>
+          </div>
+          
+          <!-- MX Records Table -->
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 class="font-bold text-base text-slate-900 dark:text-white">MX Records (Mail Exchangers)</h3>
+              <span id="mxCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+            </div>
+            <div id="mxTableContainer" class="overflow-x-auto"></div>
+          </div>
+          
+          <!-- Raw TXT Records Viewer -->
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 class="font-bold text-base text-slate-900 dark:text-white">Raw Root TXT Records</h3>
+              <span id="txtCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+            </div>
+            <div id="rawTxtList" class="divide-y divide-slate-100 dark:divide-slate-800"></div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Tab Panel 3: Subdomain & SSL Certificate History -->
+      <div id="tab-ssl" class="tab-panel hidden space-y-6">
+        <!-- SSL Loading -->
+        <div id="sslLoading" class="hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 text-center">
+          <svg class="animate-spin w-6 h-6 text-brand-600 mx-auto mb-3" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+          </svg>
+          <p class="text-sm font-medium text-slate-700 dark:text-slate-300">Querying Certificate Transparency logs via crt.sh...</p>
+          <p class="text-xs text-slate-400 mt-1">Free public CT logs can take a few seconds (12s timeout).</p>
+        </div>
+        
+        <!-- SSL Error / Timeout Fallback -->
+        <div id="sslError" class="hidden rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="text-sm text-amber-900 dark:text-amber-200">
+            <strong class="font-semibold block mb-0.5">crt.sh query timed out or was rate-limited</strong>
+            <span id="sslErrorMsg">The public crt.sh service is sometimes slow or blocks CORS requests for busy domains.</span>
+          </div>
+          <div class="flex flex-wrap gap-2 shrink-0">
+            <a id="sslOpenExternal" href="https://crt.sh" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-semibold">Open on crt.sh</a>
+            <button id="sslSampleBtn" type="button" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer">Load Sample</button>
+            <button id="sslRetryBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold cursor-pointer">Retry</button>
+          </div>
+        </div>
+        
+        <!-- SSL Content -->
+        <div id="sslContent" class="hidden space-y-6">
+          <!-- KPI Summary Row -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Total Certs Found</div>
+              <div id="sslTotalCerts" class="text-2xl font-extrabold text-slate-900 dark:text-white">0</div>
+            </div>
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Unique Subdomains</div>
+              <div id="sslUniqueSubs" class="text-2xl font-extrabold text-brand-600 dark:text-brand-400">0</div>
+            </div>
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Active Certs</div>
+              <div id="sslActiveCerts" class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">0</div>
+            </div>
+            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Top Issuing CA</div>
+              <div id="sslTopCA" class="text-sm font-bold text-slate-900 dark:text-white mt-1.5 truncate" title="">—</div>
+            </div>
+          </div>
+          
+          <!-- Discovered Subdomains Panel -->
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 class="font-bold text-base text-slate-900 dark:text-white">Discovered Subdomains</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Deduplicated hostnames extracted from SAN / Common Name fields.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input
+                  id="subdomainSearch"
+                  type="text"
+                  placeholder="Filter subdomains..."
+                  class="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+                />
+                <button id="copyAllSubsBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">Copy All</button>
+                <button id="exportSubsCsvBtn" type="button" class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-xs font-semibold text-white cursor-pointer">Export CSV</button>
+              </div>
+            </div>
+            <div id="subdomainChips" class="flex flex-wrap gap-2 max-h-60 overflow-y-auto pr-1"></div>
+          </div>
+          
+          <!-- Recent SSL Certificates Table -->
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 class="font-bold text-base text-slate-900 dark:text-white">Recent SSL Certificates</h3>
+              <span id="sslTableShowing" class="text-xs text-slate-500 dark:text-slate-400"></span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th class="py-3 px-4 sm:px-5">Common Name</th>
+                    <th class="py-3 px-4">Issuer CA</th>
+                    <th class="py-3 px-4">Not Before</th>
+                    <th class="py-3 px-4">Not After</th>
+                    <th class="py-3 px-4 sm:px-5">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="sslCertsTableBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Tab Panel 4: Raw JSON -->
+      <div id="tab-json" class="tab-panel hidden">
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
+            <span class="font-mono text-xs font-semibold text-slate-600 dark:text-slate-300">rdap-response.json</span>
+            <div class="flex items-center gap-2">
+              <button id="copyJsonBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer">
+                Copy JSON
+              </button>
+              <button id="downloadJsonBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-xs font-semibold text-white transition-colors cursor-pointer">
+                Download .json
+              </button>
+            </div>
+          </div>
+          <pre id="rawJsonOutput" class="p-5 overflow-x-auto text-xs sm:text-sm font-mono leading-relaxed max-h-[560px] overflow-y-auto"></pre>
+        </div>
+      </div>
+      
+    </section>
+    
+    <!-- Empty State -->
+    <section id="emptyState" class="max-w-3xl mx-auto text-center py-10 px-4">
+      <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm text-slate-400 dark:text-slate-500 mb-4">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path stroke-linecap="round" d="M3.6 9h16.8M3.6 15h16.8M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18" />
+        </svg>
+      </div>
+      <h2 class="text-base font-semibold text-slate-800 dark:text-slate-200 mb-1">Ready to inspect any public domain</h2>
+      <p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+        Paste a domain, URL, email address, or subdomain above to inspect RDAP records, audit SPF/DMARC/MX email security, and review SSL certificate history.
+      </p>
+    </section>
+    
+  </main>
+  
+  <!-- Footer -->
+  <footer class="border-t border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-950/60 mt-12">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <span>DomainScope — WHOIS, RDAP &amp; Security Lookup.</span>
+      <span>Powered by <a href="https://rdap.org" target="_blank" rel="noopener noreferrer" class="font-medium text-brand-600 dark:text-brand-400 hover:underline">rdap.org</a>, Google/Cloudflare DoH &amp; <a href="https://crt.sh" target="_blank" rel="noopener noreferrer" class="font-medium text-brand-600 dark:text-brand-400 hover:underline">crt.sh</a>.</span>
+    </div>
+  </footer>
+  
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  
+  <script>
+    (function () {
+      'use strict';
+      
+      // --- Constants ---
+      const EPP_DESCRIPTIONS = {
+        'ok': 'Standard active status with no restrictions or pending operations.',
+        'active': 'Domain is active and functioning in the DNS zone.',
+        'client transfer prohibited': 'Registrar lock preventing unauthorized domain transfers.',
+        'client delete prohibited': 'Registrar lock preventing accidental or unauthorized deletion.',
+        'client update prohibited': 'Registrar lock preventing unauthorized record changes.',
+        'client renew prohibited': 'Automatic or manual renewal through the registrar is restricted.',
+        'client hold': 'Registrar has paused DNS resolution for this domain.',
+        'server transfer prohibited': 'Registry lock preventing transfers (common for major domains).',
+        'server delete prohibited': 'Registry lock preventing deletion.',
+        'server update prohibited': 'Registry lock preventing updates.',
+        'server hold': 'Registry has suspended DNS resolution for this domain.',
+        'pending transfer': 'A transfer request to a new registrar is currently in progress.',
+        'pending delete': 'Domain has expired and is scheduled for permanent deletion.',
+        'redemption period': 'Expired grace period; recoverable for an additional registry fee.',
+        'auto renew period': 'Recently expired domain inside its renewal grace window.'
+      };
+      
+      const TWO_PART_TLDS = new Set([
+        'co.uk', 'org.uk', 'gov.uk', 'ac.uk', 'me.uk', 'ltd.uk', 'plc.uk',
+        'com.au', 'net.au', 'org.au', 'co.nz', 'co.jp', 'com.br', 'co.in',
+        'co.za', 'com.mx', 'com.sg', 'com.hk', 'co.kr', 'com.tr'
+      ]);
+      
+      const STORAGE_KEYS = {
+        theme: 'domainscope_theme',
+        recent: 'domainscope_recent',
+        notesPrefix: 'domainscope_notes_'
+      };
+      
+      // --- App State ---
+      let currentDomain = '';
+      let currentData = null;
+      let currentExpiryDate = null;
+      let activeTab = 'overview';
+      let emailLoadedFor = '';
+      let sslLoadedFor = '';
+      let discoveredSubdomains = [];
+      
+      // --- DOM Refs ---
+      const htmlEl = document.documentElement;
+      const themeToggle = document.getElementById('themeToggle');
+      const themeLabel = document.getElementById('themeLabel');
+      const lookupForm = document.getElementById('lookupForm');
+      const domainInput = document.getElementById('domainInput');
+      const clearInputBtn = document.getElementById('clearInputBtn');
+      const lookupBtn = document.getElementById('lookupBtn');
+      const lookupSpinner = document.getElementById('lookupSpinner');
+      const lookupBtnText = document.getElementById('lookupBtnText');
+      const recentContainer = document.getElementById('recentContainer');
+      const recentList = document.getElementById('recentList');
+      const clearRecentBtn = document.getElementById('clearRecentBtn');
+      const errorBanner = document.getElementById('errorBanner');
+      const errorTitle = document.getElementById('errorTitle');
+      const errorMessage = document.getElementById('errorMessage');
+      const loadSampleBtn = document.getElementById('loadSampleBtn');
+      const retryBtn = document.getElementById('retryBtn');
+      const loadingSkeleton = document.getElementById('loadingSkeleton');
+      const resultsSection = document.getElementById('resultsSection');
+      const emptyState = document.getElementById('emptyState');
+      const brandReset = document.getElementById('brandReset');
+      
+      // --- Theme (Light Mode Default) ---
+      function applyTheme(theme) {
+        if (theme === 'dark') {
+          htmlEl.classList.add('dark');
+          htmlEl.classList.remove('light');
+          themeLabel.textContent = 'Light';
+        } else {
+          htmlEl.classList.remove('dark');
+          htmlEl.classList.add('light');
+          themeLabel.textContent = 'Dark';
+        }
+        try { localStorage.setItem(STORAGE_KEYS.theme, theme); } catch (e) {}
+      }
+      
+      const savedTheme = (() => {
+        try { return localStorage.getItem(STORAGE_KEYS.theme); } catch (e) { return null; }
+      })();
+      applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
+      
+      themeToggle.addEventListener('click', () => {
+        applyTheme(htmlEl.classList.contains('dark') ? 'light' : 'dark');
+      });
+      
+      // --- Toast ---
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        const colors = {
+          success: 'bg-emerald-600 text-white',
+          error: 'bg-rose-600 text-white',
+          info: 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+        };
+        toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg animate-toast-in ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => toast.remove(), 250);
+        }, 2600);
+      }
+      
+      // --- Clipboard Helper ---
+      function copyText(text, label = 'Copied to clipboard') {
+        if (!text) return;
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        document.body.removeChild(ta);
+        if (ok) {
+          showToast(label, 'success');
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => showToast(label, 'success'),
+            () => showToast('Could not copy text', 'error')
+          );
+        } else {
+          showToast('Could not copy text', 'error');
+        }
+      }
+      
+      // --- Smart Domain Normalizer (URL, Email, Subdomain -> Root Domain) ---
+      function normalizeDomain(raw) {
+        if (!raw) return '';
+        let val = raw.trim().toLowerCase();
+        // Email address -> take domain part after @
+        if (val.includes('@')) {
+          const parts = val.split('@');
+          val = parts[parts.length - 1];
+        }
+        // Strip scheme, path, query, hash, port
+        val = val.replace(/^https?:\/\//i, '');
+        val = val.split('/')[0].split('?')[0].split('#')[0];
+        val = val.replace(/:\d+$/, '').replace(/\.$/, '');
+        // Extract root domain from subdomains
+        const labels = val.split('.').filter(Boolean);
+        if (labels.length > 2) {
+          const lastTwo = `${labels[labels.length - 2]}.${labels[labels.length - 1]}`;
+          if (TWO_PART_TLDS.has(lastTwo) && labels.length >= 3) {
+            return labels.slice(-3).join('.');
+          }
+          return labels.slice(-2).join('.');
+        }
+        return val;
+      }
+      
+      function isValidDomain(domain) {
+        return /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(domain);
+      }
+      
+      // --- Formatting Helpers ---
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+      
+      function formatUTC(dateStr) {
+        if (!dateStr) return '—';
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return dateStr;
+        return d.toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, ' UTC');
+      }
+      
+      function formatShortDate(dateStr) {
+        if (!dateStr) return '—';
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return dateStr;
+        return d.toISOString().split('T')[0];
+      }
+      
+      function relativeTime(dateStr) {
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return '';
+        const diffMs = d.getTime() - Date.now();
+        const absDays = Math.round(Math.abs(diffMs) / 86400000);
+        const future = diffMs > 0;
+        if (absDays === 0) return 'today';
+        if (absDays < 30) return future ? `in ${absDays}d` : `${absDays}d ago`;
+        if (absDays < 365) {
+          const m = Math.round(absDays / 30);
+          return future ? `in ${m}mo` : `${m}mo ago`;
+        }
+        const y = Math.floor(absDays / 365.25);
+        return future ? `in ${y}y` : `${y}y ago`;
+      }
+      
+      function highlightJson(obj) {
+        const json = escapeHtml(JSON.stringify(obj, null, 2));
+        return json.replace(
+          /(&quot;(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\&]|&(?!quot;))*&quot;(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+          (match) => {
+            let cls = 'json-number';
+            if (/^&quot;/.test(match)) cls = /:$/.test(match) ? 'json-key' : 'json-string';
+            else if (/true|false/.test(match)) cls = 'json-boolean';
+            else if (/null/.test(match)) cls = 'json-null';
+            return `<span class="${cls}">${match}</span>`;
+          }
+        );
+      }
+      
+      function getVcardField(vcardArray, fieldName) {
+        if (!Array.isArray(vcardArray) || !Array.isArray(vcardArray[1])) return '';
+        const entry = vcardArray[1].find((item) => Array.isArray(item) && item[0] === fieldName);
+        if (!entry) return '';
+        const val = entry[3];
+        if (typeof val === 'string') return val;
+        if (Array.isArray(val)) return val.filter(Boolean).join(' ');
+        return '';
+      }
+      
+      // --- Recent Searches ---
+      function getRecent() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.recent);
+          return raw ? JSON.parse(raw) : [];
+        } catch (e) { return []; }
+      }
+      
+      function saveRecent(domain) {
+        try {
+          const list = getRecent().filter((d) => d !== domain);
+          list.unshift(domain);
+          localStorage.setItem(STORAGE_KEYS.recent, JSON.stringify(list.slice(0, 8)));
+          renderRecent();
+        } catch (e) {}
+      }
+      
+      function renderRecent() {
+        const list = getRecent();
+        if (!list.length) {
+          recentContainer.classList.add('hidden');
+          return;
+        }
+        recentContainer.classList.remove('hidden');
+        recentList.innerHTML = '';
+        list.forEach((d) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = d;
+          btn.className = 'px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-brand-50 hover:text-brand-700 dark:hover:bg-brand-950/60 dark:hover:text-brand-300 font-mono transition-colors cursor-pointer';
+          btn.addEventListener('click', () => {
+            domainInput.value = d;
+            updateClearBtn();
+            performLookup(d);
+          });
+          recentList.appendChild(btn);
+        });
+      }
+      
+      clearRecentBtn.addEventListener('click', () => {
+        try { localStorage.removeItem(STORAGE_KEYS.recent); } catch (e) {}
+        renderRecent();
+      });
+      
+      // --- Sample Generators ---
+      function createSampleRdap(domain) {
+        const d = domain || 'example.com';
+        return {
+          objectClassName: 'domain',
+          handle: '2336799_DOMAIN_COM-VRSN',
+          ldhName: d.toUpperCase(),
+          nameservers: [
+            { objectClassName: 'nameserver', ldhName: 'A.IANA-SERVERS.NET', ipAddresses: { v4: ['199.43.135.53'], v6: ['2001:500:8f::53'] } },
+            { objectClassName: 'nameserver', ldhName: 'B.IANA-SERVERS.NET', ipAddresses: { v4: ['199.43.133.53'], v6: ['2001:500:8d::53'] } }
+          ],
+          secureDNS: { delegationSigned: true },
+          entities: [{
+            objectClassName: 'entity',
+            handle: '376',
+            roles: ['registrar'],
+            publicIds: [{ type: 'IANA Registrar ID', identifier: '376' }],
+            vcardArray: ['vcard', [['version', {}, 'text', '4.0'], ['fn', {}, 'text', 'Internet Assigned Numbers Authority']]],
+            entities: [{
+              objectClassName: 'entity',
+              roles: ['abuse'],
+              vcardArray: ['vcard', [
+                ['version', {}, 'text', '4.0'],
+                ['fn', {}, 'text', 'Abuse Contact'],
+                ['tel', { type: 'voice' }, 'uri', 'tel:+1.3105550199'],
+                ['email', {}, 'text', `abuse@${d}`]
+              ]]
+            }]
+          }],
+          events: [
+            { eventAction: 'registration', eventDate: '1995-08-14T04:00:00Z' },
+            { eventAction: 'expiration', eventDate: '2027-08-13T04:00:00Z' },
+            { eventAction: 'last changed', eventDate: '2026-08-14T07:01:44Z' },
+            { eventAction: 'last update of RDAP database', eventDate: new Date().toISOString() }
+          ],
+          status: ['client delete prohibited', 'client transfer prohibited', 'client update prohibited'],
+          redacted: [
+            { name: { type: 'Registry Registrant ID' }, method: 'removal' },
+            { name: { type: 'Registrant Name' }, method: 'emptyValue' },
+            { name: { type: 'Registrant Email' }, method: 'replacementValue' }
+          ],
+          links: [{ value: `https://rdap.org/domain/${d}`, rel: 'self', href: `https://rdap.org/domain/${d}`, type: 'application/rdap+json' }]
+        };
+      }
+      
+      function createSampleEmailData(domain) {
+        return {
+          source: 'Sample Data',
+          mx: [
+            { priority: 1, host: 'aspmx.l.google.com.' },
+            { priority: 5, host: 'alt1.aspmx.l.google.com.' }
+          ],
+          txt: [
+            `"v=spf1 include:_spf.google.com ip4:192.0.2.0/24 ~all"`,
+            `"google-site-verification=sample-verification-token"`
+          ],
+          dmarc: [
+            `"v=DMARC1; p=quarantine; pct=100; rua=mailto:dmarc@${domain}; adkim=r; aspf=r"`
+          ]
+        };
+      }
+      
+      function createSampleSslData(domain) {
+        const now = Date.now();
+        const day = 86400000;
+        return [
+          { common_name: `*.${domain}`, name_value: `${domain}\n*.${domain}\napi.${domain}\nwww.${domain}`, issuer_name: 'C=US, O=Let\'s Encrypt, CN=R10', not_before: new Date(now - 25 * day).toISOString(), not_after: new Date(now + 65 * day).toISOString() },
+          { common_name: `docs.${domain}`, name_value: `docs.${domain}\nstatus.${domain}`, issuer_name: 'C=US, O=Google Trust Services, CN=WE1', not_before: new Date(now - 40 * day).toISOString(), not_after: new Date(now + 50 * day).toISOString() },
+          { common_name: `mail.${domain}`, name_value: `mail.${domain}\nwebmail.${domain}`, issuer_name: 'C=US, O=Let\'s Encrypt, CN=R10', not_before: new Date(now - 140 * day).toISOString(), not_after: new Date(now - 50 * day).toISOString() },
+          { common_name: `cdn.${domain}`, name_value: `cdn.${domain}\nassets.${domain}\nstatic.${domain}`, issuer_name: 'C=US, O=DigiCert Inc, CN=DigiCert Global G2 TLS RSA SHA256', not_before: new Date(now - 10 * day).toISOString(), not_after: new Date(now + 355 * day).toISOString() }
+        ];
+      }
+      
+      // --- Render RDAP Overview ---
+      function renderResults(data, domain, source) {
+        currentData = data;
+        currentDomain = domain;
+        
+        errorBanner.classList.add('hidden');
+        loadingSkeleton.classList.add('hidden');
+        emptyState.classList.add('hidden');
+        resultsSection.classList.remove('hidden');
+        
+        const displayName = (data.ldhName || domain).toLowerCase();
+        document.getElementById('resDomainName').textContent = displayName;
+        
+        // Source badge
+        const sourceBadge = document.getElementById('sourceBadge');
+        if (source === 'sample') {
+          sourceBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
+          sourceBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Sample RDAP';
+        } else if (source === 'verisign') {
+          sourceBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800';
+          sourceBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>Live RDAP (Verisign)';
+        } else {
+          sourceBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800';
+          sourceBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Live RDAP';
+        }
+        
+        // DNSSEC
+        const dnssecBadge = document.getElementById('dnssecBadge');
+        if (data.secureDNS && typeof data.secureDNS.delegationSigned === 'boolean') {
+          if (data.secureDNS.delegationSigned) {
+            dnssecBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800';
+            dnssecBadge.textContent = 'DNSSEC: Signed';
+          } else {
+            dnssecBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700';
+            dnssecBadge.textContent = 'DNSSEC: Unsigned';
+          }
+        } else {
+          dnssecBadge.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700';
+          dnssecBadge.textContent = 'DNSSEC: Unknown';
+        }
+        
+        const handleBadge = document.getElementById('handleBadge');
+        if (data.handle) {
+          handleBadge.classList.remove('hidden');
+          handleBadge.textContent = `ROID: ${data.handle}`;
+        } else {
+          handleBadge.classList.add('hidden');
+        }
+        
+        // Events & Age/Expiry
+        const events = Array.isArray(data.events) ? data.events : [];
+        const findEvent = (action) => events.find((e) => (e.eventAction || '').toLowerCase().includes(action));
+        const regEvent = findEvent('registration');
+        const expEvent = findEvent('expiration');
+        currentExpiryDate = expEvent && expEvent.eventDate ? new Date(expEvent.eventDate) : null;
+        
+        document.getElementById('downloadIcsBtn').classList.toggle('hidden', !currentExpiryDate || isNaN(currentExpiryDate.getTime()));
+        
+        const statAge = document.getElementById('statAge');
+        if (regEvent && regEvent.eventDate) {
+          const years = Math.floor((Date.now() - new Date(regEvent.eventDate).getTime()) / (365.25 * 86400000));
+          statAge.textContent = years > 0 ? `${years} yr${years === 1 ? '' : 's'}` : relativeTime(regEvent.eventDate).replace(' ago', '');
+        } else {
+          statAge.textContent = '—';
+        }
+        
+        const statExpiryLabel = document.getElementById('statExpiryLabel');
+        const expiryProgressBar = document.getElementById('expiryProgressBar');
+        if (currentExpiryDate && !isNaN(currentExpiryDate.getTime())) {
+          const daysLeft = Math.round((currentExpiryDate.getTime() - Date.now()) / 86400000);
+          statExpiryLabel.textContent = daysLeft >= 0 ? `${daysLeft}d left` : 'Expired';
+          const pct = Math.max(4, Math.min(100, (daysLeft / 365) * 100));
+          expiryProgressBar.style.width = `${pct}%`;
+          expiryProgressBar.className = `h-full rounded-full transition-all duration-500 ${
+            daysLeft < 30 ? 'bg-rose-500' : daysLeft < 90 ? 'bg-amber-500' : 'bg-emerald-500'
+          }`;
+        } else {
+          statExpiryLabel.textContent = '—';
+          expiryProgressBar.style.width = '0%';
+        }
+        
+        // Timeline
+        const eventsTimeline = document.getElementById('eventsTimeline');
+        if (events.length) {
+          eventsTimeline.innerHTML = events.map((ev) => {
+            const label = (ev.eventAction || 'event').replace(/\b\w/g, (c) => c.toUpperCase());
+            const rel = relativeTime(ev.eventDate);
+            const utc = formatUTC(ev.eventDate);
+            return `
+              <div class="flex items-start gap-3 pb-3.5 border-b border-slate-100 dark:border-slate-800/80 last:border-0 last:pb-0">
+                <div class="w-2.5 h-2.5 rounded-full bg-brand-500 mt-1.5 shrink-0 ring-4 ring-brand-50 dark:ring-brand-950/60"></div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center justify-between gap-1">
+                    <span class="font-semibold text-sm text-slate-900 dark:text-white">${escapeHtml(label)}</span>
+                    ${rel ? `<span class="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(rel)}</span>` : ''}
+                  </div>
+                  <div class="font-mono text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(utc)}</div>
+                </div>
+              </div>`;
+          }).join('');
+        } else {
+          eventsTimeline.innerHTML = '<p class="text-sm text-slate-500 dark:text-slate-400">No registry events returned.</p>';
+        }
+        
+        // Registrar
+        const entities = Array.isArray(data.entities) ? data.entities : [];
+        const registrar = entities.find((e) => Array.isArray(e.roles) && e.roles.includes('registrar'));
+        const registrarDetails = document.getElementById('registrarDetails');
+        if (registrar) {
+          const regName = getVcardField(registrar.vcardArray, 'fn') || 'Unknown Registrar';
+          const ianaIdObj = Array.isArray(registrar.publicIds)
+            ? registrar.publicIds.find((p) => (p.type || '').toLowerCase().includes('iana'))
+            : null;
+          const ianaId = ianaIdObj ? ianaIdObj.identifier : (registrar.handle || '—');
+          const subEntities = Array.isArray(registrar.entities) ? registrar.entities : [];
+          const abuseEntity = subEntities.find((e) => Array.isArray(e.roles) && e.roles.includes('abuse'));
+          const abuseEmail = abuseEntity ? getVcardField(abuseEntity.vcardArray, 'email') : '';
+          const abuseTel = (abuseEntity ? getVcardField(abuseEntity.vcardArray, 'tel') : '').replace(/^tel:/i, '');
+          const rdapLink = Array.isArray(data.links) ? data.links.find((l) => l.rel === 'self' || l.rel === 'related') : null;
+          
+          registrarDetails.innerHTML = `
+            <div class="flex flex-col gap-0.5 pb-3 border-b border-slate-100 dark:border-slate-800/80">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Registrar Name</span>
+              <span class="font-semibold text-slate-900 dark:text-white">${escapeHtml(regName)}</span>
+            </div>
+            <div class="flex flex-col gap-0.5 pb-3 border-b border-slate-100 dark:border-slate-800/80">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">IANA Registrar ID</span>
+              <span class="font-mono font-medium text-slate-800 dark:text-slate-200">${escapeHtml(ianaId)}</span>
+            </div>
+            <div class="flex flex-col gap-0.5 pb-3 border-b border-slate-100 dark:border-slate-800/80">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Abuse Email</span>
+              ${abuseEmail ? `<a href="mailto:${escapeHtml(abuseEmail)}" class="font-mono text-brand-600 dark:text-brand-400 hover:underline break-all">${escapeHtml(abuseEmail)}</a>` : '<span class="text-slate-400">Not listed</span>'}
+            </div>
+            <div class="flex flex-col gap-0.5 ${rdapLink ? 'pb-3 border-b border-slate-100 dark:border-slate-800/80' : ''}">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Abuse Phone</span>
+              <span class="font-mono text-slate-800 dark:text-slate-200">${escapeHtml(abuseTel || 'Not listed')}</span>
+            </div>
+            ${rdapLink ? `
+            <div class="flex flex-col gap-0.5">
+              <span class="text-xs font-medium text-slate-500 dark:text-slate-400">RDAP Endpoint</span>
+              <a href="${escapeHtml(rdapLink.href)}" target="_blank" rel="noopener noreferrer" class="font-mono text-xs text-brand-600 dark:text-brand-400 hover:underline break-all">${escapeHtml(rdapLink.href)}</a>
+            </div>` : ''}
+          `;
+        } else {
+          registrarDetails.innerHTML = '<p class="text-sm text-slate-500 dark:text-slate-400">No registrar details provided.</p>';
+        }
+        
+        // Nameservers
+        const nameservers = Array.isArray(data.nameservers) ? data.nameservers : [];
+        document.getElementById('nsCount').textContent = nameservers.length;
+        const nsListEl = document.getElementById('nameserversList');
+        nsListEl.innerHTML = '';
+        if (nameservers.length) {
+          nameservers.forEach((ns) => {
+            const nsName = (ns.ldhName || '').toLowerCase();
+            const v4 = ns.ipAddresses && Array.isArray(ns.ipAddresses.v4) ? ns.ipAddresses.v4 : [];
+            const v6 = ns.ipAddresses && Array.isArray(ns.ipAddresses.v6) ? ns.ipAddresses.v6 : [];
+            const glue = [...v4, ...v6];
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60';
+            row.innerHTML = `
+              <div class="min-w-0">
+                <div class="font-mono text-sm font-medium text-slate-900 dark:text-white break-all">${escapeHtml(nsName)}</div>
+                ${glue.length ? `<div class="font-mono text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 break-all">${escapeHtml(glue.join(', '))}</div>` : ''}
+              </div>
+              <button type="button" class="copy-ns-btn shrink-0 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-brand-600 dark:hover:text-brand-400 transition-colors cursor-pointer">Copy</button>
+            `;
+            row.querySelector('.copy-ns-btn').addEventListener('click', () => copyText(nsName, `Copied ${nsName}`));
+            nsListEl.appendChild(row);
+          });
+        } else {
+          nsListEl.innerHTML = '<p class="text-sm text-slate-500 dark:text-slate-400">No nameservers listed.</p>';
+        }
+        
+        // EPP Status Codes
+        const statuses = Array.isArray(data.status) ? data.status : [];
+        const statusListEl = document.getElementById('statusList');
+        if (statuses.length) {
+          statusListEl.innerHTML = statuses.map((st) => {
+            const key = st.toLowerCase().trim();
+            const desc = EPP_DESCRIPTIONS[key] || 'Standard EPP registry status code.';
+            const isWarn = key.includes('hold') || key.includes('delete') || key.includes('redemption');
+            const badgeCls = isWarn
+              ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+              : 'bg-brand-50 text-brand-700 border-brand-200/80 dark:bg-brand-950/60 dark:text-brand-300 dark:border-brand-800/70';
+            return `
+              <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-semibold border ${badgeCls}">${escapeHtml(st)}</span>
+                <p class="text-xs text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">${escapeHtml(desc)}</p>
+              </div>`;
+          }).join('');
+        } else {
+          statusListEl.innerHTML = '<p class="text-sm text-slate-500 dark:text-slate-400">No status codes reported.</p>';
+        }
+        
+        // Redacted
+        const redacted = Array.isArray(data.redacted) ? data.redacted : [];
+        const redactedCard = document.getElementById('redactedCard');
+        if (redacted.length) {
+          redactedCard.classList.remove('hidden');
+          document.getElementById('redactedSummary').textContent = `This RDAP response indicates ${redacted.length} field${redacted.length === 1 ? ' is' : 's are'} redacted for privacy/GDPR compliance.`;
+          document.getElementById('redactedChips').innerHTML = redacted.map((r) => {
+            const name = (r.name && (r.name.type || r.name.description)) || 'Redacted field';
+            return `<span class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300">${escapeHtml(name)}</span>`;
+          }).join('');
+        } else {
+          redactedCard.classList.add('hidden');
+        }
+        
+        // Raw JSON
+        document.getElementById('rawJsonOutput').innerHTML = highlightJson(data);
+        
+        // Notes
+        const notesEl = document.getElementById('domainNotes');
+        try { notesEl.value = localStorage.getItem(STORAGE_KEYS.notesPrefix + displayName) || ''; } catch (e) { notesEl.value = ''; }
+        
+        // Update crt.sh external fallback link
+        document.getElementById('sslOpenExternal').href = `https://crt.sh/?q=%25.${encodeURIComponent(domain)}`;
+      }
+      
+      // --- DNS-over-HTTPS Helper (Google with Cloudflare Fallback) ---
+      async function queryDoH(name, type) {
+        // 1. Google Public DNS JSON API
+        try {
+          const res = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(name)}&type=${encodeURIComponent(type)}`);
+          if (res.ok) {
+            const json = await res.json();
+            return { provider: 'Google DoH', answers: Array.isArray(json.Answer) ? json.Answer : [] };
+          }
+        } catch (e) {}
+        
+        // 2. Cloudflare DoH Fallback
+        const res2 = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${encodeURIComponent(type)}`, {
+          headers: { Accept: 'application/dns-json' }
+        });
+        if (!res2.ok) throw new Error(`DoH HTTP ${res2.status}`);
+        const json2 = await res2.json();
+        return { provider: 'Cloudflare DoH', answers: Array.isArray(json2.Answer) ? json2.Answer : [] };
+      }
+      
+      function stripQuotes(txt) {
+        return String(txt || '').replace(/^"+|"+$/g, '').replace(/"\s+"/g, '');
+      }
+      
+      function detectMxProvider(host) {
+        const h = host.toLowerCase();
+        if (h.includes('google') || h.includes('aspmx')) return { name: 'Google Workspace', cls: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800' };
+        if (h.includes('outlook') || h.includes('protection.outlook.com')) return { name: 'Microsoft 365', cls: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800' };
+        if (h.includes('protonmail') || h.includes('proton.me')) return { name: 'Proton Mail', cls: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800' };
+        if (h.includes('cloudflare.net')) return { name: 'Cloudflare Email', cls: 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800' };
+        if (h.includes('zoho')) return { name: 'Zoho Mail', cls: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800' };
+        if (h.includes('messagingengine') || h.includes('fastmail')) return { name: 'Fastmail', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800' };
+        if (h.includes('mimecast')) return { name: 'Mimecast', cls: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700' };
+        if (h.includes('pphosted') || h.includes('proofpoint')) return { name: 'Proofpoint', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800' };
+        return { name: 'Custom / Other', cls: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700' };
+      }
+      
+      // --- Render Email Security Audit ---
+      function renderEmailAudit(payload) {
+        document.getElementById('emailLoading').classList.add('hidden');
+        document.getElementById('emailError').classList.add('hidden');
+        document.getElementById('emailContent').classList.remove('hidden');
+        
+        const { mx, txt, dmarc, source } = payload;
+        document.getElementById('emailSourceTag').textContent = `via ${source}`;
+        
+        // Parse SPF
+        const spfRaw = txt.map(stripQuotes).find((t) => /^v=spf1\b/i.test(t.trim())) || '';
+        const spfMechanisms = spfRaw ? spfRaw.trim().split(/\s+/).slice(1) : [];
+        const spfAll = spfMechanisms.find((m) => /^[+\-~?]all$/i.test(m)) || '';
+        let spfVerdict = { label: 'Missing', score: 0, cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800', note: 'No v=spf1 record found. Attackers can easily spoof mail from this domain.' };
+        if (spfRaw) {
+          if (spfAll === '-all') {
+            spfVerdict = { label: 'Hardfail (-all)', score: 45, cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800', note: 'Strict enforcement: unauthorized senders are rejected.' };
+          } else if (spfAll === '~all') {
+            spfVerdict = { label: 'Softfail (~all)', score: 35, cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800', note: 'Unauthorized senders are accepted but marked suspicious. Consider upgrading to -all.' };
+          } else if (spfAll === '?all') {
+            spfVerdict = { label: 'Neutral (?all)', score: 15, cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800', note: 'Neutral policy offers minimal spoofing protection.' };
+          } else if (spfAll === '+all') {
+            spfVerdict = { label: 'Pass (+all)', score: 0, cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800', note: 'Dangerous: +all authorizes any IP on the internet to send email as this domain!' };
+          } else {
+            spfVerdict = { label: 'Present (no all)', score: 20, cls: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800', note: 'SPF record found, but missing an explicit ending mechanism (-all or ~all).' };
+          }
+        }
+        
+        const spfBadge = document.getElementById('spfVerdictBadge');
+        spfBadge.className = `px-2.5 py-0.5 rounded-full text-xs font-semibold border ${spfVerdict.cls}`;
+        spfBadge.textContent = spfVerdict.label;
+        
+        const spfBody = document.getElementById('spfBody');
+        if (spfRaw) {
+          const pills = spfMechanisms.map((m) => {
+            const isAll = /^[+\-~?]all$/i.test(m);
+            const cls = isAll
+              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-bold'
+              : m.startsWith('include:')
+                ? 'bg-brand-50 text-brand-700 border border-brand-200/80 dark:bg-brand-950/60 dark:text-brand-300 dark:border-brand-800'
+                : 'bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
+            return `<span class="px-2 py-0.5 rounded-md font-mono text-[11px] ${cls}">${escapeHtml(m)}</span>`;
+          }).join('');
+          spfBody.innerHTML = `
+            <p class="text-slate-600 dark:text-slate-400 text-xs leading-relaxed">${escapeHtml(spfVerdict.note)}</p>
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 font-mono text-xs break-all text-slate-800 dark:text-slate-200">${escapeHtml(spfRaw)}</div>
+            <div class="flex flex-wrap gap-1.5 pt-1">${pills}</div>
+          `;
+        } else {
+          spfBody.innerHTML = `
+            <p class="text-slate-600 dark:text-slate-400 text-xs leading-relaxed">${escapeHtml(spfVerdict.note)}</p>
+            <div class="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-800/50 text-xs text-rose-800 dark:text-rose-300">
+              <strong>Remediation:</strong> Add a TXT record at the root domain such as <code class="font-mono">v=spf1 -all</code> (if not sending mail) or include your authorized mail provider.
+            </div>
+          `;
+        }
+        
+        // Parse DMARC
+        const dmarcRaw = dmarc.map(stripQuotes).find((t) => /^v=DMARC1\b/i.test(t.trim())) || '';
+        const dmarcTags = {};
+        if (dmarcRaw) {
+          dmarcRaw.split(';').forEach((part) => {
+            const idx = part.indexOf('=');
+            if (idx > -1) {
+              const k = part.slice(0, idx).trim().toLowerCase();
+              const v = part.slice(idx + 1).trim();
+              if (k) dmarcTags[k] = v;
+            }
+          });
+        }
+        const p = (dmarcTags.p || '').toLowerCase();
+        let dmarcVerdict = { label: 'Missing', score: 0, cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800', note: 'No _dmarc TXT record found. Receiving servers have no policy to handle spoofed emails.' };
+        if (dmarcRaw) {
+          if (p === 'reject') {
+            dmarcVerdict = { label: 'p=reject', score: 55, cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800', note: 'Strongest policy: unauthenticated emails failing DMARC are rejected outright.' };
+          } else if (p === 'quarantine') {
+            dmarcVerdict = { label: 'p=quarantine', score: 40, cls: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800', note: 'Good protection: suspicious emails are routed to spam/quarantine. Consider moving to p=reject.' };
+          } else if (p === 'none') {
+            dmarcVerdict = { label: 'p=none (Monitor)', score: 15, cls: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800', note: 'Monitoring only: no enforcement is applied. Review rua reports, then upgrade to quarantine or reject.' };
+          }
+        }
+        
+        const dmarcBadge = document.getElementById('dmarcVerdictBadge');
+        dmarcBadge.className = `px-2.5 py-0.5 rounded-full text-xs font-semibold border ${dmarcVerdict.cls}`;
+        dmarcBadge.textContent = dmarcVerdict.label;
+        
+        const dmarcBody = document.getElementById('dmarcBody');
+        if (dmarcRaw) {
+          const kv = [
+            ['Policy (p)', dmarcTags.p || '—'],
+            ['Subdomain (sp)', dmarcTags.sp || 'inherits p'],
+            ['Percent (pct)', dmarcTags.pct ? `${dmarcTags.pct}%` : '100%'],
+            ['Alignment', `DKIM: ${dmarcTags.adkim || 'r'} / SPF: ${dmarcTags.aspf || 'r'}`],
+            ['Reports (rua)', dmarcTags.rua || 'Not configured'],
+            ['Forensic (ruf)', dmarcTags.ruf || 'Not configured']
+          ];
+          dmarcBody.innerHTML = `
+            <p class="text-slate-600 dark:text-slate-400 text-xs leading-relaxed">${escapeHtml(dmarcVerdict.note)}</p>
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 font-mono text-xs break-all text-slate-800 dark:text-slate-200">${escapeHtml(dmarcRaw)}</div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              ${kv.map(([k, v]) => `
+                <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+                  <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">${escapeHtml(k)}</div>
+                  <div class="font-mono text-xs text-slate-800 dark:text-slate-200 break-all mt-0.5">${escapeHtml(v)}</div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        } else {
+          dmarcBody.innerHTML = `
+            <p class="text-slate-600 dark:text-slate-400 text-xs leading-relaxed">${escapeHtml(dmarcVerdict.note)}</p>
+            <div class="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-800/50 text-xs text-rose-800 dark:text-rose-300">
+              <strong>Remediation:</strong> Publish a TXT record at <code class="font-mono">_dmarc.${escapeHtml(currentDomain)}</code> starting with <code class="font-mono">v=DMARC1; p=none; rua=mailto:dmarc@${escapeHtml(currentDomain)}</code>.
+            </div>
+          `;
+        }
+        
+        // Overall Score
+        const totalScore = Math.min(100, spfVerdict.score + dmarcVerdict.score);
+        let grade = 'Weak', gradeColor = 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300', badgeCls = 'bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800';
+        if (totalScore >= 85) {
+          grade = 'Strong';
+          gradeColor = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300';
+          badgeCls = 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800';
+        } else if (totalScore >= 50) {
+          grade = 'Moderate';
+          gradeColor = 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300';
+          badgeCls = 'bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
+        }
+        
+        const scoreCircle = document.getElementById('emailScoreCircle');
+        scoreCircle.className = `w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-extrabold shrink-0 ${gradeColor}`;
+        scoreCircle.textContent = totalScore;
+        
+        const gradeBadge = document.getElementById('emailGradeBadge');
+        gradeBadge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide ${badgeCls}`;
+        gradeBadge.textContent = grade;
+        
+        const emailTabBadge = document.getElementById('emailTabBadge');
+        emailTabBadge.classList.remove('hidden');
+        emailTabBadge.className = `text-[10px] font-bold px-1.5 py-0.5 rounded-full ${gradeColor}`;
+        emailTabBadge.textContent = grade;
+        
+        document.getElementById('emailGradeSummary').textContent =
+          grade === 'Strong' ? 'Excellent spoofing protection with enforced SPF and DMARC policies.'
+          : grade === 'Moderate' ? 'Basic email authentication is active, but stricter enforcement is recommended.'
+          : 'Significant email spoofing risk — SPF and/or DMARC are missing or overly permissive.';
+          
+        // MX Table
+        document.getElementById('mxCountBadge').textContent = mx.length;
+        const mxContainer = document.getElementById('mxTableContainer');
+        if (mx.length) {
+          const sorted = [...mx].sort((a, b) => a.priority - b.priority);
+          mxContainer.innerHTML = `
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <th class="py-3 px-5">Priority</th>
+                  <th class="py-3 px-4">Mail Server (Exchange)</th>
+                  <th class="py-3 px-5">Detected Provider</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                ${sorted.map((r) => {
+                  const prov = detectMxProvider(r.host);
+                  return `
+                    <tr>
+                      <td class="py-3 px-5 font-mono font-semibold text-slate-700 dark:text-slate-300">${r.priority}</td>
+                      <td class="py-3 px-4 font-mono text-xs sm:text-sm text-slate-900 dark:text-white break-all">${escapeHtml(r.host.replace(/\.$/, ''))}</td>
+                      <td class="py-3 px-5"><span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${prov.cls}">${escapeHtml(prov.name)}</span></td>
+                    </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          `;
+        } else {
+          mxContainer.innerHTML = '<div class="p-6 text-sm text-slate-500 dark:text-slate-400">No MX records found — this domain may not receive email.</div>';
+        }
+        
+        // Raw TXT List
+        document.getElementById('txtCountBadge').textContent = txt.length;
+        const rawTxtList = document.getElementById('rawTxtList');
+        rawTxtList.innerHTML = '';
+        if (txt.length) {
+          txt.forEach((raw) => {
+            const cleaned = stripQuotes(raw);
+            const row = document.createElement('div');
+            row.className = 'flex items-start justify-between gap-3 px-5 py-3.5 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors';
+            row.innerHTML = `
+              <code class="font-mono text-xs text-slate-800 dark:text-slate-200 break-all leading-relaxed">${escapeHtml(cleaned)}</code>
+              <button type="button" class="copy-txt-btn shrink-0 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer">Copy</button>
+            `;
+            row.querySelector('.copy-txt-btn').addEventListener('click', () => copyText(cleaned, 'Copied TXT record'));
+            rawTxtList.appendChild(row);
+          });
+        } else {
+          rawTxtList.innerHTML = '<div class="p-6 text-sm text-slate-500 dark:text-slate-400">No root TXT records returned.</div>';
+        }
+      }
+      
+      async function loadEmailAudit(force = false) {
+        if (!currentDomain) return;
+        if (!force && emailLoadedFor === currentDomain) return;
+        
+        document.getElementById('emailLoading').classList.remove('hidden');
+        document.getElementById('emailError').classList.add('hidden');
+        document.getElementById('emailContent').classList.add('hidden');
+        
+        try {
+          const [mxRes, txtRes, dmarcRes] = await Promise.all([
+            queryDoH(currentDomain, 'MX'),
+            queryDoH(currentDomain, 'TXT'),
+            queryDoH(`_dmarc.${currentDomain}`, 'TXT')
+          ]);
+          
+          const mx = mxRes.answers
+            .filter((a) => a.type === 15)
+            .map((a) => {
+              const parts = String(a.data || '').trim().split(/\s+/);
+              return { priority: parseInt(parts[0], 10) || 0, host: parts.slice(1).join(' ') };
+            });
+            
+          const txt = txtRes.answers.filter((a) => a.type === 16).map((a) => a.data);
+          const dmarc = dmarcRes.answers.filter((a) => a.type === 16).map((a) => a.data);
+          
+          emailLoadedFor = currentDomain;
+          renderEmailAudit({ mx, txt, dmarc, source: mxRes.provider });
+        } catch (err) {
+          document.getElementById('emailLoading').classList.add('hidden');
+          document.getElementById('emailErrorMsg').textContent = `Lookup error: ${err.message}. You can retry or load a sample email security report.`;
+          document.getElementById('emailError').classList.remove('hidden');
+        }
+      }
+      
+      // --- Subdomain & SSL Certificate History (crt.sh with 12s AbortController) ---
+      function renderSubdomainChips(filter = '') {
+        const container = document.getElementById('subdomainChips');
+        const q = filter.trim().toLowerCase();
+        const items = q ? discoveredSubdomains.filter((s) => s.includes(q)) : discoveredSubdomains;
+        
+        if (!items.length) {
+          container.innerHTML = `<span class="text-xs text-slate-400">No subdomains match "${escapeHtml(filter)}".</span>`;
+          return;
+        }
+        container.innerHTML = '';
+        items.slice(0, 300).forEach((sub) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-400 dark:hover:border-brand-600 font-mono text-xs text-slate-800 dark:text-slate-200 transition-colors cursor-pointer';
+          chip.textContent = sub;
+          chip.title = 'Click to copy';
+          chip.addEventListener('click', () => copyText(sub, `Copied ${sub}`));
+          container.appendChild(chip);
+        });
+      }
+      
+      function renderSslHistory(certs) {
+        document.getElementById('sslLoading').classList.add('hidden');
+        document.getElementById('sslError').classList.add('hidden');
+        document.getElementById('sslContent').classList.remove('hidden');
+        
+        const now = Date.now();
+        const subSet = new Set();
+        const caCounts = {};
+        let activeCount = 0;
+        
+        certs.forEach((c) => {
+          const names = `${c.common_name || ''}\n${c.name_value || ''}`.split(/\r?\n/);
+          names.forEach((n) => {
+            const cleaned = n.trim().toLowerCase();
+            if (cleaned && cleaned.includes('.')) subSet.add(cleaned);
+          });
+          
+          const exp = new Date(c.not_after).getTime();
+          if (!isNaN(exp) && exp > now) activeCount++;
+          
+          const issuer = String(c.issuer_name || 'Unknown CA');
+          const orgMatch = issuer.match(/O=([^,]+)/i);
+          const caName = orgMatch ? orgMatch[1].trim() : issuer.split(',')[0];
+          caCounts[caName] = (caCounts[caName] || 0) + 1;
+        });
+        
+        discoveredSubdomains = Array.from(subSet).sort();
+        const topCAEntry = Object.entries(caCounts).sort((a, b) => b[1] - a[1])[0];
+        
+        document.getElementById('sslTotalCerts').textContent = certs.length.toLocaleString();
+        document.getElementById('sslUniqueSubs').textContent = discoveredSubdomains.length.toLocaleString();
+        document.getElementById('sslActiveCerts').textContent = activeCount.toLocaleString();
+        const topCAEl = document.getElementById('sslTopCA');
+        topCAEl.textContent = topCAEntry ? topCAEntry[0] : '—';
+        topCAEl.title = topCAEntry ? `${topCAEntry[0]} (${topCAEntry[1]} certs)` : '';
+        
+        const tabBadge = document.getElementById('sslTabBadge');
+        tabBadge.classList.remove('hidden');
+        tabBadge.textContent = discoveredSubdomains.length;
+        
+        document.getElementById('subdomainSearch').value = '';
+        renderSubdomainChips('');
+        
+        // Certs table (show latest 40)
+        const recent = [...certs]
+          .sort((a, b) => new Date(b.not_before || 0).getTime() - new Date(a.not_before || 0).getTime())
+          .slice(0, 40);
+          
+        document.getElementById('sslTableShowing').textContent = `Showing latest ${recent.length} of ${certs.length}`;
+        const tbody = document.getElementById('sslCertsTableBody');
+        tbody.innerHTML = recent.map((c) => {
+          const exp = new Date(c.not_after).getTime();
+          const isValid = !isNaN(exp) && exp > now;
+          const issuer = String(c.issuer_name || 'Unknown');
+          const cnMatch = issuer.match(/CN=([^,]+)/i);
+          const issuerShort = cnMatch ? cnMatch[1].trim() : issuer.slice(0, 36);
+          return `
+            <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
+              <td class="py-3 px-4 sm:px-5 font-mono text-xs text-slate-900 dark:text-white break-all">${escapeHtml(c.common_name || '—')}</td>
+              <td class="py-3 px-4 text-xs text-slate-600 dark:text-slate-300">${escapeHtml(issuerShort)}</td>
+              <td class="py-3 px-4 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">${escapeHtml(formatShortDate(c.not_before))}</td>
+              <td class="py-3 px-4 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">${escapeHtml(formatShortDate(c.not_after))}</td>
+              <td class="py-3 px-4 sm:px-5 whitespace-nowrap">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                  isValid
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                }">${isValid ? 'Active' : 'Expired'}</span>
+              </td>
+            </tr>`;
+        }).join('');
+      }
+      
+      async function loadSslHistory(force = false) {
+        if (!currentDomain) return;
+        if (!force && sslLoadedFor === currentDomain) return;
+        
+        document.getElementById('sslLoading').classList.remove('hidden');
+        document.getElementById('sslError').classList.add('hidden');
+        document.getElementById('sslContent').classList.add('hidden');
+        
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 12000);
+        
+        try {
+          const res = await fetch(`https://crt.sh/?q=%25.${encodeURIComponent(currentDomain)}&output=json`, {
+            signal: controller.signal
+          });
+          clearTimeout(timer);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (!Array.isArray(data)) throw new Error('Unexpected response format');
+          sslLoadedFor = currentDomain;
+          renderSslHistory(data);
+        } catch (err) {
+          clearTimeout(timer);
+          document.getElementById('sslLoading').classList.add('hidden');
+          const reason = err.name === 'AbortError'
+            ? 'The request timed out after 12 seconds.'
+            : `Failed to fetch CT logs (${err.message}).`;
+          document.getElementById('sslErrorMsg').textContent = `${reason} You can open crt.sh directly, retry, or load sample data.`;
+          document.getElementById('sslError').classList.remove('hidden');
+        }
+      }
+      
+      // --- Primary RDAP Lookup ---
+      function setLoading(loading) {
+        lookupBtn.disabled = loading;
+        if (loading) {
+          lookupSpinner.classList.remove('hidden');
+          lookupBtnText.textContent = 'Looking up...';
+          errorBanner.classList.add('hidden');
+          resultsSection.classList.add('hidden');
+          emptyState.classList.add('hidden');
+          loadingSkeleton.classList.remove('hidden');
+        } else {
+          lookupSpinner.classList.add('hidden');
+          lookupBtnText.textContent = 'Look up';
+          loadingSkeleton.classList.add('hidden');
+        }
+      }
+      
+      async function performLookup(rawInput, updateHash = true) {
+        const domain = normalizeDomain(rawInput);
+        if (!domain || !isValidDomain(domain)) {
+          showToast('Please enter a valid domain name (e.g. example.com)', 'error');
+          domainInput.focus();
+          return;
+        }
+        domainInput.value = domain;
+        updateClearBtn();
+        currentDomain = domain;
+        emailLoadedFor = '';
+        sslLoadedFor = '';
+        document.getElementById('emailTabBadge').classList.add('hidden');
+        document.getElementById('sslTabBadge').classList.add('hidden');
+        
+        if (updateHash) {
+          try { window.history.replaceState(null, '', `#${encodeURIComponent(domain)}`); } catch (e) {}
+        }
+        
+        setLoading(true);
+        let data = null;
+        let source = 'live';
+        let lastErr = null;
+        
+        // 1. Primary: rdap.org
+        try {
+          const res = await fetch(`https://rdap.org/domain/${encodeURIComponent(domain)}`, {
+            headers: { Accept: 'application/rdap+json, application/json' }
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          data = await res.json();
+          source = 'live';
+        } catch (err) {
+          lastErr = err;
+        }
+        
+        // 2. Fallback: Verisign direct for .com / .net
+        if (!data && (domain.endsWith('.com') || domain.endsWith('.net'))) {
+          const tld = domain.endsWith('.net') ? 'net' : 'com';
+          try {
+            const res = await fetch(`https://rdap.verisign.com/${tld}/v1/domain/${encodeURIComponent(domain)}`, {
+              headers: { Accept: 'application/rdap+json, application/json' }
+            });
+            if (res.ok) {
+              data = await res.json();
+              source = 'verisign';
+            }
+          } catch (err2) {
+            lastErr = err2;
+          }
+        }
+        
+        setLoading(false);
+        
+        if (data) {
+          saveRecent(domain);
+          renderResults(data, domain, source);
+          if (activeTab === 'email') loadEmailAudit(true);
+          if (activeTab === 'ssl') loadSslHistory(true);
+        } else {
+          errorTitle.textContent = `Could not fetch live RDAP record for ${domain}`;
+          errorMessage.textContent = `The lookup failed (${lastErr ? lastErr.message : 'Network or CORS restriction'}). You can retry or load a clearly labeled sample record to explore all tabs.`;
+          errorBanner.classList.remove('hidden');
+        }
+      }
+      
+      // --- Tab Switching ---
+      function switchTab(target) {
+        activeTab = target;
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          const isActive = b.getAttribute('data-tab') === target;
+          b.classList.toggle('border-brand-600', isActive);
+          b.classList.toggle('text-brand-600', isActive);
+          b.classList.toggle('dark:text-brand-400', isActive);
+          b.classList.toggle('dark:border-brand-400', isActive);
+          b.classList.toggle('border-transparent', !isActive);
+          b.classList.toggle('text-slate-500', !isActive);
+          b.classList.toggle('dark:text-slate-400', !isActive);
+        });
+        document.querySelectorAll('.tab-panel').forEach((panel) => {
+          panel.classList.toggle('hidden', panel.id !== `tab-${target}`);
+        });
+        
+        if (target === 'email' && currentDomain) loadEmailAudit();
+        if (target === 'ssl' && currentDomain) loadSslHistory();
+      }
+      
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+      });
+      
+      // --- Event Listeners ---
+      function updateClearBtn() {
+        clearInputBtn.classList.toggle('hidden', !domainInput.value);
+      }
+      
+      domainInput.addEventListener('input', updateClearBtn);
+      clearInputBtn.addEventListener('click', () => {
+        domainInput.value = '';
+        updateClearBtn();
+        domainInput.focus();
+      });
+      
+      lookupForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        performLookup(domainInput.value);
+      });
+      
+      document.querySelectorAll('.example-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const d = btn.getAttribute('data-example');
+          domainInput.value = d;
+          updateClearBtn();
+          performLookup(d);
+        });
+      });
+      
+      loadSampleBtn.addEventListener('click', () => {
+        const d = currentDomain || 'example.com';
+        saveRecent(d);
+        renderResults(createSampleRdap(d), d, 'sample');
+        showToast('Loaded sample RDAP record', 'info');
+      });
+      
+      retryBtn.addEventListener('click', () => {
+        if (currentDomain) performLookup(currentDomain);
+      });
+      
+      brandReset.addEventListener('click', (e) => {
+        e.preventDefault();
+        resultsSection.classList.add('hidden');
+        errorBanner.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        domainInput.value = '';
+        currentDomain = '';
+        updateClearBtn();
+        try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (err) {}
+      });
+      
+      document.getElementById('copyDomainBtn').addEventListener('click', () => copyText(currentDomain, `Copied ${currentDomain}`));
+      
+      document.getElementById('copyShareLinkBtn').addEventListener('click', () => {
+        if (!currentDomain) return;
+        const shareUrl = `${window.location.origin}${window.location.pathname}#${encodeURIComponent(currentDomain)}`;
+        copyText(shareUrl, 'Copied shareable link');
+      });
+      
+      // .ics Calendar Reminder Download (30 days before expiry)
+      document.getElementById('downloadIcsBtn').addEventListener('click', () => {
+        if (!currentExpiryDate || !currentDomain) return;
+        const reminderDate = new Date(currentExpiryDate.getTime() - 30 * 86400000);
+        const pad = (n) => String(n).padStart(2, '0');
+        const fmtDate = (d) => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
+        const ics = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//DomainScope//Domain Renewal Reminder//EN',
+          'BEGIN:VEVENT',
+          `UID:${currentDomain}-expiry-${fmtDate(currentExpiryDate)}@domainscope`,
+          `DTSTAMP:${fmtDate(new Date())}T000000Z`,
+          `DTSTART;VALUE=DATE:${fmtDate(reminderDate)}`,
+          `SUMMARY:Renew domain: ${currentDomain} (expires in 30 days)`,
+          `DESCRIPTION:Domain ${currentDomain} expires on ${currentExpiryDate.toISOString().split('T')[0]}. Review auto-renewal with your registrar.`,
+          'END:VEVENT',
+          'END:VCALENDAR'
+        ].join('\r\n');
+        
+        const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${currentDomain}-renewal-reminder.ics`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Downloaded .ics renewal reminder', 'success');
+      });
+      
+      document.getElementById('copyAllNsBtn').addEventListener('click', () => {
+        if (!currentData || !Array.isArray(currentData.nameservers)) return;
+        const all = currentData.nameservers.map((n) => (n.ldhName || '').toLowerCase()).filter(Boolean).join('\n');
+        copyText(all, 'Copied all nameservers');
+      });
+      
+      document.getElementById('copyJsonBtn').addEventListener('click', () => {
+        if (!currentData) return;
+        copyText(JSON.stringify(currentData, null, 2), 'Copied raw JSON');
+      });
+      
+      document.getElementById('downloadJsonBtn').addEventListener('click', () => {
+        if (!currentData) return;
+        const blob = new Blob([JSON.stringify(currentData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${currentDomain || 'domain'}-rdap.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Downloaded JSON file', 'success');
+      });
+      
+      // Email audit controls
+      document.getElementById('emailRefreshBtn').addEventListener('click', () => loadEmailAudit(true));
+      document.getElementById('emailRetryBtn').addEventListener('click', () => loadEmailAudit(true));
+      document.getElementById('emailSampleBtn').addEventListener('click', () => {
+        renderEmailAudit(createSampleEmailData(currentDomain || 'example.com'));
+        showToast('Loaded sample Email Security report', 'info');
+      });
+      
+      // SSL controls
+      document.getElementById('sslRetryBtn').addEventListener('click', () => loadSslHistory(true));
+      document.getElementById('sslSampleBtn').addEventListener('click', () => {
+        renderSslHistory(createSampleSslData(currentDomain || 'example.com'));
+        showToast('Loaded sample SSL & subdomain data', 'info');
+      });
+      document.getElementById('subdomainSearch').addEventListener('input', (e) => renderSubdomainChips(e.target.value));
+      document.getElementById('copyAllSubsBtn').addEventListener('click', () => {
+        if (!discoveredSubdomains.length) return;
+        copyText(discoveredSubdomains.join('\n'), `Copied ${discoveredSubdomains.length} subdomains`);
+      });
+      document.getElementById('exportSubsCsvBtn').addEventListener('click', () => {
+        if (!discoveredSubdomains.length) return;
+        const csv = 'subdomain\n' + discoveredSubdomains.map((s) => `"${s.replace(/"/g, '""')}"`).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${currentDomain || 'domain'}-subdomains.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Exported subdomains CSV', 'success');
+      });
+      
+      // Notes auto-save
+      let noteTimer = null;
+      const domainNotes = document.getElementById('domainNotes');
+      const noteSavedStatus = document.getElementById('noteSavedStatus');
+      domainNotes.addEventListener('input', () => {
+        if (!currentDomain) return;
+        clearTimeout(noteTimer);
+        noteTimer = setTimeout(() => {
+          try {
+            localStorage.setItem(STORAGE_KEYS.notesPrefix + currentDomain, domainNotes.value);
+            noteSavedStatus.style.opacity = '1';
+            setTimeout(() => { noteSavedStatus.style.opacity = '0'; }, 1500);
+          } catch (e) {}
+        }, 300);
+      });
+      
+      // --- Initialize & Handle Shareable URL Hash ---
+      renderRecent();
+      const initialHash = decodeURIComponent(window.location.hash.replace(/^#/, ''));
+      if (initialHash && isValidDomain(normalizeDomain(initialHash))) {
+        performLookup(initialHash, false);
+      }
+      
+      window.addEventListener('hashchange', () => {
+        const nextHash = decodeURIComponent(window.location.hash.replace(/^#/, ''));
+        if (nextHash && nextHash !== currentDomain && isValidDomain(normalizeDomain(nextHash))) {
+          performLookup(nextHash, false);
+        }
+      });
+    })();
+  </script>
+  <section class=seo>
+        DomainScope is a fast, browser-based WHOIS, RDAP, and domain security lookup tool designed for developers,
+        security analysts, and site owners who need instant registration intelligence without backend proxies or
+        API keys. Look up live RDAP domain records—including registrar details, registry events, nameservers,
+        EPP statuses, and privacy redactions—alongside client-side Email Security Audits (MX provider detection,
+        SPF parsing, and DMARC policy grading) and Certificate Transparency subdomain and SSL history. With light
+        mode by default, a persisted dark theme toggle, shareable URL hashes, .ics expiry reminders, and raw JSON
+        export, it streamlines every stage of domain reconnaissance.
+  </section>
+</body>
+</html>
