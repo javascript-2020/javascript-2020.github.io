@@ -74,7 +74,7 @@ Because it concatenates `localHandlers.read_file` into a string, JavaScript coer
 
 ## 3. Streaming & Reassembly (`streamTurn`)
 
-When `stream: true` is enabled on `/v1/chat/completions`, the server returns a stream of Server-Sent Events (`text/event-stream`). Each line looks like `data: { ...json... }`, terminated by `data: [DONE]`.
+When `stream: true` is enabled on `/v1/chat/completions`, the server returns a stream, each line looks like `data: { ...json... }`, terminated by `data: [DONE]`.
 
 ### Request Payload
 ```js
