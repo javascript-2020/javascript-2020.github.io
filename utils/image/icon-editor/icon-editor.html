@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pixel &amp; Icon Studio</title>
+  
+  
+        <meta name="description" content="Light-mode-by-default browser icon editor: import icons, zoom in for pixel-level edits, use tolerance flood fill, apply rounded corners, preview sizes, and export." />
+        
+            <base href='https://ext-code.com/utils/misc/icon-editor/icon-editor.html'>
+            <link rel=canonical href='https://ext-code.com/utils/misc/icon-editor/icon-editor.html'>
+            
+            
+            
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Checkerboard transparency pattern for previews and canvas backdrop */
+    .checkerboard {
+      background-image:
+        linear-gradient(45deg, rgba(148, 163, 184, 0.22) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(148, 163, 184, 0.22) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.22) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.22) 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+    .checkerboard-sm {
+      background-image:
+        linear-gradient(45deg, rgba(148, 163, 184, 0.24) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(148, 163, 184, 0.24) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.24) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.24) 75%);
+      background-size: 8px 8px;
+      background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+    }
+    /* Crisp pixel rendering for preview canvases */
+    .pixelated {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    /* Subtle custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+  </style>
+  
+  
+    <style>
+    
+    
+  .seo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    
+    
+    </style>
+    
+    
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-indigo-500/20 selection:text-indigo-700 dark:selection:text-indigo-300 overflow-x-hidden">
+  <!-- App Shell -->
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 h-14 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <circle cx="17.5" cy="17.5" r="3.5" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight truncate">Pixel &amp; Icon Studio</h1>
+          <p class="hidden md:block text-[11px] text-slate-500 dark:text-slate-400 leading-none">Zoom, fill, style &amp; export crisp icons</p>
+        </div>
+      </div>
+      
+      <!-- Center Grid & History Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <label class="sr-only" for="gridSizeSelect">Grid Size</label>
+        <select id="gridSizeSelect" class="h-8 px-2.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="16">16 × 16</option>
+          <option value="24">24 × 24</option>
+          <option value="32" selected>32 × 32</option>
+          <option value="48">48 × 48</option>
+          <option value="64">64 × 64</option>
+        </select>
+        
+        <div class="h-5 w-px bg-slate-200 dark:bg-slate-800 mx-0.5"></div>
+        
+        <button id="undoBtn" type="button" title="Undo (Ctrl/Cmd+Z)" class="h-8 px-2.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1 transition" disabled>
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+          <span class="hidden sm:inline">Undo</span>
+        </button>
+        <button id="redoBtn" type="button" title="Redo (Ctrl/Cmd+Y)" class="h-8 px-2.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1 transition" disabled>
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></svg>
+          <span class="hidden sm:inline">Redo</span>
+        </button>
+      </div>
+      
+      <!-- Right Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <input id="fileInput" type="file" accept=".png,.jpg,.jpeg,.webp,.svg,image/*" class="hidden" />
+        <button id="importBtn" type="button" class="h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>Import</span>
+        </button>
+        
+        <button id="exportBtn" type="button" class="h-8 px-3 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm flex items-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Export</span>
+        </button>
+        
+        <button id="themeToggle" type="button" title="Toggle Dark Mode" aria-label="Toggle Dark Mode" class="h-8 w-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center transition">
+          <!-- Sun (shown in dark) -->
+          <svg id="sunIcon" class="w-4 h-4 hidden dark:block text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <!-- Moon (shown in light) -->
+          <svg id="moonIcon" class="w-4 h-4 block dark:hidden text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+      </div>
+    </header>
+    
+    <!-- Main 3-Column Workspace -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)_300px] gap-0 min-h-0">
+      <!-- Left Sidebar: Tools & Palette -->
+      <aside class="bg-white dark:bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 p-3.5 flex flex-col gap-4 overflow-y-auto">
+        <!-- Tools -->
+        <section>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Tools</h2>
+            <span id="activeToolLabel" class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">Pencil</span>
+          </div>
+          <div class="grid grid-cols-4 lg:grid-cols-2 gap-1.5" id="toolGrid">
+            <button data-tool="pencil" class="tool-btn active flex items-center justify-center lg:justify-start gap-2 px-2.5 py-2 rounded-lg text-xs font-medium border transition" title="Pencil (P)">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+              <span class="hidden lg:inline">Pencil</span>
+            </button>
+            <button data-tool="eraser" class="tool-btn flex items-center justify-center lg:justify-start gap-2 px-2.5 py-2 rounded-lg text-xs font-medium border transition" title="Eraser (E)">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+              <span class="hidden lg:inline">Eraser</span>
+            </button>
+            <button data-tool="fill" class="tool-btn flex items-center justify-center lg:justify-start gap-2 px-2.5 py-2 rounded-lg text-xs font-medium border transition" title="Flood Fill (G)">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 2-3.5 2-3.5s2 1.9 2 3.5Z"/></svg>
+              <span class="hidden lg:inline">Fill</span>
+            </button>
+            <button data-tool="eyedropper" class="tool-btn flex items-center justify-center lg:justify-start gap-2 px-2.5 py-2 rounded-lg text-xs font-medium border transition" title="Eyedropper (I)">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg>
+              <span class="hidden lg:inline">Picker</span>
+            </button>
+            <button data-tool="line" class="tool-btn flex items-center justify-center lg:justify-start gap-2 px-2.5 py-2 rounded-lg text-xs font-medium border transition" title="Line (L)">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="19" x2="19" y2="5"/></svg>
+              <span class="hidden lg:inline">Line</span>
+            </button>
+            <button data-tool="rect" class="tool-btn flex items-center justify-center lg:justify-start gap-2 px-2.5 py-2 rounded-lg text-xs font-medium border transition" title="Rectangle (R)">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/></svg>
+              <span class="hidden lg:inline">Rect</span>
+            </button>
+            <button data-tool="ellipse" class="tool-btn flex items-center justify-center lg:justify-start gap-2 px-2.5 py-2 rounded-lg text-xs font-medium border transition" title="Ellipse (O)">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="9" ry="6"/></svg>
+              <span class="hidden lg:inline">Ellipse</span>
+            </button>
+            <button data-tool="pan" class="tool-btn flex items-center justify-center lg:justify-start gap-2 px-2.5 py-2 rounded-lg text-xs font-medium border transition" title="Pan (Space / Middle-Click)">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+              <span class="hidden lg:inline">Pan</span>
+            </button>
+          </div>
+        </section>
+        
+        <!-- Tool Options (Flood Fill Tolerance, Contiguous, Shape Fill) -->
+        <section id="toolOptions" class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 p-3 space-y-3">
+          <div id="fillOptions" class="space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-slate-600 dark:text-slate-300">Fill Tolerance</span>
+              <span id="toleranceValue" class="font-mono text-[11px] text-slate-500">12</span>
+            </div>
+            <input id="toleranceSlider" type="range" min="0" max="128" value="12" class="w-full accent-indigo-600 cursor-pointer" />
+            <label class="flex items-center justify-between text-xs cursor-pointer">
+              <span class="text-slate-600 dark:text-slate-300">Contiguous fill</span>
+              <input id="contiguousToggle" type="checkbox" checked class="rounded accent-indigo-600 w-4 h-4" />
+            </label>
+          </div>
+          <div id="shapeOptions" class="hidden pt-2 border-t border-slate-200 dark:border-slate-700">
+            <label class="flex items-center justify-between text-xs cursor-pointer">
+              <span class="text-slate-600 dark:text-slate-300">Fill shapes</span>
+              <input id="shapeFillToggle" type="checkbox" class="rounded accent-indigo-600 w-4 h-4" />
+            </label>
+          </div>
+        </section>
+        
+        <!-- Color & Palette -->
+        <section class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Color</h2>
+            <button id="swapColorsBtn" type="button" class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline">Swap</button>
+          </div>
+          
+          <div class="flex items-center gap-2.5">
+            <div class="relative w-11 h-11 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden checkerboard-sm shrink-0">
+              <input id="primaryColorInput" type="color" value="#4f46e5" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+              <div id="primaryColorSwatch" class="w-full h-full" style="background:#4f46e5"></div>
+            </div>
+            <div class="flex-1 min-w-0">
+              <label for="hexInput" class="block text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Hex</label>
+              <input id="hexInput" type="text" value="#4F46E5" maxlength="7" class="w-full h-8 px-2 rounded-lg font-mono text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="flex flex-col items-center">
+              <span class="text-[10px] text-slate-400 mb-0.5">Alt</span>
+              <button id="secondaryColorBtn" type="button" title="Secondary Color" class="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 checkerboard-sm overflow-hidden">
+                <span id="secondaryColorSwatch" class="block w-full h-full" style="background:#ffffff"></span>
+              </button>
+            </div>
+          </div>
+          
+          <!-- Swatches -->
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1.5">Swatches</div>
+            <div id="swatchGrid" class="grid grid-cols-8 gap-1"></div>
+          </div>
+          
+          <div class="flex gap-1.5 pt-1">
+            <button id="clearCanvasBtn" type="button" class="flex-1 h-8 rounded-lg text-xs font-medium border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">Clear</button>
+            <button id="flipHBtn" type="button" title="Flip Horizontal" class="h-8 px-2.5 rounded-lg text-xs border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition">↔</button>
+            <button id="flipVBtn" type="button" title="Flip Vertical" class="h-8 px-2.5 rounded-lg text-xs border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition">↕</button>
+          </div>
+        </section>
+      </aside>
+      
+      <!-- Center Canvas Stage -->
+      <section class="relative flex flex-col bg-slate-100/80 dark:bg-slate-950 min-h-[420px] lg:min-h-0 overflow-hidden">
+        <!-- Floating Canvas Toolbar -->
+        <div class="z-10 flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white/80 dark:bg-slate-900/80 backdrop-blur border-b border-slate-200/80 dark:border-slate-800">
+          <div class="flex items-center gap-1.5">
+            <button id="zoomOutBtn" type="button" class="h-7 w-7 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold flex items-center justify-center">−</button>
+            <span id="zoomLabel" class="w-14 text-center font-mono text-xs font-medium">100%</span>
+            <button id="zoomInBtn" type="button" class="h-7 w-7 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold flex items-center justify-center">+</button>
+            <button id="fitZoomBtn" type="button" class="h-7 px-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-medium">Fit</button>
+          </div>
+          
+          <div class="flex items-center gap-2 text-xs">
+            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="gridToggle" type="checkbox" checked class="rounded accent-indigo-600" />
+              <span class="text-slate-600 dark:text-slate-300">Grid</span>
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="bakeCornersToggle" type="checkbox" checked class="rounded accent-indigo-600" />
+              <span class="text-slate-600 dark:text-slate-300">Clip Corners</span>
+            </label>
+            <span id="coordsLabel" class="font-mono text-[11px] text-slate-400 pl-1">0, 0</span>
+          </div>
+        </div>
+        
+        <!-- Viewport -->
+        <div id="canvasViewport" class="relative flex-1 overflow-hidden flex items-center justify-center select-none cursor-crosshair">
+          <div id="canvasFrame" class="relative shadow-xl rounded-2xl overflow-hidden checkerboard border border-slate-300/80 dark:border-slate-700/80 transition-[border-radius] duration-150">
+            <canvas id="editorCanvas" class="block pixelated"></canvas>
+          </div>
+          
+          <!-- Drag-and-drop overlay -->
+          <div id="dropOverlay" class="pointer-events-none fixed lg:absolute inset-0 z-20 hidden bg-indigo-600/15 backdrop-blur-[2px] border-2 border-dashed border-indigo-500 flex items-center justify-center">
+            <div class="px-5 py-3 rounded-2xl bg-white dark:bg-slate-900 shadow-lg text-sm font-semibold text-indigo-600 dark:text-indigo-400">
+              Drop PNG, JPG, WebP, or SVG to import
+            </div>
+          </div>
+        </div>
+        
+        <!-- Keyboard Shortcuts Footer -->
+        <div class="px-3 py-1.5 bg-white/70 dark:bg-slate-900/70 border-t border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span><kbd class="font-mono px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800">P</kbd> Pencil</span>
+            <span><kbd class="font-mono px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800">E</kbd> Eraser</span>
+            <span><kbd class="font-mono px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800">G</kbd> Fill</span>
+            <span><kbd class="font-mono px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800">I</kbd> Picker</span>
+            <span><kbd class="font-mono px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800">Space</kbd> Pan</span>
+            <span><kbd class="font-mono px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800">⌘/Ctrl+Z</kbd> Undo</span>
+          </div>
+          <span id="statusToast" class="text-indigo-600 dark:text-indigo-400 font-medium truncate"></span>
+        </div>
+      </section>
+      
+      <!-- Right Sidebar: Icon Styling & Live Multi-Size Preview -->
+      <aside class="bg-white dark:bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 p-3.5 flex flex-col gap-4 overflow-y-auto">
+        <!-- Live Previews -->
+        <section>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Live Previews</h2>
+            <span id="nativeSizeBadge" class="text-[11px] font-mono text-slate-400">32px</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 flex flex-col items-center gap-1.5 bg-slate-50/60 dark:bg-slate-950/40">
+              <div class="w-24 h-24 rounded-xl checkerboard flex items-center justify-center overflow-hidden">
+                <canvas id="preview128" width="128" height="128" class="w-20 h-20 pixelated"></canvas>
+              </div>
+              <span class="text-[10px] font-mono text-slate-500">128px</span>
+            </div>
+            <div class="flex flex-col gap-2">
+              <div class="flex-1 rounded-xl border border-slate-200 dark:border-slate-800 px-2.5 py-1.5 flex items-center justify-between bg-slate-50/60 dark:bg-slate-950/40">
+                <span class="text-[10px] font-mono text-slate-500">64px</span>
+                <div class="w-11 h-11 rounded-lg checkerboard flex items-center justify-center overflow-hidden">
+                  <canvas id="preview64" width="64" height="64" class="w-9 h-9 pixelated"></canvas>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="flex-1 rounded-xl border border-slate-200 dark:border-slate-800 p-1.5 flex items-center justify-center gap-1.5 bg-slate-50/60 dark:bg-slate-950/40">
+                  <canvas id="preview32" width="32" height="32" class="w-7 h-7 rounded checkerboard pixelated"></canvas>
+                  <span class="text-[10px] font-mono text-slate-500">32</span>
+                </div>
+                <div class="flex-1 rounded-xl border border-slate-200 dark:border-slate-800 p-1.5 flex items-center justify-center gap-1.5 bg-slate-50/60 dark:bg-slate-950/40">
+                  <canvas id="preview16" width="16" height="16" class="w-4 h-4 rounded-sm checkerboard pixelated"></canvas>
+                  <span class="text-[10px] font-mono text-slate-500">16</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+        
+        <!-- Rounded Corners & Icon Styling -->
+        <section class="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <div class="flex items-center justify-between">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Icon Styling</h2>
+            <button id="resetStyleBtn" type="button" class="text-[11px] text-slate-500 hover:text-indigo-600">Reset</button>
+          </div>
+          
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-600 dark:text-slate-300">Corner Radius</span>
+              <span id="radiusLabel" class="font-mono text-[11px] text-slate-500">20%</span>
+            </div>
+            <input id="radiusSlider" type="range" min="0" max="50" value="20" class="w-full accent-indigo-600 cursor-pointer" />
+            <div class="flex gap-1">
+              <button data-radius="0" class="radius-preset flex-1 py-1 rounded text-[11px] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">None</button>
+              <button data-radius="18" class="radius-preset flex-1 py-1 rounded text-[11px] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">Soft</button>
+              <button data-radius="30" class="radius-preset flex-1 py-1 rounded text-[11px] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">Squircle</button>
+              <button data-radius="50" class="radius-preset flex-1 py-1 rounded text-[11px] border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">Pill</button>
+            </div>
+          </div>
+          
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-600 dark:text-slate-300">Padding / Inset</span>
+              <span id="paddingLabel" class="font-mono text-[11px] text-slate-500">8%</span>
+            </div>
+            <input id="paddingSlider" type="range" min="0" max="30" value="8" class="w-full accent-indigo-600 cursor-pointer" />
+          </div>
+          
+          <div class="flex items-center justify-between text-xs">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="bgFillToggle" type="checkbox" class="rounded accent-indigo-600 w-4 h-4" />
+              <span class="text-slate-600 dark:text-slate-300">Solid background</span>
+            </label>
+            <input id="bgColorInput" type="color" value="#ffffff" class="w-7 h-7 rounded border border-slate-200 dark:border-slate-700 cursor-pointer" />
+          </div>
+          
+          <div class="flex items-center justify-between text-xs">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="borderToggle" type="checkbox" class="rounded accent-indigo-600 w-4 h-4" />
+              <span class="text-slate-600 dark:text-slate-300">Subtle border</span>
+            </label>
+            <input id="borderColorInput" type="color" value="#cbd5e1" class="w-7 h-7 rounded border border-slate-200 dark:border-slate-700 cursor-pointer" />
+          </div>
+          
+          <label class="flex items-center justify-between text-xs cursor-pointer">
+            <span class="text-slate-600 dark:text-slate-300">Drop shadow</span>
+            <input id="shadowToggle" type="checkbox" class="rounded accent-indigo-600 w-4 h-4" />
+          </label>
+        </section>
+        
+        <!-- Import Options -->
+        <section class="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Import Settings</h2>
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-600 dark:text-slate-300">Alpha threshold</span>
+              <span id="alphaLabel" class="font-mono text-[11px] text-slate-500">20</span>
+            </div>
+            <input id="alphaSlider" type="range" min="0" max="250" value="20" class="w-full accent-indigo-600 cursor-pointer" />
+          </div>
+        </section>
+        
+        <!-- Export Controls -->
+        <section class="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800 mt-auto">
+          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Export</h2>
+          <div class="grid grid-cols-2 gap-1.5">
+            <select id="exportScaleSelect" class="h-9 px-2 rounded-lg text-xs font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              <option value="native">Native Grid</option>
+              <option value="128">128 × 128</option>
+              <option value="256" selected>256 × 256</option>
+              <option value="512">512 × 512</option>
+            </select>
+            <button id="downloadPngBtn" type="button" class="h-9 px-3 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">Download PNG</button>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="copyDataUrlBtn" type="button" class="h-8 rounded-lg text-[11px] font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition">Copy Data URL</button>
+            <button id="copySvgBtn" type="button" class="h-8 rounded-lg text-[11px] font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition">Copy SVG Wrap</button>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+  
+  <script>
+    (() => {
+      // =====================================================================
+      // State & Constants
+      // =====================================================================
+      const SWATCHES = [
+        '#0f172a', '#475569', '#94a3b8', '#ffffff',
+        '#ef4444', '#f97316', '#f59e0b', '#eab308',
+        '#22c55e', '#10b981', '#06b6d4', '#3b82f6',
+        '#4f46e5', '#8b5cf6', '#ec4899', '#f43f5e'
+      ];
+      
+      const state = {
+        gridSize: 32,
+        pixels: new Uint8ClampedArray(32 * 32 * 4), // RGBA
+        tool: 'pencil',
+        primaryColor: '#4f46e5',
+        secondaryColor: '#ffffff',
+        tolerance: 12,
+        contiguous: true,
+        shapeFill: false,
+        showGrid: true,
+        bakeCorners: true,
+        zoom: 16, // px per grid cell
+        panX: 0,
+        panY: 0,
+        isSpaceDown: false,
+        isPointerDown: false,
+        isPanning: false,
+        panStart: { x: 0, y: 0 },
+        dragStartCell: null,
+        lastCell: null,
+        previewPixels: null,
+        // Styling
+        radiusPct: 20,
+        paddingPct: 8,
+        bgFill: false,
+        bgColor: '#ffffff',
+        border: false,
+        borderColor: '#cbd5e1',
+        shadow: false,
+        alphaThreshold: 20,
+        // History
+        undoStack: [],
+        redoStack: [],
+        maxHistory: 40,
+      };
+      
+      // DOM References
+      const editorCanvas = document.getElementById('editorCanvas');
+      const editorCtx = editorCanvas.getContext('2d');
+      const canvasFrame = document.getElementById('canvasFrame');
+      const canvasViewport = document.getElementById('canvasViewport');
+      const dropOverlay = document.getElementById('dropOverlay');
+      const fileInput = document.getElementById('fileInput');
+      const statusToast = document.getElementById('statusToast');
+      
+      const previewCanvases = {
+        128: document.getElementById('preview128'),
+        64: document.getElementById('preview64'),
+        32: document.getElementById('preview32'),
+        16: document.getElementById('preview16'),
+      };
+      
+      // =====================================================================
+      // Utility Functions
+      // =====================================================================
+      function showToast(msg) {
+        statusToast.textContent = msg;
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => { statusToast.textContent = ''; }, 2400);
+      }
+      
+      function hexToRgba(hex, alpha = 255) {
+        const clean = hex.replace('#', '').trim();
+        if (clean.length !== 6) return [0, 0, 0, alpha];
+        return [
+          parseInt(clean.slice(0, 2), 16),
+          parseInt(clean.slice(2, 4), 16),
+          parseInt(clean.slice(4, 6), 16),
+          alpha,
+        ];
+      }
+      
+      function rgbaToHex(r, g, b) {
+        return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+      }
+      
+      function clonePixels(arr = state.pixels) {
+        return new Uint8ClampedArray(arr);
+      }
+      
+      function pushHistory() {
+        state.undoStack.push(clonePixels());
+        if (state.undoStack.length > state.maxHistory) state.undoStack.shift();
+        state.redoStack = [];
+        updateHistoryButtons();
+      }
+      
+      function undo() {
+        if (!state.undoStack.length) return;
+        state.redoStack.push(clonePixels());
+        state.pixels = state.undoStack.pop();
+        updateHistoryButtons();
+        renderAll();
+        showToast('Undone');
+      }
+      
+      function redo() {
+        if (!state.redoStack.length) return;
+        state.undoStack.push(clonePixels());
+        state.pixels = state.redoStack.pop();
+        updateHistoryButtons();
+        renderAll();
+        showToast('Redone');
+      }
+      
+      function updateHistoryButtons() {
+        document.getElementById('undoBtn').disabled = state.undoStack.length === 0;
+        document.getElementById('redoBtn').disabled = state.redoStack.length === 0;
+      }
+      
+      // Seed a friendly default starter icon so the canvas isn't blank
+      function seedStarterIcon() {
+        state.pixels.fill(0);
+        const s = state.gridSize;
+        const setPx = (x, y, hex) => {
+          if (x < 0 || y < 0 || x >= s || y >= s) return;
+          const [r, g, b, a] = hexToRgba(hex, 255);
+          const idx = (y * s + x) * 4;
+          state.pixels[idx] = r;
+          state.pixels[idx + 1] = g;
+          state.pixels[idx + 2] = b;
+          state.pixels[idx + 3] = a;
+        };
+        const pad = Math.max(2, Math.floor(s * 0.15));
+        for (let y = pad; y < s - pad; y++) {
+          for (let x = pad; x < s - pad; x++) {
+            setPx(x, y, '#4f46e5');
+          }
+        }
+        // Sparkle / star highlight
+        const cx = Math.floor(s / 2);
+        const cy = Math.floor(s / 2);
+        const arm = Math.max(3, Math.floor(s * 0.22));
+        for (let i = -arm; i <= arm; i++) {
+          setPx(cx + i, cy, '#ffffff');
+          setPx(cx, cy + i, '#ffffff');
+        }
+        setPx(cx - 1, cy - 1, '#c7d2fe');
+        setPx(cx + 1, cy - 1, '#c7d2fe');
+        setPx(cx - 1, cy + 1, '#c7d2fe');
+        setPx(cx + 1, cy + 1, '#c7d2fe');
+      }
+      
+      // =====================================================================
+      // Pixel Manipulation Algorithms
+      // =====================================================================
+      function setPixel(buf, x, y, rgba) {
+        const s = state.gridSize;
+        if (x < 0 || y < 0 || x >= s || y >= s) return;
+        const idx = (y * s + x) * 4;
+        buf[idx] = rgba[0];
+        buf[idx + 1] = rgba[1];
+        buf[idx + 2] = rgba[2];
+        buf[idx + 3] = rgba[3];
+      }
+      
+      function drawLine(buf, x0, y0, x1, y1, rgba) {
+        let dx = Math.abs(x1 - x0);
+        let dy = Math.abs(y1 - y0);
+        let sx = x0 < x1 ? 1 : -1;
+        let sy = y0 < y1 ? 1 : -1;
+        let err = dx - dy;
+        while (true) {
+          setPixel(buf, x0, y0, rgba);
+          if (x0 === x1 && y0 === y1) break;
+          const e2 = 2 * err;
+          if (e2 > -dy) { err -= dy; x0 += sx; }
+          if (e2 < dx) { err += dx; y0 += sy; }
+        }
+      }
+      
+      function drawRect(buf, x0, y0, x1, y1, rgba, filled) {
+        const minX = Math.max(0, Math.min(x0, x1));
+        const maxX = Math.min(state.gridSize - 1, Math.max(x0, x1));
+        const minY = Math.max(0, Math.min(y0, y1));
+        const maxY = Math.min(state.gridSize - 1, Math.max(y0, y1));
+        for (let y = minY; y <= maxY; y++) {
+          for (let x = minX; x <= maxX; x++) {
+            if (filled || x === minX || x === maxX || y === minY || y === maxY) {
+              setPixel(buf, x, y, rgba);
+            }
+          }
+        }
+      }
+      
+      function drawEllipse(buf, x0, y0, x1, y1, rgba, filled) {
+        const minX = Math.min(x0, x1);
+        const maxX = Math.max(x0, x1);
+        const minY = Math.min(y0, y1);
+        const maxY = Math.max(y0, y1);
+        const cx = (minX + maxX) / 2;
+        const cy = (minY + maxY) / 2;
+        const rx = Math.max(0.5, (maxX - minX) / 2);
+        const ry = Math.max(0.5, (maxY - minY) / 2);
+        
+        for (let y = Math.max(0, minY); y <= Math.min(state.gridSize - 1, maxY); y++) {
+          for (let x = Math.max(0, minX); x <= Math.min(state.gridSize - 1, maxX); x++) {
+            const nx = (x - cx) / rx;
+            const ny = (y - cy) / ry;
+            const dist = nx * nx + ny * ny;
+            if (filled ? dist <= 1.02 : (dist <= 1.05 && dist >= 0.55)) {
+              setPixel(buf, x, y, rgba);
+            }
+          }
+        }
+      }
+      
+      function colorDiff(buf, idx, target) {
+        return Math.max(
+          Math.abs(buf[idx] - target[0]),
+          Math.abs(buf[idx + 1] - target[1]),
+          Math.abs(buf[idx + 2] - target[2]),
+          Math.abs(buf[idx + 3] - target[3])
+        );
+      }
+      
+      function floodFill(startX, startY, fillRgba) {
+        const s = state.gridSize;
+        const startIdx = (startY * s + startX) * 4;
+        const target = [
+          state.pixels[startIdx],
+          state.pixels[startIdx + 1],
+          state.pixels[startIdx + 2],
+          state.pixels[startIdx + 3],
+        ];
+        const tol = state.tolerance;
+        
+        if (state.contiguous) {
+          const visited = new Uint8Array(s * s);
+          const queue = [[startX, startY]];
+          visited[startY * s + startX] = 1;
+          while (queue.length) {
+            const [x, y] = queue.pop();
+            const idx = (y * s + x) * 4;
+            if (colorDiff(state.pixels, idx, target) <= tol) {
+              state.pixels[idx] = fillRgba[0];
+              state.pixels[idx + 1] = fillRgba[1];
+              state.pixels[idx + 2] = fillRgba[2];
+              state.pixels[idx + 3] = fillRgba[3];
+              const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+              for (const [dx, dy] of dirs) {
+                const nx = x + dx, ny = y + dy;
+                if (nx >= 0 && ny >= 0 && nx < s && ny < s) {
+                  const nKey = ny * s + nx;
+                  if (!visited[nKey]) {
+                    visited[nKey] = 1;
+                    queue.push([nx, ny]);
+                  }
+                }
+              }
+            }
+          }
+        } else {
+          for (let i = 0; i < state.pixels.length; i += 4) {
+            if (colorDiff(state.pixels, i, target) <= tol) {
+              state.pixels[i] = fillRgba[0];
+              state.pixels[i + 1] = fillRgba[1];
+              state.pixels[i + 2] = fillRgba[2];
+              state.pixels[i + 3] = fillRgba[3];
+            }
+          }
+        }
+      }
+      
+      // =====================================================================
+      // Compositing & Rendering (Editor + Multi-size Previews + Export)
+      // =====================================================================
+      function roundRectPath(ctx, x, y, w, h, r) {
+        const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+      
+      function renderStyledIconToCanvas(targetCanvas, size, options = {}) {
+        const { clipCorners = true } = options;
+        targetCanvas.width = size;
+        targetCanvas.height = size;
+        const ctx = targetCanvas.getContext('2d');
+        ctx.clearRect(0, 0, size, size);
+        
+        const radiusPx = clipCorners ? (size * state.radiusPct) / 100 : 0;
+        const padPx = (size * state.paddingPct) / 100;
+        
+        ctx.save();
+        if (state.shadow && clipCorners) {
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
+          ctx.shadowBlur = Math.max(2, size * 0.06);
+          ctx.shadowOffsetY = Math.max(1, size * 0.03);
+        }
+        
+        if (clipCorners) {
+          roundRectPath(ctx, 0, 0, size, size, radiusPx);
+          ctx.clip();
+        }
+        
+        if (state.bgFill) {
+          ctx.fillStyle = state.bgColor;
+          ctx.fillRect(0, 0, size, size);
+        }
+        
+        // Build offscreen native pixel buffer
+        const off = document.createElement('canvas');
+        off.width = state.gridSize;
+        off.height = state.gridSize;
+        const offCtx = off.getContext('2d');
+        const sourceBuf = state.previewPixels || state.pixels;
+        const imgData = new ImageData(new Uint8ClampedArray(sourceBuf), state.gridSize, state.gridSize);
+        offCtx.putImageData(imgData, 0, 0);
+        
+        ctx.imageSmoothingEnabled = false;
+        const innerSize = Math.max(1, size - padPx * 2);
+        ctx.drawImage(off, padPx, padPx, innerSize, innerSize);
+        
+        if (state.border && clipCorners) {
+          ctx.shadowColor = 'transparent';
+          ctx.strokeStyle = state.borderColor;
+          ctx.lineWidth = Math.max(1, size * 0.02);
+          roundRectPath(ctx, 0.5, 0.5, size - 1, size - 1, radiusPx);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      
+      function renderEditorCanvas() {
+        const displayPx = state.gridSize * state.zoom;
+        editorCanvas.width = displayPx;
+        editorCanvas.height = displayPx;
+        
+        // Frame styling for live rounded corner feedback
+        const frameRadius = state.bakeCorners ? (displayPx * state.radiusPct) / 100 : 0;
+        canvasFrame.style.borderRadius = `${frameRadius}px`;
+        canvasFrame.style.transform = `translate(${state.panX}px, ${state.panY}px)`;
+        canvasFrame.style.boxShadow = state.shadow ? '0 16px 36px -10px rgba(15, 23, 42, 0.28)' : '';
+        
+        // Draw styled icon at display resolution
+        renderStyledIconToCanvas(editorCanvas, displayPx, { clipCorners: state.bakeCorners });
+        
+        // Overlay pixel grid lines when zoomed in enough
+        if (state.showGrid && state.zoom >= 6) {
+          editorCtx.save();
+          editorCtx.strokeStyle = document.documentElement.classList.contains('dark')
+            ? 'rgba(255, 255, 255, 0.14)'
+            : 'rgba(15, 23, 42, 0.14)';
+          editorCtx.lineWidth = 1;
+          for (let i = 1; i < state.gridSize; i++) {
+            const p = Math.floor(i * state.zoom) + 0.5;
+            editorCtx.beginPath();
+            editorCtx.moveTo(p, 0);
+            editorCtx.lineTo(p, displayPx);
+            editorCtx.stroke();
+            
+            editorCtx.beginPath();
+            editorCtx.moveTo(0, p);
+            editorCtx.lineTo(displayPx, p);
+            editorCtx.stroke();
+          }
+          editorCtx.restore();
+        }
+        
+        document.getElementById('zoomLabel').textContent = `${Math.round((state.zoom / 16) * 100)}%`;
+        document.getElementById('nativeSizeBadge').textContent = `${state.gridSize}px`;
+      }
+      
+      function renderPreviews() {
+        Object.entries(previewCanvases).forEach(([sz, canvas]) => {
+          renderStyledIconToCanvas(canvas, Number(sz), { clipCorners: true });
+        });
+      }
+      
+      function renderAll() {
+        renderEditorCanvas();
+        renderPreviews();
+      }
+      
+      function fitZoomToViewport() {
+        const rect = canvasViewport.getBoundingClientRect();
+        const avail = Math.max(160, Math.min(rect.width - 48, rect.height - 48));
+        state.zoom = Math.max(4, Math.min(48, Math.floor(avail / state.gridSize)));
+        state.panX = 0;
+        state.panY = 0;
+        renderEditorCanvas();
+      }
+      
+      // =====================================================================
+      // Pointer & Keyboard Interactions
+      // =====================================================================
+      function getCellFromEvent(e) {
+        const rect = editorCanvas.getBoundingClientRect();
+        const x = Math.floor(((e.clientX - rect.left) / rect.width) * state.gridSize);
+        const y = Math.floor(((e.clientY - rect.top) / rect.height) * state.gridSize);
+        if (x < 0 || y < 0 || x >= state.gridSize || y >= state.gridSize) return null;
+        return { x, y };
+      }
+      
+      function applyToolAt(cell, e, isStart = false) {
+        const colorHex = e.button === 2 ? state.secondaryColor : state.primaryColor;
+        const rgba = hexToRgba(colorHex, 255);
+        
+        if (state.tool === 'eyedropper') {
+          const idx = (cell.y * state.gridSize + cell.x) * 4;
+          const a = state.pixels[idx + 3];
+          if (a > 0) {
+            const hex = rgbaToHex(state.pixels[idx], state.pixels[idx + 1], state.pixels[idx + 2]);
+            setPrimaryColor(hex);
+            showToast(`Picked ${hex}`);
+          }
+          return;
+        }
+        
+        if (state.tool === 'fill') {
+          if (isStart) {
+            pushHistory();
+            floodFill(cell.x, cell.y, rgba);
+            renderAll();
+          }
+          return;
+        }
+        
+        if (state.tool === 'pencil' || state.tool === 'eraser') {
+          const drawRgba = state.tool === 'eraser' ? [0, 0, 0, 0] : rgba;
+          if (state.lastCell) {
+            drawLine(state.pixels, state.lastCell.x, state.lastCell.y, cell.x, cell.y, drawRgba);
+          } else {
+            setPixel(state.pixels, cell.x, cell.y, drawRgba);
+          }
+          state.lastCell = cell;
+          renderAll();
+          return;
+        }
+        
+        if (['line', 'rect', 'ellipse'].includes(state.tool) && state.dragStartCell) {
+          const buf = clonePixels(state.pixels);
+          const { x: x0, y: y0 } = state.dragStartCell;
+          const { x: x1, y: y1 } = cell;
+          if (state.tool === 'line') drawLine(buf, x0, y0, x1, y1, rgba);
+          if (state.tool === 'rect') drawRect(buf, x0, y0, x1, y1, rgba, state.shapeFill);
+          if (state.tool === 'ellipse') drawEllipse(buf, x0, y0, x1, y1, rgba, state.shapeFill);
+          state.previewPixels = buf;
+          renderAll();
+        }
+      }
+      
+      editorCanvas.addEventListener('pointerdown', (e) => {
+        if (e.button === 1 || state.tool === 'pan' || state.isSpaceDown) {
+          state.isPanning = true;
+          state.panStart = { x: e.clientX - state.panX, y: e.clientY - state.panY };
+          canvasViewport.style.cursor = 'grabbing';
+          return;
+        }
+        const cell = getCellFromEvent(e);
+        if (!cell) return;
+        editorCanvas.setPointerCapture(e.pointerId);
+        state.isPointerDown = true;
+        state.dragStartCell = cell;
+        state.lastCell = cell;
+        
+        if (['pencil', 'eraser', 'line', 'rect', 'ellipse'].includes(state.tool)) {
+          pushHistory();
+        }
+        applyToolAt(cell, e, true);
+      });
+      
+      editorCanvas.addEventListener('pointermove', (e) => {
+        const cell = getCellFromEvent(e);
+        if (cell) {
+          document.getElementById('coordsLabel').textContent = `${cell.x}, ${cell.y}`;
+        }
+        if (state.isPanning) {
+          state.panX = e.clientX - state.panStart.x;
+          state.panY = e.clientY - state.panStart.y;
+          renderEditorCanvas();
+          return;
+        }
+        if (!state.isPointerDown || !cell) return;
+        applyToolAt(cell, e, false);
+      });
+      
+      function endPointer() {
+        if (state.isPanning) {
+          state.isPanning = false;
+          canvasViewport.style.cursor = state.tool === 'pan' || state.isSpaceDown ? 'grab' : 'crosshair';
+        }
+        if (state.isPointerDown) {
+          if (state.previewPixels) {
+            state.pixels = state.previewPixels;
+            state.previewPixels = null;
+          }
+          state.isPointerDown = false;
+          state.dragStartCell = null;
+          state.lastCell = null;
+          renderAll();
+        }
+      }
+      
+      editorCanvas.addEventListener('pointerup', endPointer);
+      editorCanvas.addEventListener('pointercancel', endPointer);
+      editorCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+      
+      // Mouse wheel zoom
+      canvasViewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 2 : -2;
+        state.zoom = Math.max(4, Math.min(56, state.zoom + delta));
+        renderEditorCanvas();
+      }, { passive: false });
+      
+      // =====================================================================
+      // Import (File Picker & Drag-and-Drop)
+      // =====================================================================
+      function importImageFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            pushHistory();
+            const s = state.gridSize;
+            const off = document.createElement('canvas');
+            off.width = s;
+            off.height = s;
+            const ctx = off.getContext('2d');
+            ctx.clearRect(0, 0, s, s);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            
+            // Fit preserving aspect ratio
+            const scale = Math.min(s / img.width, s / img.height);
+            const w = img.width * scale;
+            const h = img.height * scale;
+            ctx.drawImage(img, (s - w) / 2, (s - h) / 2, w, h);
+            
+            const data = ctx.getImageData(0, 0, s, s).data;
+            for (let i = 0; i < data.length; i += 4) {
+              const a = data[i + 3];
+              if (a < state.alphaThreshold) {
+                state.pixels[i] = 0;
+                state.pixels[i + 1] = 0;
+                state.pixels[i + 2] = 0;
+                state.pixels[i + 3] = 0;
+              } else {
+                state.pixels[i] = data[i];
+                state.pixels[i + 1] = data[i + 1];
+                state.pixels[i + 2] = data[i + 2];
+                state.pixels[i + 3] = 255;
+              }
+            }
+            renderAll();
+            showToast(`Imported ${file.name}`);
+          };
+          img.onerror = () => showToast('Could not decode image');
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      }
+      
+      document.getElementById('importBtn').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files?.[0]) importImageFile(e.target.files[0]);
+        e.target.value = '';
+      });
+      
+      ['dragenter', 'dragover'].forEach(ev => {
+        window.addEventListener(ev, (e) => {
+          e.preventDefault();
+          dropOverlay.classList.remove('hidden');
+        });
+      });
+      ['dragleave', 'drop'].forEach(ev => {
+        window.addEventListener(ev, (e) => {
+          e.preventDefault();
+          if (ev === 'drop') {
+            const file = e.dataTransfer?.files?.[0];
+            if (file) importImageFile(file);
+          }
+          dropOverlay.classList.add('hidden');
+        });
+      });
+      
+      // =====================================================================
+      // Export Actions
+      // =====================================================================
+      function getExportCanvas() {
+        const scaleVal = document.getElementById('exportScaleSelect').value;
+        const size = scaleVal === 'native' ? state.gridSize : Number(scaleVal);
+        const c = document.createElement('canvas');
+        renderStyledIconToCanvas(c, size, { clipCorners: true });
+        return c;
+      }
+      
+      document.getElementById('downloadPngBtn').addEventListener('click', () => {
+        const c = getExportCanvas();
+        const a = document.createElement('a');
+        a.download = `icon-${state.gridSize}x${state.gridSize}-${c.width}px.png`;
+        a.href = c.toDataURL('image/png');
+        a.click();
+        showToast(`Downloaded ${c.width}×${c.height} PNG`);
+      });
+      
+      document.getElementById('exportBtn').addEventListener('click', () => {
+        document.getElementById('downloadPngBtn').click();
+      });
+      
+      function copyTextFallback(text, label) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(`Copied ${label}`);
+        } catch {
+          showToast('Copy failed');
+        }
+        document.body.removeChild(ta);
+      }
+      
+      document.getElementById('copyDataUrlBtn').addEventListener('click', () => {
+        const url = getExportCanvas().toDataURL('image/png');
+        copyTextFallback(url, 'Data URL');
+      });
+      
+      document.getElementById('copySvgBtn').addEventListener('click', () => {
+        const c = getExportCanvas();
+        const url = c.toDataURL('image/png');
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${c.width}" height="${c.height}" viewBox="0 0 ${c.width} ${c.height}"><image width="${c.width}" height="${c.height}" href="${url}"/></svg>`;
+        copyTextFallback(svg, 'SVG wrap');
+      });
+      
+      // =====================================================================
+      // UI Controls & Wiring
+      // =====================================================================
+      function setTool(tool) {
+        state.tool = tool;
+        document.querySelectorAll('.tool-btn').forEach(btn => {
+          const active = btn.dataset.tool === tool;
+          btn.classList.toggle('active', active);
+          btn.classList.toggle('bg-indigo-600', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('border-indigo-600', active);
+          btn.classList.toggle('bg-white', !active);
+          btn.classList.toggle('dark:bg-slate-900', !active);
+          btn.classList.toggle('border-slate-200', !active);
+          btn.classList.toggle('dark:border-slate-700', !active);
+        });
+        document.getElementById('activeToolLabel').textContent = tool.charAt(0).toUpperCase() + tool.slice(1);
+        document.getElementById('shapeOptions').classList.toggle('hidden', !['line', 'rect', 'ellipse'].includes(tool));
+        canvasViewport.style.cursor = tool === 'pan' ? 'grab' : 'crosshair';
+      }
+      
+      document.querySelectorAll('.tool-btn').forEach(btn => {
+        btn.addEventListener('click', () => setTool(btn.dataset.tool));
+      });
+      
+      function setPrimaryColor(hex) {
+        state.primaryColor = hex.toUpperCase();
+        document.getElementById('primaryColorInput').value = state.primaryColor;
+        document.getElementById('primaryColorSwatch').style.background = state.primaryColor;
+        document.getElementById('hexInput').value = state.primaryColor;
+      }
+      
+      document.getElementById('primaryColorInput').addEventListener('input', (e) => setPrimaryColor(e.target.value));
+      document.getElementById('hexInput').addEventListener('change', (e) => {
+        let v = e.target.value.trim();
+        if (!v.startsWith('#')) v = '#' + v;
+        if (/^#[0-9a-fA-F]{6}$/.test(v)) setPrimaryColor(v);
+        else e.target.value = state.primaryColor;
+      });
+      
+      document.getElementById('swapColorsBtn').addEventListener('click', () => {
+        const tmp = state.primaryColor;
+        setPrimaryColor(state.secondaryColor);
+        state.secondaryColor = tmp;
+        document.getElementById('secondaryColorSwatch').style.background = state.secondaryColor;
+      });
+      
+      // Swatches
+      const swatchGrid = document.getElementById('swatchGrid');
+      SWATCHES.forEach(hex => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.title = hex;
+        b.className = 'w-full aspect-square rounded-md border border-slate-300/70 dark:border-slate-700 hover:scale-110 transition';
+        b.style.background = hex;
+        b.addEventListener('click', () => setPrimaryColor(hex));
+        swatchGrid.appendChild(b);
+      });
+      
+      // Grid size change
+      document.getElementById('gridSizeSelect').addEventListener('change', (e) => {
+        const newSize = Number(e.target.value);
+        const oldSize = state.gridSize;
+        const off = document.createElement('canvas');
+        off.width = oldSize;
+        off.height = oldSize;
+        off.getContext('2d').putImageData(new ImageData(state.pixels, oldSize, oldSize), 0, 0);
+        
+        const scaled = document.createElement('canvas');
+        scaled.width = newSize;
+        scaled.height = newSize;
+        const sCtx = scaled.getContext('2d');
+        sCtx.imageSmoothingEnabled = false;
+        sCtx.drawImage(off, 0, 0, newSize, newSize);
+        
+        pushHistory();
+        state.gridSize = newSize;
+        state.pixels = sCtx.getImageData(0, 0, newSize, newSize).data;
+        state.undoStack = [];
+        state.redoStack = [];
+        updateHistoryButtons();
+        fitZoomToViewport();
+        renderPreviews();
+        showToast(`Resized to ${newSize}×${newSize}`);
+      });
+      
+      // History & Transform
+      document.getElementById('undoBtn').addEventListener('click', undo);
+      document.getElementById('redoBtn').addEventListener('click', redo);
+      
+      document.getElementById('clearCanvasBtn').addEventListener('click', () => {
+        pushHistory();
+        state.pixels.fill(0);
+        renderAll();
+        showToast('Canvas cleared');
+      });
+      
+      document.getElementById('flipHBtn').addEventListener('click', () => {
+        pushHistory();
+        const s = state.gridSize;
+        const next = new Uint8ClampedArray(state.pixels.length);
+        for (let y = 0; y < s; y++) {
+          for (let x = 0; x < s; x++) {
+            const src = (y * s + x) * 4;
+            const dst = (y * s + (s - 1 - x)) * 4;
+            next[dst] = state.pixels[src];
+            next[dst + 1] = state.pixels[src + 1];
+            next[dst + 2] = state.pixels[src + 2];
+            next[dst + 3] = state.pixels[src + 3];
+          }
+        }
+        state.pixels = next;
+        renderAll();
+      });
+      
+      document.getElementById('flipVBtn').addEventListener('click', () => {
+        pushHistory();
+        const s = state.gridSize;
+        const next = new Uint8ClampedArray(state.pixels.length);
+        for (let y = 0; y < s; y++) {
+          for (let x = 0; x < s; x++) {
+            const src = (y * s + x) * 4;
+            const dst = ((s - 1 - y) * s + x) * 4;
+            next[dst] = state.pixels[src];
+            next[dst + 1] = state.pixels[src + 1];
+            next[dst + 2] = state.pixels[src + 2];
+            next[dst + 3] = state.pixels[src + 3];
+          }
+        }
+        state.pixels = next;
+        renderAll();
+      });
+      
+      // Tool options
+      document.getElementById('toleranceSlider').addEventListener('input', (e) => {
+        state.tolerance = Number(e.target.value);
+        document.getElementById('toleranceValue').textContent = state.tolerance;
+      });
+      document.getElementById('contiguousToggle').addEventListener('change', (e) => {
+        state.contiguous = e.target.checked;
+      });
+      document.getElementById('shapeFillToggle').addEventListener('change', (e) => {
+        state.shapeFill = e.target.checked;
+      });
+      
+      // Zoom & view toggles
+      document.getElementById('zoomInBtn').addEventListener('click', () => {
+        state.zoom = Math.min(56, state.zoom + 4);
+        renderEditorCanvas();
+      });
+      document.getElementById('zoomOutBtn').addEventListener('click', () => {
+        state.zoom = Math.max(4, state.zoom - 4);
+        renderEditorCanvas();
+      });
+      document.getElementById('fitZoomBtn').addEventListener('click', fitZoomToViewport);
+      document.getElementById('gridToggle').addEventListener('change', (e) => {
+        state.showGrid = e.target.checked;
+        renderEditorCanvas();
+      });
+      document.getElementById('bakeCornersToggle').addEventListener('change', (e) => {
+        state.bakeCorners = e.target.checked;
+        renderEditorCanvas();
+      });
+      
+      // Styling controls
+      const radiusSlider = document.getElementById('radiusSlider');
+      function setRadius(val) {
+        state.radiusPct = Number(val);
+        radiusSlider.value = state.radiusPct;
+        document.getElementById('radiusLabel').textContent = `${state.radiusPct}%`;
+        renderAll();
+      }
+      radiusSlider.addEventListener('input', (e) => setRadius(e.target.value));
+      document.querySelectorAll('.radius-preset').forEach(btn => {
+        btn.addEventListener('click', () => setRadius(btn.dataset.radius));
+      });
+      
+      document.getElementById('paddingSlider').addEventListener('input', (e) => {
+        state.paddingPct = Number(e.target.value);
+        document.getElementById('paddingLabel').textContent = `${state.paddingPct}%`;
+        renderAll();
+      });
+      document.getElementById('bgFillToggle').addEventListener('change', (e) => {
+        state.bgFill = e.target.checked;
+        renderAll();
+      });
+      document.getElementById('bgColorInput').addEventListener('input', (e) => {
+        state.bgColor = e.target.value;
+        renderAll();
+      });
+      document.getElementById('borderToggle').addEventListener('change', (e) => {
+        state.border = e.target.checked;
+        renderAll();
+      });
+      document.getElementById('borderColorInput').addEventListener('input', (e) => {
+        state.borderColor = e.target.value;
+        renderAll();
+      });
+      document.getElementById('shadowToggle').addEventListener('change', (e) => {
+        state.shadow = e.target.checked;
+        renderAll();
+      });
+      document.getElementById('alphaSlider').addEventListener('input', (e) => {
+        state.alphaThreshold = Number(e.target.value);
+        document.getElementById('alphaLabel').textContent = state.alphaThreshold;
+      });
+      document.getElementById('resetStyleBtn').addEventListener('click', () => {
+        state.paddingPct = 8;
+        state.bgFill = false;
+        state.border = false;
+        state.shadow = false;
+        document.getElementById('paddingSlider').value = 8;
+        document.getElementById('paddingLabel').textContent = '8%';
+        document.getElementById('bgFillToggle').checked = false;
+        document.getElementById('borderToggle').checked = false;
+        document.getElementById('shadowToggle').checked = false;
+        setRadius(20);
+      });
+      
+      // Theme toggle (Light mode by default)
+      document.getElementById('themeToggle').addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+        renderEditorCanvas();
+      });
+      
+      // Keyboard shortcuts
+      window.addEventListener('keydown', (e) => {
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          state.isSpaceDown = true;
+          canvasViewport.style.cursor = 'grab';
+          return;
+        }
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) redo(); else undo();
+          return;
+        }
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          redo();
+          return;
+        }
+        const map = { p: 'pencil', e: 'eraser', g: 'fill', i: 'eyedropper', l: 'line', r: 'rect', o: 'ellipse', h: 'pan' };
+        if (map[e.key.toLowerCase()]) setTool(map[e.key.toLowerCase()]);
+      });
+      
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+          state.isSpaceDown = false;
+          canvasViewport.style.cursor = state.tool === 'pan' ? 'grab' : 'crosshair';
+        }
+      });
+      
+      window.addEventListener('resize', () => {
+        fitZoomToViewport();
+        renderPreviews();
+      });
+      
+      // =====================================================================
+      // Boot
+      // =====================================================================
+      seedStarterIcon();
+      setTool('pencil');
+      fitZoomToViewport();
+      renderPreviews();
+    })();
+  </script>
+  
+  <section class=seo>
+        Create, import, and refine crisp app icons and pixel graphics right in your browser with this light-mode
+        by default icon editor. Load existing icons via drag-and-drop or file upload, zoom in to edit individual
+        pixels with precision, and speed up touch-ups using tolerance-based flood fill, shape tools, and undo/redo
+        history. Dial in rounded corners, inspect live multi-size previews, and export clean assets ready for web,
+        mobile, and UI workflows—all without leaving your tab.
+  </section>
+  
+  
+</body>
+</html>
