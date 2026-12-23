@@ -5,6 +5,9 @@
 
         var ENDPOINT    = 'https://127.0.0.1:8443/v1/chat/completions';
         
+        
+        
+        
         var localHandlers   = {
         
               square_number   : ({n})=>{
@@ -24,6 +27,7 @@
               },
               
         };
+        
         
         var tools   = [
               {
