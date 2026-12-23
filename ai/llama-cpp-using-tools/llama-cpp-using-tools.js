@@ -29,20 +29,20 @@ requires loopback-network permission
         
                                                                                 // 2. The JSON schema telling Qwen3 what the function does and what args it takes
         var tools   = [
-                            {
-                                  type        : 'function',
-                                  function    : {
-                                                      name          : 'square_number',
-                                                      description   : 'calculates the square of a given number.',
-                                                      parameters    : {
-                                                                            type          : 'object',
-                                                                            properties    : {
-                                                                                                  n   : {type:'number',description:'the number to square'}
-                                                                                            },
-                                                                            required      : ['n']
-                                                                      }
-                                                }
-                            }
+              {
+                    type        : 'function',
+                    function    : {
+                          name          : 'square_number',
+                          description   : 'calculates the square of a given number.',
+                          parameters    : {
+                                type          : 'object',
+                                properties    : {
+                                      n   : {type:'number',description:'the number to square'}
+                                },
+                                required      : ['n']
+                          }
+                    }
+              }
         ];
         
                                                                                 // Run it:  1764
