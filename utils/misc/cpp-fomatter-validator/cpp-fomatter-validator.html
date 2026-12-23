@@ -1,0 +1,1908 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>C++ Formatter &amp; Validator</title>
+  
+            <base href='https://ext-code.com/utils/misc/cpp-fomatter-validator/cpp-fomatter-validator.html'>
+            <link rel=canonical href='https://ext-code.com/utils/misc/cpp-fomatter-validator/cpp-fomatter-validator.html'>
+            
+            
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            canvas: '#F8FAFC',
+            ink: '#0F172A',
+            accent: '#4F46E5',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar & editor polish */
+    :root {
+      --bg-canvas: #F8FAFC;
+      --bg-panel: #FFFFFF;
+      --border-subtle: #E2E8F0;
+      --text-primary: #0F172A;
+      --text-muted: #64748B;
+      --accent: #4F46E5;
+      --gutter-bg: #F1F5F9;
+      --line-active: rgba(79, 70, 229, 0.06);
+    }
+    
+    html.dark {
+      --bg-canvas: #0B1120;
+      --bg-panel: #111827;
+      --border-subtle: #1F2937;
+      --text-primary: #F8FAFC;
+      --text-muted: #94A3B8;
+      --accent: #6366F1;
+      --gutter-bg: #0F172A;
+      --line-active: rgba(99, 102, 241, 0.12);
+    }
+    
+    * {
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      margin: 0;
+      overflow-x: hidden;
+    }
+    
+    .editor-mono {
+      font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-ligatures: contextual;
+      tab-size: 4;
+      -moz-tab-size: 4;
+    }
+    
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.55);
+    }
+    
+    /* Syntax highlighting tokens */
+    .tok-kw { color: #4F46E5; font-weight: 500; }
+    .tok-type { color: #0284C7; }
+    .tok-str { color: #059669; }
+    .tok-num { color: #D97706; }
+    .tok-cmt { color: #64748B; font-style: italic; }
+    .tok-pp { color: #9333EA; }
+    .tok-fn { color: #2563EB; }
+    
+    html.dark .tok-kw { color: #818CF8; font-weight: 500; }
+    html.dark .tok-type { color: #38BDF8; }
+    html.dark .tok-str { color: #34D399; }
+    html.dark .tok-num { color: #FBBF24; }
+    html.dark .tok-cmt { color: #64748B; font-style: italic; }
+    html.dark .tok-pp { color: #C084FC; }
+    html.dark .tok-fn { color: #60A5FA; }
+    
+    /* Diff lines */
+    .diff-add {
+      background-color: rgba(16, 185, 129, 0.14);
+      color: #065F46;
+    }
+    .diff-del {
+      background-color: rgba(239, 68, 68, 0.14);
+      color: #991B1B;
+    }
+    html.dark .diff-add {
+      background-color: rgba(16, 185, 129, 0.18);
+      color: #6EE7B7;
+    }
+    html.dark .diff-del {
+      background-color: rgba(239, 68, 68, 0.18);
+      color: #FCA5A5;
+    }
+    
+    /* Gutter markers */
+    .gutter-err {
+      background-color: rgba(239, 68, 68, 0.18);
+      color: #DC2626;
+      font-weight: 600;
+    }
+    .gutter-warn {
+      background-color: rgba(245, 158, 11, 0.18);
+      color: #D97706;
+      font-weight: 600;
+    }
+    .gutter-info {
+      background-color: rgba(79, 70, 229, 0.14);
+      color: #4F46E5;
+    }
+    
+    /* Resizer handle */
+    .resizer {
+      width: 6px;
+      cursor: col-resize;
+      background: transparent;
+      transition: background-color 0.15s ease;
+      position: relative;
+      z-index: 10;
+    }
+    .resizer:hover, .resizer.dragging {
+      background-color: #4F46E5;
+    }
+    
+    /* Toast animation */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-anim {
+      animation: toastIn 0.18s ease-out forwards;
+    }
+  </style>
+  
+    <style>
+    
+    
+  .seo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    
+    
+    </style>
+    
+    
+</head>
+<body class="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#0B1120] text-[#0F172A] dark:text-[#F8FAFC] selection:bg-indigo-500/20">
+
+  <!-- Top Toolbar -->
+  <header class="sticky top-0 z-30 border-b border-[#E2E8F0] dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur">
+    <div class="px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <!-- Left: Brand + Sample selector -->
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-mono text-xs font-semibold shadow-sm">
+            C++
+          </div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-semibold tracking-tight">C++ Formatter &amp; Validator</h1>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 text-[11px] font-medium rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70">
+              Client-Side Engine
+            </span>
+          </div>
+        </div>
+        
+        <div class="h-4 w-px bg-slate-200 dark:bg-slate-700 hidden sm:block"></div>
+        
+        <select id="sampleSelect" aria-label="Sample C++ snippets" class="text-xs font-medium rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+          <option value="">Samples…</option>
+          <option value="modern20">Modern C++20</option>
+          <option value="templates">Class &amp; Templates</option>
+          <option value="broken">Broken / Linty Code</option>
+          <option value="macros">Macros &amp; Preprocessor</option>
+        </select>
+      </div>
+      
+      <!-- Right: Primary Actions -->
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button id="formatBtn" title="Format code (Ctrl/Cmd+Shift+F or Alt+Shift+F)" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white shadow-sm transition">
+          <span>Format</span>
+          <kbd class="hidden lg:inline-block text-[10px] font-mono px-1 py-0.5 rounded bg-indigo-500/60 text-indigo-50">⌥⇧F</kbd>
+        </button>
+        
+        <button id="validateBtn" title="Validate &amp; lint code" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+          <span>Validate</span>
+        </button>
+        
+        <button id="optionsToggleBtn" aria-expanded="false" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+          <span>Options</span>
+          <span id="presetBadge" class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">LLVM</span>
+        </button>
+        
+        <div class="relative">
+          <button id="saveConfigBtn" type="button" aria-expanded="false" aria-controls="saveConfigPopover" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+            <span>Save Config</span>
+            <span id="savedConfigsCount" class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">0</span>
+          </button>
+          
+          <div id="saveConfigPopover" role="dialog" aria-label="Saved configurations" class="hidden absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl p-3.5 z-50 text-xs">
+            <div class="flex items-center justify-between pb-2 border-b border-[#E2E8F0] dark:border-slate-800">
+              <div>
+                <div class="font-semibold text-slate-900 dark:text-slate-100">Saved Configurations</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">Name and store formatting presets locally</div>
+              </div>
+              <button id="closeConfigPopoverBtn" type="button" aria-label="Close saved configurations" class="p-1 rounded-md text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+            </div>
+            
+            <form id="saveConfigForm" class="mt-3 flex flex-col gap-2">
+              <div class="flex gap-1.5">
+                <input id="configNameInput" type="text" maxlength="48" placeholder="e.g., Google Style 100, Kernel Tabs"
+                  class="flex-1 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-950 px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/40" />
+                <button type="submit" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shrink-0">
+                  Save
+                </button>
+              </div>
+              <div id="configPreviewText" class="font-mono text-[10px] text-slate-500 dark:text-slate-400 bg-[#F8FAFC] dark:bg-slate-950 border border-[#E2E8F0] dark:border-slate-800 rounded-lg px-2.5 py-1.5 truncate"></div>
+            </form>
+            
+            <div class="mt-3 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+              <span>Stored profiles</span>
+              <button id="exportConfigsBtn" type="button" class="text-indigo-600 dark:text-indigo-400 hover:underline font-medium">Export JSON</button>
+            </div>
+            
+            <div id="savedConfigsList" class="mt-1.5 max-h-52 overflow-y-auto flex flex-col gap-1.5"></div>
+          </div>
+        </div>
+        
+        <div class="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5 hidden sm:block"></div>
+        
+        <button id="undoBtn" title="Undo (Ctrl/Cmd+Z)" class="p-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 transition" aria-label="Undo">
+          ↩
+        </button>
+        <button id="redoBtn" title="Redo (Ctrl/Cmd+Shift+Z)" class="p-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 transition" aria-label="Redo">
+          ↪
+        </button>
+        
+        <button id="copyBtn" title="Copy formatted output" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+          Copy
+        </button>
+        
+        <button id="downloadBtn" title="Download formatted .cpp file" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+          .cpp
+        </button>
+        
+        <button id="clearBtn" title="Clear editor" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 transition">
+          Clear
+        </button>
+        
+        <button id="themeBtn" title="Toggle light/dark theme" class="p-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition" aria-label="Toggle theme">
+          <span id="themeIcon">🌙</span>
+        </button>
+      </div>
+    </div>
+    
+    <!-- Collapsible Formatting Options Bar -->
+    <div id="optionsPanel" class="border-t border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 px-3 sm:px-4 py-3">
+      <div class="max-w-full flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs">
+            <span class="font-semibold text-slate-800 dark:text-slate-100">Formatting &amp; Validator Options</span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:inline">Changes apply immediately</span>
+          </div>
+          <button id="closeOptionsBtn" type="button" aria-label="Close options panel" class="p-1 rounded-md text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition">
+            ✕
+          </button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+          <label class="flex flex-col gap-1">
+            <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">.clang-format Preset</span>
+            <select id="optPreset" class="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5">
+              <option value="LLVM">LLVM</option>
+              <option value="Google">Google</option>
+              <option value="Mozilla">Mozilla</option>
+              <option value="WebKit">WebKit</option>
+              <option value="Custom">Custom</option>
+            </select>
+          </label>
+          
+          <label class="flex flex-col gap-1">
+            <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Indent Style</span>
+            <select id="optIndentStyle" class="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5">
+              <option value="spaces">Spaces</option>
+              <option value="tabs">Tabs</option>
+            </select>
+          </label>
+          
+          <label class="flex flex-col gap-1">
+            <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Indent Width</span>
+            <select id="optIndentWidth" class="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5">
+              <option value="2">2</option>
+              <option value="4">4</option>
+              <option value="8">8</option>
+            </select>
+          </label>
+          
+          <label class="flex flex-col gap-1">
+            <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Brace Style</span>
+            <select id="optBraceStyle" class="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5">
+              <option value="attach">Attach (K&amp;R)</option>
+              <option value="allman">Allman</option>
+            </select>
+          </label>
+          
+          <label class="flex flex-col gap-1">
+            <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Pointer Align</span>
+            <select id="optPointerAlign" class="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5">
+              <option value="left">Left (int* p)</option>
+              <option value="middle">Middle (int * p)</option>
+              <option value="right">Right (int *p)</option>
+            </select>
+          </label>
+          
+          <label class="flex flex-col gap-1">
+            <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Column Limit</span>
+            <input id="optColumnLimit" type="number" min="40" max="240" value="100" class="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5" />
+          </label>
+        </div>
+        
+        <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex flex-wrap items-center gap-4">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="optSortIncludes" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" checked />
+              <span>Sort &amp; group #includes</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="optNormalizeBlanks" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" checked />
+              <span>Normalize blank lines</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="optTrimTrailing" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" checked />
+              <span>Trim trailing whitespace</span>
+            </label>
+          </div>
+          
+          <div class="flex items-center gap-2">
+            <button id="exportClangBtn" class="px-2.5 py-1 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 font-medium">
+              Export .clang-format
+            </button>
+            <button id="importClangBtn" class="px-2.5 py-1 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 font-medium">
+              Import
+            </button>
+            <button id="resetDefaultsBtn" class="px-2.5 py-1 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-medium">
+              Reset Defaults
+            </button>
+          </div>
+        </div>
+        
+        <!-- Inline .clang-format snippet drawer -->
+        <div id="clangSnippetBox" class="hidden flex flex-col gap-1.5">
+          <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+            <span class="font-mono">.clang-format snippet</span>
+            <div class="flex gap-2">
+              <button id="applyClangBtn" class="text-indigo-600 dark:text-indigo-400 font-medium hover:underline">Apply snippet</button>
+              <button id="closeClangBtn" class="hover:underline">Hide</button>
+            </div>
+          </div>
+          <textarea id="clangTextarea" rows="5" class="editor-mono w-full text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-950 p-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"></textarea>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Output Options Strip (below extended options, above split panes) -->
+    <div id="outputOptionsBar" class="border-t border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 px-3 sm:px-4 py-1.5 flex items-center justify-between text-xs gap-2 flex-wrap">
+      <div class="flex items-center gap-1" role="tablist">
+        <button data-tab="formatted" role="tab" aria-selected="true" class="out-tab px-2.5 py-1 rounded-md font-medium bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm border border-[#E2E8F0] dark:border-slate-700">
+          Formatted Code
+        </button>
+        <button data-tab="diagnostics" role="tab" aria-selected="false" class="out-tab inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800">
+          <span>Validation &amp; Diagnostics</span>
+          <span id="diagBadge" class="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">0</span>
+        </button>
+        <button data-tab="summary" role="tab" aria-selected="false" class="out-tab px-2.5 py-1 rounded-md font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800">
+          AST / Token Summary
+        </button>
+      </div>
+      
+      <div id="formattedControls" class="flex items-center gap-2">
+        <span id="outputPresetStatus" class="font-mono text-[11px] text-slate-500 dark:text-slate-400">LLVM</span>
+        <button id="diffToggleBtn" class="px-2 py-1 rounded-md text-[11px] font-medium border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700">
+          Diff View: Off
+        </button>
+      </div>
+    </div>
+  </header>
+  
+  <!-- Main Split Workspace -->
+  <main id="workspace" class="flex-1 flex flex-row min-h-0 overflow-x-auto lg:overflow-hidden">
+    <!-- Left Pane: Source Editor -->
+    <section id="leftPane" class="w-1/2 min-w-[300px] shrink-0 lg:shrink flex flex-col min-h-[340px] lg:min-h-0 bg-white dark:bg-[#111827] border-r border-[#E2E8F0] dark:border-slate-800">
+      <div class="flex items-center justify-between px-3 py-1.5 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/50 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="font-semibold text-slate-700 dark:text-slate-200">Source</span>
+          <span id="fileNameLabel" class="font-mono text-[11px] text-slate-500 dark:text-slate-400">main.cpp</span>
+          <label class="cursor-pointer text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline">
+            Upload
+            <input id="fileInput" type="file" accept=".cpp,.cc,.cxx,.hpp,.hh,.hxx,.h,.ipp,.tpp" class="hidden" />
+          </label>
+        </div>
+        <div id="editorStats" class="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+          0 lines · 0 chars · 0 B
+        </div>
+      </div>
+      
+      <!-- Editor + Gutter + Dropzone -->
+      <div id="dropZone" class="relative flex-1 flex min-h-0 overflow-hidden">
+        <!-- Line Gutter -->
+        <div id="gutter" class="editor-mono select-none shrink-0 w-12 sm:w-14 py-3 text-right pr-2.5 text-xs leading-6 bg-[#F1F5F9] dark:bg-slate-900 text-slate-400 dark:text-slate-500 border-r border-[#E2E8F0] dark:border-slate-800 overflow-hidden"></div>
+        
+        <!-- Textarea -->
+        <div class="relative flex-1 min-w-0">
+          <textarea id="sourceEditor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"
+            aria-label="C++ Source Code Editor"
+            class="editor-mono w-full h-full resize-none border-0 bg-transparent px-3 py-3 text-xs sm:text-[13px] leading-6 text-[#0F172A] dark:text-slate-100 focus:outline-none overflow-auto whitespace-pre"></textarea>
+            
+          <!-- Drag & Drop overlay -->
+          <div id="dropOverlay" class="hidden absolute inset-0 bg-indigo-600/10 backdrop-blur-[1px] border-2 border-dashed border-indigo-500 flex items-center justify-center pointer-events-none">
+            <div class="px-4 py-2 rounded-xl bg-white dark:bg-slate-900 shadow-lg border border-indigo-200 dark:border-indigo-800 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+              Drop .cpp / .hpp / .h file to load
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    
+    <!-- Resizer (Desktop) -->
+    <div id="resizer" class="resizer block" role="separator" aria-orientation="vertical" title="Drag to resize panes"></div>
+    
+    <!-- Right Pane: Tabbed Output -->
+    <section id="rightPane" class="flex-1 min-w-[300px] flex flex-col min-h-[340px] lg:min-h-0 bg-white dark:bg-[#111827]">
+      <div class="flex items-center justify-between px-3 py-1.5 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/50 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="font-semibold text-slate-700 dark:text-slate-200">Output</span>
+          <span id="outputPresetStatus" class="font-mono text-[11px] text-slate-500 dark:text-slate-400">LLVM</span>
+        </div>
+        <div id="outputStats" class="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+          0 lines · 0 chars · 0 B
+        </div>
+      </div>
+      
+      <!-- Tab 1: Formatted Code -->
+      <div id="tabFormatted" class="flex-1 overflow-auto p-3">
+        <pre id="formattedView" class="editor-mono text-xs sm:text-[13px] leading-6 whitespace-pre m-0"></pre>
+        <div id="diffView" class="hidden editor-mono text-xs sm:text-[13px] leading-6"></div>
+      </div>
+      
+      <!-- Tab 2: Diagnostics -->
+      <div id="tabDiagnostics" class="hidden flex-1 overflow-auto p-3">
+        <div id="diagnosticsList" class="flex flex-col gap-2"></div>
+      </div>
+      
+      <!-- Tab 3: Summary -->
+      <div id="tabSummary" class="hidden flex-1 overflow-auto p-4">
+        <div id="summaryContent" class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs"></div>
+      </div>
+    </section>
+  </main>
+  
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  
+  <script>
+    (function () {
+      'use strict';
+      
+      // =========================================================================
+      // Sample C++ Snippets
+      // =========================================================================
+      const SAMPLES = {
+        modern20: `#include <vector>
+#include "my_header.hpp"
+#include <iostream>
+#include <algorithm>
+#include <ranges>
+
+namespace demo::math {
+template<typename T>
+concept Numeric = std::integral<T> || std::floating_point<T>;
+
+auto compute_sum(const std::vector<int>& values) -> int {
+int total=0;
+for(const auto& v:values){
+if(v>0){total+=v;}
+}
+return total;
+}
+}
+
+int main(){
+std::vector<int> data{1,-2,3,4,-5,6};
+auto res=demo::math::compute_sum(data);
+std::cout<<"Result: "<<res<<std::endl;
+return 0;
+}`,
+        templates: `#include <memory>
+#include <string>
+#include <utility>
+
+template <typename T, typename Alloc = std::allocator<T>>
+class Buffer {
+public:
+explicit Buffer(std::size_t n) : size_(n), data_(std::make_unique<T[]>(n)) {}
+Buffer(const Buffer&) = delete;
+Buffer& operator=(const Buffer&) = delete;
+Buffer(Buffer&&) noexcept = default;
+Buffer& operator=(Buffer&&) noexcept = default;
+
+T* get() noexcept { return data_.get(); }
+const T* get() const noexcept { return data_.get(); }
+std::size_t size() const noexcept { return size_; }
+
+private:
+std::size_t size_;
+std::unique_ptr<T[]> data_;
+};`,
+        broken: `using namespace std;
+#include <iostream>
+#include <iostream>
+#include <string>
+
+int bad_func(int x) {
+string msg = "unterminated string
+int y = (int)x;
+if (y > 0 {
+cout << "hi" << endl
+return y;
+}`,
+        macros: `#pragma once
+#define MAX_BUF(a, b) ((a) > (b) ? (a) : (b))
+#define LOG_MSG(fmt) R"(RAW_PREFIX: )" fmt
+
+#ifdef DEBUG
+#define DBG(x) do { std::cerr << x << '\\n'; } while (0)
+#else
+#define DBG(x) ((void)0)
+#endif
+
+const char* banner = R"SQL(
+SELECT id, name
+FROM users
+WHERE active = 1;
+)SQL";`
+      };
+      
+      // =========================================================================
+      // .clang-format Presets
+      // =========================================================================
+      const PRESETS = {
+        LLVM: {
+          preset: 'LLVM',
+          indentStyle: 'spaces',
+          indentWidth: 2,
+          braceStyle: 'attach',
+          pointerAlign: 'left',
+          columnLimit: 80,
+          sortIncludes: true,
+          normalizeBlanks: true,
+          trimTrailing: true
+        },
+        Google: {
+          preset: 'Google',
+          indentStyle: 'spaces',
+          indentWidth: 2,
+          braceStyle: 'attach',
+          pointerAlign: 'left',
+          columnLimit: 80,
+          sortIncludes: true,
+          normalizeBlanks: true,
+          trimTrailing: true
+        },
+        Mozilla: {
+          preset: 'Mozilla',
+          indentStyle: 'spaces',
+          indentWidth: 2,
+          braceStyle: 'allman',
+          pointerAlign: 'right',
+          columnLimit: 90,
+          sortIncludes: true,
+          normalizeBlanks: true,
+          trimTrailing: true
+        },
+        WebKit: {
+          preset: 'WebKit',
+          indentStyle: 'spaces',
+          indentWidth: 4,
+          braceStyle: 'allman',
+          pointerAlign: 'right',
+          columnLimit: 120,
+          sortIncludes: false,
+          normalizeBlanks: true,
+          trimTrailing: true
+        }
+      };
+      
+      const STORAGE_KEYS = {
+        opts: 'cppfv_options_v1',
+        draft: 'cppfv_draft_v1',
+        theme: 'cppfv_theme_v1',
+        configs: 'cppfv_saved_configs_v1'
+      };
+      
+      // =========================================================================
+      // State
+      // =========================================================================
+      let options = { ...PRESETS.LLVM };
+      let savedConfigs = [];
+      let undoStack = [];
+      let redoStack = [];
+      let diffEnabled = false;
+      let lastFormatted = '';
+      let lastDiagnostics = [];
+      
+      // DOM Elements
+      const el = {
+        html: document.documentElement,
+        sampleSelect: document.getElementById('sampleSelect'),
+        formatBtn: document.getElementById('formatBtn'),
+        validateBtn: document.getElementById('validateBtn'),
+        optionsToggleBtn: document.getElementById('optionsToggleBtn'),
+        optionsPanel: document.getElementById('optionsPanel'),
+        closeOptionsBtn: document.getElementById('closeOptionsBtn'),
+        saveConfigBtn: document.getElementById('saveConfigBtn'),
+        saveConfigPopover: document.getElementById('saveConfigPopover'),
+        closeConfigPopoverBtn: document.getElementById('closeConfigPopoverBtn'),
+        saveConfigForm: document.getElementById('saveConfigForm'),
+        configNameInput: document.getElementById('configNameInput'),
+        configPreviewText: document.getElementById('configPreviewText'),
+        savedConfigsCount: document.getElementById('savedConfigsCount'),
+        savedConfigsList: document.getElementById('savedConfigsList'),
+        exportConfigsBtn: document.getElementById('exportConfigsBtn'),
+        presetBadge: document.getElementById('presetBadge'),
+        undoBtn: document.getElementById('undoBtn'),
+        redoBtn: document.getElementById('redoBtn'),
+        copyBtn: document.getElementById('copyBtn'),
+        downloadBtn: document.getElementById('downloadBtn'),
+        clearBtn: document.getElementById('clearBtn'),
+        themeBtn: document.getElementById('themeBtn'),
+        themeIcon: document.getElementById('themeIcon'),
+        optPreset: document.getElementById('optPreset'),
+        optIndentStyle: document.getElementById('optIndentStyle'),
+        optIndentWidth: document.getElementById('optIndentWidth'),
+        optBraceStyle: document.getElementById('optBraceStyle'),
+        optPointerAlign: document.getElementById('optPointerAlign'),
+        optColumnLimit: document.getElementById('optColumnLimit'),
+        optSortIncludes: document.getElementById('optSortIncludes'),
+        optNormalizeBlanks: document.getElementById('optNormalizeBlanks'),
+        optTrimTrailing: document.getElementById('optTrimTrailing'),
+        exportClangBtn: document.getElementById('exportClangBtn'),
+        importClangBtn: document.getElementById('importClangBtn'),
+        resetDefaultsBtn: document.getElementById('resetDefaultsBtn'),
+        clangSnippetBox: document.getElementById('clangSnippetBox'),
+        clangTextarea: document.getElementById('clangTextarea'),
+        applyClangBtn: document.getElementById('applyClangBtn'),
+        closeClangBtn: document.getElementById('closeClangBtn'),
+        fileNameLabel: document.getElementById('fileNameLabel'),
+        fileInput: document.getElementById('fileInput'),
+        editorStats: document.getElementById('editorStats'),
+        dropZone: document.getElementById('dropZone'),
+        dropOverlay: document.getElementById('dropOverlay'),
+        gutter: document.getElementById('gutter'),
+        sourceEditor: document.getElementById('sourceEditor'),
+        resizer: document.getElementById('resizer'),
+        leftPane: document.getElementById('leftPane'),
+        rightPane: document.getElementById('rightPane'),
+        tabs: Array.from(document.querySelectorAll('.out-tab')),
+        diagBadge: document.getElementById('diagBadge'),
+        formattedControls: document.getElementById('formattedControls'),
+        diffToggleBtn: document.getElementById('diffToggleBtn'),
+        outputStats: document.getElementById('outputStats'),
+        tabFormatted: document.getElementById('tabFormatted'),
+        tabDiagnostics: document.getElementById('tabDiagnostics'),
+        tabSummary: document.getElementById('tabSummary'),
+        formattedView: document.getElementById('formattedView'),
+        diffView: document.getElementById('diffView'),
+        diagnosticsList: document.getElementById('diagnosticsList'),
+        summaryContent: document.getElementById('summaryContent'),
+        toastContainer: document.getElementById('toastContainer')
+      };
+      
+      // =========================================================================
+      // Toast Notifications (no alert/confirm)
+      // =========================================================================
+      function showToast(message, type = 'info') {
+        const colors = {
+          info: 'border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100',
+          success: 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200',
+          warn: 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-200',
+          error: 'border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950 text-rose-800 dark:text-rose-200'
+        };
+        const div = document.createElement('div');
+        div.className = `toast-anim pointer-events-auto px-3.5 py-2 rounded-lg border shadow-md text-xs font-medium ${colors[type] || colors.info}`;
+        div.textContent = message;
+        el.toastContainer.appendChild(div);
+        setTimeout(() => {
+          div.style.opacity = '0';
+          div.style.transition = 'opacity 0.2s ease';
+          setTimeout(() => div.remove(), 220);
+        }, 2400);
+      }
+      
+      // =========================================================================
+      // Persistence
+      // =========================================================================
+      function loadState() {
+        try {
+          // Strictly light mode by default on load
+          const savedTheme = localStorage.getItem(STORAGE_KEYS.theme);
+          if (savedTheme === 'dark') {
+            setTheme('dark', false);
+          } else {
+            setTheme('light', false);
+          }
+          
+          const savedOpts = localStorage.getItem(STORAGE_KEYS.opts);
+          if (savedOpts) {
+            options = { ...options, ...JSON.parse(savedOpts) };
+          }
+          const rawConfigs = localStorage.getItem(STORAGE_KEYS.configs);
+          if (rawConfigs) {
+            const parsed = JSON.parse(rawConfigs);
+            if (Array.isArray(parsed)) savedConfigs = parsed;
+          }
+          syncOptionsUI();
+          renderSavedConfigs();
+          
+          const savedDraft = localStorage.getItem(STORAGE_KEYS.draft);
+          el.sourceEditor.value = savedDraft !== null ? savedDraft : SAMPLES.modern20;
+          undoStack = [el.sourceEditor.value];
+        } catch (err) {
+          el.sourceEditor.value = SAMPLES.modern20;
+        }
+      }
+      
+      function saveOptions() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.opts, JSON.stringify(options));
+        } catch (_) {}
+        updateConfigPreview();
+      }
+      
+      function persistSavedConfigs() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.configs, JSON.stringify(savedConfigs));
+        } catch (_) {}
+        renderSavedConfigs();
+      }
+      
+      function formatConfigSummary(cfg) {
+        const indent = cfg.indentStyle === 'tabs' ? 'Tabs' : `${cfg.indentWidth}sp`;
+        const brace = cfg.braceStyle === 'allman' ? 'Allman' : 'Attach';
+        return `${cfg.preset || 'Custom'} · ${indent} · ${brace} · ptr:${cfg.pointerAlign} · col:${cfg.columnLimit}`;
+      }
+      
+      function updateConfigPreview() {
+        if (el.configPreviewText) {
+          el.configPreviewText.textContent = formatConfigSummary(options);
+        }
+      }
+      
+      function renderSavedConfigs() {
+        el.savedConfigsCount.textContent = String(savedConfigs.length);
+        if (savedConfigs.length === 0) {
+          el.savedConfigsList.innerHTML = `
+            <div class="p-3 rounded-lg border border-dashed border-[#E2E8F0] dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400 text-center">
+              No saved configurations yet. Give the current setup a name above.
+            </div>`;
+          return;
+        }
+        
+        el.savedConfigsList.innerHTML = savedConfigs.map((cfg) => `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-950/70">
+            <div class="min-w-0 flex-1">
+              <div class="font-medium text-slate-900 dark:text-slate-100 truncate">${escapeHtml(cfg.name)}</div>
+              <div class="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(formatConfigSummary(cfg.options))}</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" data-load-id="${escapeHtml(cfg.id)}" class="cfg-load px-2 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-medium">Load</button>
+              <button type="button" data-del-id="${escapeHtml(cfg.id)}" aria-label="Delete ${escapeHtml(cfg.name)}" class="cfg-del px-1.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 text-[11px]">✕</button>
+            </div>
+          </div>`).join('');
+          
+        el.savedConfigsList.querySelectorAll('.cfg-load').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-load-id');
+            const found = savedConfigs.find((c) => c.id === id);
+            if (!found) return;
+            options = { ...PRESETS.LLVM, ...found.options };
+            syncOptionsUI();
+            saveOptions();
+            runPipeline(true);
+            showToast(`Loaded "${found.name}"`, 'success');
+          });
+        });
+        
+        el.savedConfigsList.querySelectorAll('.cfg-del').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-del-id');
+            const found = savedConfigs.find((c) => c.id === id);
+            savedConfigs = savedConfigs.filter((c) => c.id !== id);
+            persistSavedConfigs();
+            showToast(`Deleted "${found ? found.name : 'config'}"`, 'info');
+          });
+        });
+      }
+      function syncOptionsUI() {
+        el.optPreset.value = options.preset || 'Custom';
+        el.presetBadge.textContent = options.preset || 'Custom';
+        const outputPresetStatus = document.getElementById('outputPresetStatus');
+        if (outputPresetStatus) outputPresetStatus.textContent = options.preset || 'Custom';
+        el.optIndentStyle.value = options.indentStyle;
+        el.optIndentWidth.value = String(options.indentWidth);
+        el.optBraceStyle.value = options.braceStyle;
+        el.optPointerAlign.value = options.pointerAlign;
+        el.optColumnLimit.value = String(options.columnLimit);
+        el.optSortIncludes.checked = !!options.sortIncludes;
+        el.optNormalizeBlanks.checked = !!options.normalizeBlanks;
+        el.optTrimTrailing.checked = !!options.trimTrailing;
+        el.sourceEditor.style.tabSize = String(options.indentWidth);
+        updateConfigPreview();
+      }
+      
+      function jumpToLine(lineNum) {
+        const lines = el.sourceEditor.value.split('\n');
+        const clamped = Math.max(1, Math.min(lines.length, lineNum));
+        let pos = 0;
+        for (let i = 0; i < clamped - 1; i++) pos += lines[i].length + 1;
+        el.sourceEditor.focus();
+        el.sourceEditor.setSelectionRange(pos, pos);
+        el.sourceEditor.scrollTop = Math.max(0, (clamped - 3) * 24);
+        showToast(`Jumped to line ${clamped}`, 'info');
+      }
+      
+      function runPipeline(notify = false) {
+        lastFormatted = formatCpp(el.sourceEditor.value, options);
+        lastDiagnostics = validateCpp(el.sourceEditor.value, options);
+        renderGutterAndStats();
+        renderFormatted();
+        renderDiagnostics();
+        renderSummary();
+        saveDraft();
+        if (notify) {
+          const errs = lastDiagnostics.filter((d) => d.severity === 'error').length;
+          showToast(
+            errs ? `Formatted with ${errs} error(s) found` : 'Formatted & validated',
+            errs ? 'warn' : 'success'
+          );
+        }
+      }
+      
+      function pushUndo(val) {
+        if (undoStack[undoStack.length - 1] === val) return;
+        undoStack.push(val);
+        if (undoStack.length > 60) undoStack.shift();
+        redoStack = [];
+        updateUndoButtons();
+      }
+      
+      function updateUndoButtons() {
+        el.undoBtn.disabled = undoStack.length <= 1;
+        el.redoBtn.disabled = redoStack.length === 0;
+      }
+      
+      // =========================================================================
+      // Theme, Draft & HTML Helpers
+      // =========================================================================
+      function setTheme(mode, persist) {
+        const isDark = mode === 'dark';
+        el.html.classList.toggle('dark', isDark);
+        el.html.classList.toggle('light', !isDark);
+        el.themeIcon.textContent = isDark ? '☀️' : '🌙';
+        if (persist) {
+          try {
+            localStorage.setItem(STORAGE_KEYS.theme, isDark ? 'dark' : 'light');
+          } catch (_) {}
+        }
+      }
+      
+      function saveDraft() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.draft, el.sourceEditor.value);
+        } catch (_) {}
+      }
+      
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+      
+      // =========================================================================
+      // .clang-format Import / Export
+      // =========================================================================
+      function exportClangFormat() {
+        const lines = [
+          `BasedOnStyle: ${options.preset && options.preset !== 'Custom' ? options.preset : 'LLVM'}`,
+          `UseTab: ${options.indentStyle === 'tabs' ? 'Always' : 'Never'}`,
+          `IndentWidth: ${Number(options.indentWidth) || 4}`,
+          `BreakBeforeBraces: ${options.braceStyle === 'allman' ? 'Allman' : 'Attach'}`,
+          `PointerAlignment: ${options.pointerAlign === 'right' ? 'Right' : options.pointerAlign === 'middle' ? 'Middle' : 'Left'}`,
+          `ColumnLimit: ${Number(options.columnLimit) || 100}`,
+          `SortIncludes: ${options.sortIncludes ? 'CaseSensitive' : 'Never'}`
+        ];
+        return lines.join('\n');
+      }
+      
+      function parseClangFormat(text) {
+        const next = { ...options, preset: 'Custom' };
+        const rawLines = String(text || '').split(/\r?\n/);
+        for (const raw of rawLines) {
+          const line = raw.split('#')[0].trim();
+          const idx = line.indexOf(':');
+          if (idx === -1) continue;
+          const key = line.slice(0, idx).trim();
+          const val = line.slice(idx + 1).trim();
+          if (key === 'BasedOnStyle' && PRESETS[val]) {
+            Object.assign(next, PRESETS[val]);
+          } else if (key === 'UseTab') {
+            next.indentStyle = /^(always|forindentation|forcontinuationandindentation)$/i.test(val) ? 'tabs' : 'spaces';
+          } else if (key === 'IndentWidth') {
+            const n = parseInt(val, 10);
+            if ([2, 4, 8].includes(n)) next.indentWidth = n;
+          } else if (key === 'BreakBeforeBraces') {
+            next.braceStyle = /^allman$/i.test(val) ? 'allman' : 'attach';
+          } else if (key === 'PointerAlignment') {
+            const lower = val.toLowerCase();
+            if (lower === 'left' || lower === 'middle' || lower === 'right') next.pointerAlign = lower;
+          } else if (key === 'ColumnLimit') {
+            const n = parseInt(val, 10);
+            if (!Number.isNaN(n) && n >= 40 && n <= 240) next.columnLimit = n;
+          } else if (key === 'SortIncludes') {
+            next.sortIncludes = !/^(never|false|0)$/i.test(val);
+          }
+        }
+        return next;
+      }
+      
+      // =========================================================================
+      // Client-Side C++ Formatter
+      // =========================================================================
+      function formatCpp(source, opts) {
+        if (!source) return '';
+        const indentUnit = opts.indentStyle === 'tabs' ? '\t' : ' '.repeat(Number(opts.indentWidth) || 4);
+        const normalized = String(source).replace(/\r\n?/g, '\n');
+        
+        // Protect raw string literals (R"DELIM(...)DELIM") before line-based passes
+        const rawStrings = [];
+        const protectedSrc = normalized.replace(/R"([A-Za-z0-9_]*)\([\s\S]*?\)\1"/g, (match) => {
+          const id = rawStrings.length;
+          rawStrings.push(match);
+          return `__CPP_RAW_STR_${id}__`;
+        });
+        
+        let lines = protectedSrc.split('\n');
+        
+        // Optional #include grouping & sorting
+        if (opts.sortIncludes) {
+          const sysIncludes = new Set();
+          const localIncludes = new Set();
+          const includeIndices = [];
+          lines.forEach((line, idx) => {
+            const m = line.match(/^\s*#\s*include\s*(<[^>]+>|"[^"]+")\s*$/);
+            if (m) {
+              includeIndices.push(idx);
+              const target = m[1];
+              if (target.startsWith('<')) sysIncludes.add(`#include ${target}`);
+              else localIncludes.add(`#include ${target}`);
+            }
+          });
+          if (includeIndices.length > 1) {
+            const sortedSys = Array.from(sysIncludes).sort((a, b) => a.localeCompare(b));
+            const sortedLocal = Array.from(localIncludes).sort((a, b) => a.localeCompare(b));
+            const merged = [];
+            if (sortedSys.length) merged.push(...sortedSys);
+            if (sortedSys.length && sortedLocal.length) merged.push('');
+            if (sortedLocal.length) merged.push(...sortedLocal);
+            
+            const firstIdx = includeIndices[0];
+            const indexSet = new Set(includeIndices);
+            const before = lines.slice(0, firstIdx).filter((_, i) => !indexSet.has(i));
+            const after = lines.slice(firstIdx).filter((line, i) => !indexSet.has(firstIdx + i));
+            lines = [...before, ...merged, ...after];
+          }
+        }
+        
+        // Brace placement & indentation pass
+        let depth = 0;
+        const outLines = [];
+        let inBlockComment = false;
+        
+        for (let i = 0; i < lines.length; i++) {
+          let line = lines[i];
+          if (opts.trimTrailing) line = line.replace(/[ \t]+$/g, '');
+          const trimmed = line.trim();
+          
+          // Preprocessor directives stay at column 0
+          if (!inBlockComment && trimmed.startsWith('#')) {
+            outLines.push(trimmed);
+            continue;
+          }
+          
+          // Block comments
+          if (inBlockComment) {
+            outLines.push(indentUnit.repeat(Math.max(0, depth)) + (trimmed.startsWith('*') ? ' ' + trimmed : trimmed));
+            if (trimmed.includes('*/')) inBlockComment = false;
+            continue;
+          }
+          
+          // Blank lines
+          if (trimmed === '') {
+            if (opts.normalizeBlanks) {
+              const prevEmpty = outLines.length > 0 && outLines[outLines.length - 1] === '';
+              if (!prevEmpty && outLines.length > 0) outLines.push('');
+            } else {
+              outLines.push('');
+            }
+            continue;
+          }
+          
+          // Pointer alignment on non-comment, non-string tokens
+          let formattedLine = applyPointerAlignment(trimmed, opts.pointerAlign);
+          
+          // Access specifiers (public:, private:, protected:)
+          if (/^(public|private|protected)\s*:$/.test(formattedLine)) {
+            const specDepth = Math.max(0, depth - 1);
+            outLines.push(indentUnit.repeat(specDepth) + formattedLine);
+            continue;
+          }
+          
+          // Closing braces/brackets first
+          const leadingCloseMatch = formattedLine.match(/^([}\]]+)/);
+          if (leadingCloseMatch) {
+            const closeCount = leadingCloseMatch[1].length;
+            depth = Math.max(0, depth - closeCount);
+          }
+          
+          // Allman brace style: move standalone '{' after a header to its own line
+          if (opts.braceStyle === 'allman' && formattedLine.endsWith('{') && !formattedLine.startsWith('{')) {
+            const head = formattedLine.slice(0, -1).trimEnd();
+            if (head) outLines.push(indentUnit.repeat(depth) + head);
+            outLines.push(indentUnit.repeat(depth) + '{');
+            depth++;
+            continue;
+          }
+          
+          // Attach brace style: pull standalone '{' onto previous line if appropriate
+          if (opts.braceStyle === 'attach' && formattedLine === '{' && outLines.length > 0) {
+            const prevIdx = outLines.length - 1;
+            const prev = outLines[prevIdx];
+            if (prev && !prev.endsWith('{') && !prev.endsWith(';') && !prev.trim().startsWith('#')) {
+              outLines[prevIdx] = prev + ' {';
+              depth++;
+              continue;
+            }
+          }
+          
+          outLines.push(indentUnit.repeat(depth) + formattedLine);
+          
+          // Track block comments & net brace delta
+          const startsBlockCmt = formattedLine.includes('/*') && !formattedLine.includes('*/');
+          if (startsBlockCmt) inBlockComment = true;
+          
+          const stripped = formattedLine
+            .replace(/\/\/.*$/, '')
+            .replace(/"(?:\\.|[^"\\])*"/g, '')
+            .replace(/'(?:\\.|[^'\\])*'/g, '');
+            
+          if (!leadingCloseMatch) {
+            for (const ch of stripped) {
+              if (ch === '{') depth++;
+              else if (ch === '}') depth = Math.max(0, depth - 1);
+            }
+          } else {
+            const rest = stripped.slice(leadingCloseMatch[1].length);
+            for (const ch of rest) {
+              if (ch === '{') depth++;
+              else if (ch === '}') depth = Math.max(0, depth - 1);
+            }
+          }
+        }
+        
+        let result = outLines.join('\n');
+        if (opts.normalizeBlanks) {
+          result = result.replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '');
+        }
+        if (opts.trimTrailing) {
+          result = result.split('\n').map((l) => l.replace(/[ \t]+$/g, '')).join('\n');
+        }
+        if (result && !result.endsWith('\n')) result += '\n';
+        
+        // Restore raw string literals
+        result = result.replace(/__CPP_RAW_STR_(\d+)__/g, (_, id) => rawStrings[Number(id)] || '');
+        return result;
+      }
+      
+      function applyPointerAlignment(line, align) {
+        // Skip comments and preprocessor lines
+        if (line.startsWith('//') || line.startsWith('#')) return line;
+        // Replace * when preceded by an identifier/type and followed by identifier or space
+        return line.replace(/([A-Za-z0-9_>])\s*\*\s*([A-Za-z0-9_])/g, (_, left, right) => {
+          if (align === 'right') return `${left} *${right}`;
+          if (align === 'middle') return `${left} * ${right}`;
+          return `${left}* ${right}`;
+        });
+      }
+      
+      // =========================================================================
+      // Client-Side C++ Validator & Linter
+      // =========================================================================
+      function validateCpp(source, opts) {
+        const diagnostics = [];
+        const lines = String(source || '').split(/\r?\n/);
+        const colLimit = Number(opts.columnLimit) || 100;
+        
+        let braceBalance = 0;
+        let parenBalance = 0;
+        let bracketBalance = 0;
+        let angleBalance = 0;
+        let inBlockComment = false;
+        let blockCommentStartLine = 1;
+        const seenIncludes = new Map();
+        
+        lines.forEach((line, idx) => {
+          const lineNum = idx + 1;
+          
+          // Column limit check
+          if (line.length > colLimit) {
+            diagnostics.push({
+              line: lineNum,
+              severity: 'warning',
+              code: 'STYLE001',
+              message: `Line exceeds column limit (${line.length} > ${colLimit}).`
+            });
+          }
+          
+          // Trailing whitespace
+          if (/[ \t]+$/.test(line)) {
+            diagnostics.push({
+              line: lineNum,
+              severity: 'info',
+              code: 'STYLE002',
+              message: 'Trailing whitespace detected.'
+            });
+          }
+          
+          // Duplicate #include
+          const incMatch = line.match(/^\s*#\s*include\s*(<[^>]+>|"[^"]+")/);
+          if (incMatch) {
+            const target = incMatch[1];
+            if (seenIncludes.has(target)) {
+              diagnostics.push({
+                line: lineNum,
+                severity: 'warning',
+                code: 'INC001',
+                message: `Duplicate include ${target} (first seen on line ${seenIncludes.get(target)}).`
+              });
+            } else {
+              seenIncludes.set(target, lineNum);
+            }
+          }
+          
+          // using namespace std
+          if (/\busing\s+namespace\s+std\s*;/.test(line)) {
+            diagnostics.push({
+              line: lineNum,
+              severity: 'warning',
+              code: 'CPP001',
+              message: 'Avoid "using namespace std;" in headers or global scope.'
+            });
+          }
+          
+          // std::endl flush warning
+          if (/\bstd::endl\b/.test(line)) {
+            diagnostics.push({
+              line: lineNum,
+              severity: 'info',
+              code: 'PERF001',
+              message: 'std::endl forces a stream flush; prefer "\\n" unless flushing is required.'
+            });
+          }
+          
+          // C-style cast
+          if (/\(\s*(?:int|long|short|char|float|double|unsigned|size_t)\s*\)\s*[A-Za-z_(]/.test(line)) {
+            diagnostics.push({
+              line: lineNum,
+              severity: 'info',
+              code: 'CPP002',
+              message: 'Consider using static_cast<> instead of a C-style cast.'
+            });
+          }
+          
+          // Track block comments & quotes (skipping raw string literals)
+          if (inBlockComment) {
+            if (line.includes('*/')) inBlockComment = false;
+            return;
+          }
+          
+          const trimmed = line.trim();
+          if (trimmed.startsWith('#')) return;
+          
+          // Check for unclosed single-line string literal (ignoring raw strings)
+          if (!/R"[^"]*\(/.test(line)) {
+            let inStr = false;
+            let escaped = false;
+            for (let c = 0; c < line.length; c++) {
+              const ch = line[c];
+              if (escaped) {
+                escaped = false;
+                continue;
+              }
+              if (ch === '\\') {
+                escaped = true;
+                continue;
+              }
+              if (ch === '"') inStr = !inStr;
+            }
+            if (inStr) {
+              diagnostics.push({
+                line: lineNum,
+                severity: 'error',
+                code: 'SYN001',
+                message: 'Unterminated string literal.'
+              });
+            }
+          }
+          
+          // Strip comments & quoted strings for delimiter balance checks
+          let scan = '';
+          let inQuote = false;
+          let quoteChar = '';
+          for (let c = 0; c < line.length; c++) {
+            const ch = line[c];
+            const next = line[c + 1];
+            if (!inQuote && ch === '/' && next === '/') break;
+            if (!inQuote && ch === '/' && next === '*') {
+              inBlockComment = true;
+              blockCommentStartLine = lineNum;
+              break;
+            }
+            if (inQuote) {
+              if (ch === '\\') {
+                c++;
+                continue;
+              }
+              if (ch === quoteChar) inQuote = false;
+              continue;
+            }
+            if (ch === '"' || ch === "'") {
+              inQuote = true;
+              quoteChar = ch;
+              continue;
+            }
+            scan += ch;
+          }
+          
+          for (const ch of scan) {
+            if (ch === '{') braceBalance++;
+            else if (ch === '}') {
+              braceBalance--;
+              if (braceBalance < 0) {
+                diagnostics.push({ line: lineNum, severity: 'error', code: 'SYN002', message: 'Unmatched closing brace "}".' });
+                braceBalance = 0;
+              }
+            } else if (ch === '(') parenBalance++;
+            else if (ch === ')') {
+              parenBalance--;
+              if (parenBalance < 0) {
+                diagnostics.push({ line: lineNum, severity: 'error', code: 'SYN003', message: 'Unmatched closing parenthesis ")".' });
+                parenBalance = 0;
+              }
+            } else if (ch === '[') bracketBalance++;
+            else if (ch === ']') {
+              bracketBalance--;
+              if (bracketBalance < 0) {
+                diagnostics.push({ line: lineNum, severity: 'error', code: 'SYN004', message: 'Unmatched closing bracket "]".' });
+                bracketBalance = 0;
+              }
+            }
+          }
+          
+          if (/\b(?:template|concept)\b/.test(scan)) {
+            for (const ch of scan) {
+              if (ch === '<') angleBalance++;
+              else if (ch === '>') angleBalance = Math.max(0, angleBalance - 1);
+            }
+          }
+        });
+        
+        if (inBlockComment) {
+          diagnostics.push({
+            line: blockCommentStartLine,
+            severity: 'error',
+            code: 'SYN005',
+            message: 'Unterminated block comment "/*".'
+          });
+        }
+        if (braceBalance > 0) {
+          diagnostics.push({ line: lines.length, severity: 'error', code: 'SYN006', message: `${braceBalance} unclosed brace(s) "{".` });
+        }
+        if (parenBalance > 0) {
+          diagnostics.push({ line: lines.length, severity: 'error', code: 'SYN007', message: `${parenBalance} unclosed parenthesis "((".` });
+        }
+        if (bracketBalance > 0) {
+          diagnostics.push({ line: lines.length, severity: 'error', code: 'SYN008', message: `${bracketBalance} unclosed bracket(s) "[".` });
+        }
+        if (angleBalance > 0) {
+          diagnostics.push({ line: lines.length, severity: 'warning', code: 'TPL001', message: `${angleBalance} unclosed template angle bracket(s) "<".` });
+        }
+        
+        return diagnostics.sort((a, b) => a.line - b.line);
+      }
+      
+      // =========================================================================
+      // Syntax Highlighting & Renderers
+      // =========================================================================
+      const CPP_KEYWORDS = new Set([
+        'alignas', 'alignof', 'and', 'and_eq', 'asm', 'auto', 'bitand', 'bitor', 'bool',
+        'break', 'case', 'catch', 'char', 'char8_t', 'char16_t', 'char32_t', 'class',
+        'compl', 'concept', 'const', 'consteval', 'constexpr', 'constinit', 'continue',
+        'co_await', 'co_return', 'co_yield', 'decltype', 'default', 'delete', 'do',
+        'double', 'else', 'enum', 'explicit', 'export', 'extern', 'false', 'float', 'for',
+        'friend', 'goto', 'if', 'inline', 'int', 'long', 'mutable', 'namespace', 'new',
+        'noexcept', 'not', 'not_eq', 'nullptr', 'operator', 'or', 'or_eq', 'private',
+        'protected', 'public', 'register', 'requires', 'return', 'short', 'signed',
+        'sizeof', 'static', 'static_assert', 'struct', 'switch', 'template', 'this',
+        'thread_local', 'throw', 'true', 'try', 'typedef', 'typeid', 'typename', 'union',
+        'unsigned', 'using', 'virtual', 'void', 'volatile', 'wchar_t', 'while', 'xor', 'xor_eq'
+      ]);
+      
+      const CPP_STD_TYPES = new Set([
+        'string', 'string_view', 'vector', 'array', 'map', 'unordered_map', 'set',
+        'unordered_set', 'optional', 'variant', 'span', 'unique_ptr', 'shared_ptr',
+        'weak_ptr', 'size_t', 'ptrdiff_t', 'int8_t', 'int16_t', 'int32_t', 'int64_t',
+        'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t', 'istream', 'ostream', 'iostream'
+      ]);
+      
+      function highlightCpp(code) {
+        const tokenRegex = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|^\s*#[^\n]*|R"[^"]*\([\s\S]*?\)[^"]*"|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b0[xX][0-9a-fA-F']+\b|\b\d+(?:\.\d+)?[uUlLfF]*\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/gm;
+        let out = '';
+        let lastIndex = 0;
+        
+        for (const match of code.matchAll(tokenRegex)) {
+          const tok = match[0];
+          const idx = match.index || 0;
+          if (idx > lastIndex) out += escapeHtml(code.slice(lastIndex, idx));
+          
+          if (tok.startsWith('//') || tok.startsWith('/*')) {
+            out += `<span class="tok-cmt">${escapeHtml(tok)}</span>`;
+          } else if (tok.trimStart().startsWith('#')) {
+            out += `<span class="tok-pp">${escapeHtml(tok)}</span>`;
+          } else if (tok.startsWith('"') || tok.startsWith("'") || /^R"/.test(tok)) {
+            out += `<span class="tok-str">${escapeHtml(tok)}</span>`;
+          } else if (/^\d|^0[xX]/.test(tok)) {
+            out += `<span class="tok-num">${escapeHtml(tok)}</span>`;
+          } else if (CPP_KEYWORDS.has(tok)) {
+            out += `<span class="tok-kw">${escapeHtml(tok)}</span>`;
+          } else if (CPP_STD_TYPES.has(tok)) {
+            out += `<span class="tok-type">${escapeHtml(tok)}</span>`;
+          } else if (code[idx + tok.length] === '(') {
+            out += `<span class="tok-fn">${escapeHtml(tok)}</span>`;
+          } else {
+            out += escapeHtml(tok);
+          }
+          lastIndex = idx + tok.length;
+        }
+        if (lastIndex < code.length) out += escapeHtml(code.slice(lastIndex));
+        return out;
+      }
+      
+      function renderGutterAndStats() {
+        const text = el.sourceEditor.value;
+        const lines = text.split('\n');
+        const lineCount = text === '' ? 0 : lines.length;
+        const byteLen = new TextEncoder().encode(text).length;
+        el.editorStats.textContent = `${lineCount} lines · ${text.length} chars · ${byteLen} B`;
+        
+        const diagByLine = new Map();
+        for (const d of lastDiagnostics) {
+          const prev = diagByLine.get(d.line);
+          if (!prev || d.severity === 'error' || (d.severity === 'warning' && prev === 'info')) {
+            diagByLine.set(d.line, d.severity);
+          }
+        }
+        
+        const countForGutter = Math.max(1, lineCount);
+        const rows = [];
+        for (let i = 1; i <= countForGutter; i++) {
+          const sev = diagByLine.get(i);
+          const cls = sev === 'error' ? 'gutter-err' : sev === 'warning' ? 'gutter-warn' : sev === 'info' ? 'gutter-info' : '';
+          rows.push(`<div class="leading-6 ${cls}">${i}</div>`);
+        }
+        el.gutter.innerHTML = rows.join('');
+        el.gutter.scrollTop = el.sourceEditor.scrollTop;
+      }
+      
+      function renderFormatted() {
+        const fmtText = lastFormatted || '';
+        if (el.outputStats) {
+          const fmtLines = fmtText === '' ? 0 : fmtText.split('\n').length;
+          const fmtBytes = new TextEncoder().encode(fmtText).length;
+          el.outputStats.textContent = `${fmtLines} lines · ${fmtText.length} chars · ${fmtBytes} B`;
+        }
+        if (diffEnabled) {
+          el.formattedView.classList.add('hidden');
+          el.diffView.classList.remove('hidden');
+          const origLines = el.sourceEditor.value.split('\n');
+          const fmtLines = lastFormatted.split('\n');
+          const maxLen = Math.max(origLines.length, fmtLines.length);
+          const html = [];
+          for (let i = 0; i < maxLen; i++) {
+            const a = origLines[i];
+            const b = fmtLines[i];
+            if (a === b) {
+              html.push(`<div class="px-2 text-slate-500 dark:text-slate-400">  ${escapeHtml(b ?? '')}</div>`);
+            } else {
+              if (a !== undefined) html.push(`<div class="px-2 diff-del">- ${escapeHtml(a)}</div>`);
+              if (b !== undefined) html.push(`<div class="px-2 diff-add">+ ${escapeHtml(b)}</div>`);
+            }
+          }
+          el.diffView.innerHTML = html.join('');
+        } else {
+          el.diffView.classList.add('hidden');
+          el.formattedView.classList.remove('hidden');
+          el.formattedView.innerHTML = highlightCpp(lastFormatted);
+        }
+      }
+      
+      function renderDiagnostics() {
+        const errCount = lastDiagnostics.filter((d) => d.severity === 'error').length;
+        const warnCount = lastDiagnostics.filter((d) => d.severity === 'warning').length;
+        el.diagBadge.textContent = String(lastDiagnostics.length);
+        el.diagBadge.className = errCount > 0
+          ? 'px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+          : warnCount > 0
+            ? 'px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+            : 'px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300';
+            
+        if (lastDiagnostics.length === 0) {
+          el.diagnosticsList.innerHTML = `
+            <div class="p-4 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/40 text-xs text-emerald-800 dark:text-emerald-200">
+              No syntax or style issues detected.
+            </div>`;
+          return;
+        }
+        
+        el.diagnosticsList.innerHTML = lastDiagnostics.map((d) => {
+          const badge = d.severity === 'error'
+            ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+            : d.severity === 'warning'
+              ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+              : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300';
+          return `
+            <button type="button" data-line="${d.line}" class="diag-item w-full text-left p-3 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 hover:border-indigo-400 dark:hover:border-indigo-600 transition flex items-start gap-3 text-xs">
+              <span class="px-2 py-0.5 rounded-md font-mono text-[10px] font-semibold uppercase shrink-0 ${badge}">${d.severity}</span>
+              <div class="min-w-0 flex-1">
+                <div class="font-mono text-[11px] text-slate-500 dark:text-slate-400">Line ${d.line} · ${d.code}</div>
+                <div class="text-slate-800 dark:text-slate-100 mt-0.5">${escapeHtml(d.message)}</div>
+              </div>
+            </button>`;
+        }).join('');
+        
+        el.diagnosticsList.querySelectorAll('.diag-item').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const ln = Number(btn.getAttribute('data-line')) || 1;
+            jumpToLine(ln);
+          });
+        });
+      }
+      
+      function renderSummary() {
+        const src = el.sourceEditor.value;
+        const includes = (src.match(/^\s*#\s*include\b/gm) || []).length;
+        const functions = (src.match(/\b[A-Za-z_][A-Za-z0-9_:*<>&\s]+\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^;{)]*\)\s*(?:const\s*)?(?:noexcept\s*)?\{/gm) || []).length;
+        const classes = (src.match(/\b(?:class|struct)\s+[A-Za-z_][A-Za-z0-9_]*/g) || []).length;
+        const namespaces = (src.match(/\bnamespace\s+[A-Za-z_][A-Za-z0-9_:]*/g) || []).length;
+        const templates = (src.match(/\btemplate\s*</g) || []).length;
+        const errors = lastDiagnostics.filter((d) => d.severity === 'error').length;
+        
+        const cards = [
+          { label: '#includes', value: includes },
+          { label: 'Classes / Structs', value: classes },
+          { label: 'Functions', value: functions },
+          { label: 'Namespaces', value: namespaces },
+          { label: 'Templates', value: templates },
+          { label: 'Errors', value: errors }
+        ];
+        
+        el.summaryContent.innerHTML = cards.map((c) => `
+          <div class="p-3 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60">
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">${c.label}</div>
+            <div class="text-lg font-semibold font-mono text-slate-900 dark:text-slate-100 mt-0.5">${c.value}</div>
+          </div>`).join('');
+      }
+      
+      // =========================================================================
+      // Event Listeners
+      // =========================================================================
+      el.sourceEditor.addEventListener('input', () => {
+        pushUndo(el.sourceEditor.value);
+        runPipeline(false);
+      });
+      
+      el.sourceEditor.addEventListener('scroll', () => {
+        el.gutter.scrollTop = el.sourceEditor.scrollTop;
+      });
+      
+      el.sourceEditor.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          const start = el.sourceEditor.selectionStart;
+          const end = el.sourceEditor.selectionEnd;
+          const unit = options.indentStyle === 'tabs' ? '\t' : ' '.repeat(Number(options.indentWidth) || 4);
+          const v = el.sourceEditor.value;
+          el.sourceEditor.value = v.slice(0, start) + unit + v.slice(end);
+          el.sourceEditor.selectionStart = el.sourceEditor.selectionEnd = start + unit.length;
+          pushUndo(el.sourceEditor.value);
+          runPipeline(false);
+        }
+      });
+      
+      // Global shortcuts
+      document.addEventListener('keydown', (e) => {
+        const mod = e.metaKey || e.ctrlKey;
+        if ((mod && e.shiftKey && e.key.toLowerCase() === 'f') || (e.altKey && e.shiftKey && e.key.toLowerCase() === 'f')) {
+          e.preventDefault();
+          el.formatBtn.click();
+        } else if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey && document.activeElement !== el.sourceEditor) {
+          e.preventDefault();
+          el.undoBtn.click();
+        } else if (mod && e.shiftKey && e.key.toLowerCase() === 'z' && document.activeElement !== el.sourceEditor) {
+          e.preventDefault();
+          el.redoBtn.click();
+        }
+      });
+      
+      el.formatBtn.addEventListener('click', () => {
+        const formatted = formatCpp(el.sourceEditor.value, options);
+        el.sourceEditor.value = formatted;
+        pushUndo(formatted);
+        runPipeline(true);
+      });
+      
+      el.validateBtn.addEventListener('click', () => {
+        runPipeline(true);
+        const diagTab = el.tabs.find((t) => t.dataset.tab === 'diagnostics');
+        if (diagTab) diagTab.click();
+      });
+      
+      el.undoBtn.addEventListener('click', () => {
+        if (undoStack.length <= 1) return;
+        const current = undoStack.pop();
+        redoStack.push(current);
+        el.sourceEditor.value = undoStack[undoStack.length - 1];
+        updateUndoButtons();
+        runPipeline(false);
+      });
+      
+      el.redoBtn.addEventListener('click', () => {
+        if (redoStack.length === 0) return;
+        const next = redoStack.pop();
+        undoStack.push(next);
+        el.sourceEditor.value = next;
+        updateUndoButtons();
+        runPipeline(false);
+      });
+      
+      el.copyBtn.addEventListener('click', () => {
+        const text = lastFormatted || el.sourceEditor.value;
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Copied formatted C++ to clipboard', 'success');
+        } catch (_) {
+          showToast('Copy failed', 'error');
+        }
+        ta.remove();
+      });
+      
+      el.downloadBtn.addEventListener('click', () => {
+        const blob = new Blob([lastFormatted || el.sourceEditor.value], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = el.fileNameLabel.textContent || 'formatted.cpp';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(`Downloaded ${a.download}`, 'success');
+      });
+      
+      el.clearBtn.addEventListener('click', () => {
+        el.sourceEditor.value = '';
+        pushUndo('');
+        runPipeline(false);
+        showToast('Editor cleared', 'info');
+      });
+      
+      el.themeBtn.addEventListener('click', () => {
+        const isDark = el.html.classList.contains('dark');
+        setTheme(isDark ? 'light' : 'dark', true);
+      });
+      
+      el.sampleSelect.addEventListener('change', () => {
+        const key = el.sampleSelect.value;
+        if (!key || !SAMPLES[key]) return;
+        el.sourceEditor.value = SAMPLES[key];
+        el.fileNameLabel.textContent = key === 'macros' ? 'config.hpp' : 'main.cpp';
+        pushUndo(el.sourceEditor.value);
+        runPipeline(true);
+        el.sampleSelect.value = '';
+      });
+      
+      // File upload & drag-and-drop
+      el.fileInput.addEventListener('change', () => {
+        const file = el.fileInput.files && el.fileInput.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          el.sourceEditor.value = String(reader.result || '');
+          el.fileNameLabel.textContent = file.name;
+          pushUndo(el.sourceEditor.value);
+          runPipeline(true);
+        };
+        reader.readAsText(file);
+      });
+      
+      ['dragenter', 'dragover'].forEach((evt) => {
+        el.dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          el.dropOverlay.classList.remove('hidden');
+        });
+      });
+      ['dragleave', 'drop'].forEach((evt) => {
+        el.dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          el.dropOverlay.classList.add('hidden');
+        });
+      });
+      el.dropZone.addEventListener('drop', (e) => {
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          el.sourceEditor.value = String(reader.result || '');
+          el.fileNameLabel.textContent = file.name;
+          pushUndo(el.sourceEditor.value);
+          runPipeline(true);
+        };
+        reader.readAsText(file);
+      });
+      
+      <!-- Options panel
+      function setOptionsOpen(isOpen) {
+        el.optionsPanel.classList.toggle('hidden', !isOpen);
+        el.optionsToggleBtn.setAttribute('aria-expanded', String(isOpen));
+        const outputOptionsSpacer = document.getElementById('outputOptionsSpacer');
+        if (outputOptionsSpacer) outputOptionsSpacer.classList.toggle('hidden', !isOpen);
+      }
+      
+      el.optionsToggleBtn.addEventListener('click', () => {
+        const isOpen = !el.optionsPanel.classList.contains('hidden');
+        setOptionsOpen(!isOpen);
+      });
+      
+      el.closeOptionsBtn.addEventListener('click', () => {
+        setOptionsOpen(false);
+      });
+      
+      // Save Config popover
+      function setConfigPopoverOpen(isOpen) {
+        el.saveConfigPopover.classList.toggle('hidden', !isOpen);
+        el.saveConfigBtn.setAttribute('aria-expanded', String(isOpen));
+        if (isOpen) {
+          updateConfigPreview();
+          el.configNameInput.focus();
+        }
+      }
+      
+      el.saveConfigBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = !el.saveConfigPopover.classList.contains('hidden');
+        setConfigPopoverOpen(!isOpen);
+      });
+      
+      el.closeConfigPopoverBtn.addEventListener('click', () => setConfigPopoverOpen(false));
+      
+      document.addEventListener('click', (e) => {
+        if (!el.saveConfigPopover.classList.contains('hidden') &&
+            !el.saveConfigPopover.contains(e.target) &&
+            !el.saveConfigBtn.contains(e.target)) {
+          setConfigPopoverOpen(false);
+        }
+      });
+      
+      el.saveConfigForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = el.configNameInput.value.trim();
+        if (!name) {
+          showToast('Enter a configuration name first', 'warn');
+          el.configNameInput.focus();
+          return;
+        }
+        const existingIdx = savedConfigs.findIndex((c) => c.name.toLowerCase() === name.toLowerCase());
+        const entry = {
+          id: existingIdx >= 0 ? savedConfigs[existingIdx].id : `cfg_${Date.now()}`,
+          name,
+          options: { ...options },
+          updatedAt: new Date().toISOString()
+        };
+        if (existingIdx >= 0) {
+          savedConfigs[existingIdx] = entry;
+          showToast(`Updated configuration "${name}"`, 'success');
+        } else {
+          savedConfigs.unshift(entry);
+          showToast(`Saved configuration "${name}"`, 'success');
+        }
+        el.configNameInput.value = '';
+        persistSavedConfigs();
+      });
+      
+      el.exportConfigsBtn.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(savedConfigs, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'cpp-formatter-configs.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Exported saved configurations JSON', 'success');
+      });
+      
+      el.optPreset.addEventListener('change', () => {
+        const p = el.optPreset.value;
+        if (PRESETS[p]) {
+          options = { ...PRESETS[p] };
+          syncOptionsUI();
+          saveOptions();
+          runPipeline(true);
+        }
+      });
+      
+      const onOptionChange = () => {
+        options.preset = 'Custom';
+        options.indentStyle = el.optIndentStyle.value;
+        options.indentWidth = Number(el.optIndentWidth.value) || 4;
+        options.braceStyle = el.optBraceStyle.value;
+        options.pointerAlign = el.optPointerAlign.value;
+        options.columnLimit = Number(el.optColumnLimit.value) || 100;
+        options.sortIncludes = el.optSortIncludes.checked;
+        options.normalizeBlanks = el.optNormalizeBlanks.checked;
+        options.trimTrailing = el.optTrimTrailing.checked;
+        el.presetBadge.textContent = 'Custom';
+        el.optPreset.value = 'Custom';
+        el.sourceEditor.style.tabSize = String(options.indentWidth);
+        saveOptions();
+        runPipeline(false);
+      };
+      
+      [
+        el.optIndentStyle, el.optIndentWidth, el.optBraceStyle, el.optPointerAlign,
+        el.optColumnLimit, el.optSortIncludes, el.optNormalizeBlanks, el.optTrimTrailing
+      ].forEach((input) => input.addEventListener('change', onOptionChange));
+      
+      el.exportClangBtn.addEventListener('click', () => {
+        el.clangTextarea.value = exportClangFormat();
+        el.clangSnippetBox.classList.remove('hidden');
+      });
+      
+      el.importClangBtn.addEventListener('click', () => {
+        if (!el.clangTextarea.value.trim()) {
+          el.clangTextarea.value = exportClangFormat();
+        }
+        el.clangSnippetBox.classList.remove('hidden');
+        el.clangTextarea.focus();
+      });
+      
+      el.applyClangBtn.addEventListener('click', () => {
+        options = parseClangFormat(el.clangTextarea.value);
+        syncOptionsUI();
+        saveOptions();
+        runPipeline(true);
+      });
+      
+      el.closeClangBtn.addEventListener('click', () => {
+        el.clangSnippetBox.classList.add('hidden');
+      });
+      
+      el.resetDefaultsBtn.addEventListener('click', () => {
+        options = { ...PRESETS.LLVM };
+        syncOptionsUI();
+        saveOptions();
+        runPipeline(true);
+        showToast('Reset options to LLVM defaults', 'info');
+      });
+      
+      // Output Tabs
+      el.tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const name = tab.dataset.tab;
+          el.tabs.forEach((t) => {
+            const active = t === tab;
+            t.setAttribute('aria-selected', String(active));
+            t.className = active
+              ? 'out-tab inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm border border-[#E2E8F0] dark:border-slate-700'
+              : 'out-tab inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800';
+          });
+          el.tabFormatted.classList.toggle('hidden', name !== 'formatted');
+          el.tabDiagnostics.classList.toggle('hidden', name !== 'diagnostics');
+          el.tabSummary.classList.toggle('hidden', name !== 'summary');
+          el.formattedControls.classList.toggle('hidden', name !== 'formatted');
+        });
+      });
+      
+      el.diffToggleBtn.addEventListener('click', () => {
+        diffEnabled = !diffEnabled;
+        el.diffToggleBtn.textContent = `Diff View: ${diffEnabled ? 'On' : 'Off'}`;
+        renderFormatted();
+      });
+      
+      // Resizable split pane on desktop
+      let dragging = false;
+      el.resizer.addEventListener('mousedown', () => {
+        dragging = true;
+        el.resizer.classList.add('dragging');
+        document.body.style.userSelect = 'none';
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const rect = document.getElementById('workspace').getBoundingClientRect();
+        const pct = Math.max(22, Math.min(78, ((e.clientX - rect.left) / rect.width) * 100));
+        el.leftPane.style.width = `${pct}%`;
+      });
+      window.addEventListener('mouseup', () => {
+        if (!dragging) return;
+        dragging = false;
+        el.resizer.classList.remove('dragging');
+        document.body.style.userSelect = '';
+      });
+      
+      // Boot
+      loadState();
+      setOptionsOpen(true);
+      updateUndoButtons();
+      runPipeline(false);
+    })();
+  </script>
+  
+  
+  
+  <section class=seo>
+        Format, validate, and lint C++ source code directly in your browser with our client-side
+        C++ formatter and validator. Switch between LLVM, Google, Mozilla, and WebKit .clang-format
+        presets, customize indentation, brace styles, pointer alignment, and column limits, save named
+        configurations locally, and inspect side-by-side diffs, clickable diagnostics, and token
+        summaries without uploading your code.
+  </section>
+  
+  
+  
+</body>
+</html>
