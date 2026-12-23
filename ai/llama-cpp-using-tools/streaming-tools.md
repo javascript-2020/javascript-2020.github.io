@@ -1,6 +1,6 @@
 # `streaming-tools.js` — Detailed Technical Breakdown
 
-`streaming-tools.js` is a standalone, zero-dependency JavaScript script that implements a **multi-step agentic tool-calling loop over Server-Sent Events (SSE)** against an OpenAI-compatible `/v1/chat/completions` endpoint (such as a local `llama-server` proxy running over HTTPS on port `8443`).
+`streaming-tools.js` is a standalone, zero-dependency JavaScript script that implements a **multi-step agentic tool-calling loop** against an OpenAI-compatible `/v1/chat/completions` endpoint (such as a local `llama-server` proxy running over HTTPS on port `8443`).
 
 Instead of waiting for the entire HTTP response to finish before inspecting whether the model wants to run a tool, it consumes the response stream chunk by chunk, reassembles both regular text tokens and fragmented `tool_calls`, executes any requested local JavaScript functions, appends the results to the conversation history, and loops until the model emits a final text answer (or hits the step limit).
 
