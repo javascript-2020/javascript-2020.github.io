@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSON Studio — Formatter & Validator</title>
+  
+  <meta name="description" content="Format, validate, minify, and debug JSON or JSON5 instantly in your browser with JSON Studio. Features syntax highlighting, live error hints, custom indentation, key sorting, dark mode, and resizable side-by-side panels." />
+  
+            <base href='https://ext-code.com/utils/misc/json-fomatter-validator/json-fomatter-validator.html'>
+            <link rel=canonical href='https://ext-code.com/utils/misc/json-fomatter-validator/json-fomatter-validator.html'>
+            
+            
+  <!-- Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  
+  <style>
+    :root {
+      --cm-font-size: 13.5px;
+      --transition-speed: 200ms;
+    }
+    
+    * {
+      box-sizing: border-box;
+    }
+    
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+    
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.6);
+    }
+    
+    /* CodeMirror 6 container & sizing */
+    .cm-host {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .cm-editor {
+      height: 100%;
+      width: 100%;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important;
+      font-size: var(--cm-font-size);
+      outline: none !important;
+    }
+    .cm-scroller {
+      overflow: auto;
+      line-height: 1.55;
+    }
+    .cm-gutters {
+      border-right: 1px solid #e2e8f0;
+      background-color: #f8fafc;
+      color: #94a3b8;
+    }
+    .dark .cm-gutters {
+      border-right-color: #334155;
+      background-color: #0f172a;
+      color: #64748b;
+    }
+    
+    /* Extended options collapsible transition */
+    #extended-panel {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 220ms cubic-bezier(0.4, 0, 0.2, 1), opacity 180ms ease;
+      opacity: 0;
+    }
+    #extended-panel.open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    #extended-panel > div {
+      overflow: hidden;
+    }
+    
+    /* Word wrap mode helpers for CodeMirror */
+    .cm-wrap-mode-prewrap .cm-content {
+      white-space: pre-wrap !important;
+      overflow-wrap: break-word;
+    }
+    .cm-wrap-mode-nowrap .cm-content {
+      white-space: pre !important;
+    }
+    .cm-wrap-mode-wrap .cm-content {
+      white-space: pre-wrap !important;
+      word-break: normal;
+      overflow-wrap: anywhere;
+    }
+    
+    /* Resizable splitter handle */
+    #splitter {
+      width: 7px;
+      cursor: col-resize;
+      position: relative;
+      flex-shrink: 0;
+      transition: background-color 150ms ease;
+      z-index: 20;
+    }
+    #splitter::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 3px;
+      height: 36px;
+      border-radius: 9999px;
+      background-color: #cbd5e1;
+      transition: background-color 150ms ease, height 150ms ease;
+    }
+    .dark #splitter::after {
+      background-color: #475569;
+    }
+    #splitter:hover::after,
+    #splitter.dragging::after {
+      background-color: #2563eb;
+      height: 52px;
+    }
+    
+    @media (max-width: 768px) {
+      #workspace {
+        flex-direction: column !important;
+      }
+      #splitter {
+        display: none;
+      }
+      #pane-input, #pane-output {
+        width: 100% !important;
+        height: 50% !important;
+      }
+    }
+    
+    /* Toast animation */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes toastOut {
+      from { opacity: 1; transform: translateY(0) scale(1); }
+      to { opacity: 0; transform: translateY(8px) scale(0.96); }
+    }
+    .toast-enter { animation: toastIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .toast-exit { animation: toastOut 180ms ease-in forwards; }
+    
+    /* Custom checkbox styling */
+    .opt-toggle {
+      accent-color: #2563eb;
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+  </style>
+  
+  
+    <style>
+    
+    
+  .seo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    
+    
+    </style>
+    
+    
+    
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans flex flex-col h-screen antialiased selection:bg-blue-200 dark:selection:bg-blue-900/60">
+
+  <!-- Hidden File Input -->
+  <input type="file" id="file-input" accept=".json,.json5,.txt,application/json,text/plain" class="hidden" />
+  
+  <!-- ================= PAGE HEADER (BRAND, STATUS, THEME) ================= -->
+  <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2 flex items-center justify-between gap-3 shrink-0 z-30">
+    <!-- Brand + Live Status Pill -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/>
+            <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <h1 class="text-sm font-bold tracking-tight text-slate-900 dark:text-white">JSON Studio</h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Formatter &amp; Validator</p>
+        </div>
+      </div>
+      
+      <!-- Status Pill -->
+      <div id="status-pill" class="flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60 transition-colors">
+        <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+        <span id="status-text" class="truncate">Valid JSON</span>
+        <span id="status-meta" class="hidden md:inline text-[11px] opacity-75 font-mono border-l border-current/20 pl-2">0 B · 0 nodes</span>
+      </div>
+    </div>
+    
+    <!-- Dark/Light Theme Toggle -->
+    <button id="btn-theme" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors shrink-0" title="Toggle Dark/Light Theme">
+      <svg id="icon-sun" class="w-4 h-4 hidden dark:block text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      <svg id="icon-moon" class="w-4 h-4 block dark:hidden text-slate-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </header>
+  
+  <!-- ================= ROW 1: EXTENDED OPTIONS ROW (COLLAPSIBLE, BELOW HEADER) ================= -->
+  <section id="extended-panel" class="bg-slate-100/90 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 shrink-0 z-20 relative">
+    <div>
+      <div class="px-4 py-3 flex flex-wrap items-center gap-x-6 gap-y-3 text-xs pr-12">
+      
+        <!-- Lenient Parsing (JSON5) -->
+        <label class="flex items-center gap-2 cursor-pointer select-none text-slate-700 dark:text-slate-300 font-medium" title="Allow comments, trailing commas, unquoted keys, and single quotes">
+          <input type="checkbox" id="opt-json5" class="opt-toggle rounded" />
+          <span>Lenient (JSON5)</span>
+        </label>
+        
+        <!-- Strip Nulls -->
+        <label class="flex items-center gap-2 cursor-pointer select-none text-slate-700 dark:text-slate-300 font-medium">
+          <input type="checkbox" id="opt-strip-nulls" class="opt-toggle rounded" />
+          <span>Strip <code class="font-mono text-[11px] bg-slate-200/70 dark:bg-slate-800 px-1 py-0.5 rounded">null</code></span>
+        </label>
+        
+        <!-- Strip Empties -->
+        <label class="flex items-center gap-2 cursor-pointer select-none text-slate-700 dark:text-slate-300 font-medium">
+          <input type="checkbox" id="opt-strip-empties" class="opt-toggle rounded" />
+          <span>Strip empties (<code class="font-mono text-[11px] bg-slate-200/70 dark:bg-slate-800 px-1 py-0.5 rounded">"" {} []</code>)</span>
+        </label>
+        
+        <!-- Escape Unicode -->
+        <label class="flex items-center gap-2 cursor-pointer select-none text-slate-700 dark:text-slate-300 font-medium">
+          <input type="checkbox" id="opt-escape-unicode" class="opt-toggle rounded" />
+          <span>Escape Unicode</span>
+        </label>
+        
+        <!-- Trailing Newline -->
+        <label class="flex items-center gap-2 cursor-pointer select-none text-slate-700 dark:text-slate-300 font-medium">
+          <input type="checkbox" id="opt-trailing-newline" class="opt-toggle rounded" />
+          <span>Trailing newline</span>
+        </label>
+        
+        <div class="h-4 w-px bg-slate-300 dark:bg-slate-700 hidden lg:block"></div>
+        
+        <!-- Key Sort Direction -->
+        <div class="flex items-center gap-2">
+          <span class="text-slate-500 dark:text-slate-400 font-medium">Sort keys:</span>
+          <select id="opt-sort-dir" class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="none">None</option>
+            <option value="asc">Ascending (A–Z)</option>
+            <option value="desc">Descending (Z–A)</option>
+          </select>
+        </div>
+        
+        <!-- String Escape / Unescape Mode -->
+        <div class="flex items-center gap-2">
+          <span class="text-slate-500 dark:text-slate-400 font-medium">String mode:</span>
+          <select id="opt-string-mode" class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="normal">Normal JSON</option>
+            <option value="escape">Escape (Stringify)</option>
+            <option value="unescape">Unescape (Parse String)</option>
+          </select>
+        </div>
+        
+        <!-- Reset Options -->
+        <button id="btn-reset-options" class="ml-auto px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 transition-colors">
+          Reset options
+        </button>
+        
+        <!-- Close Extended Options Icon Button -->
+        <button id="btn-close-extended" type="button" class="absolute top-2.5 right-3 p-1 rounded-md text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-200/80 dark:hover:bg-slate-800 transition-colors" title="Close extended options" aria-label="Close extended options">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </section>
+  
+  <!-- ================= ROW 2: PRIMARY OPTIONS ROW ================= -->
+  <nav aria-label="Primary formatting toolbar" class="bg-[#f8fafc] dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 z-20 shrink-0 shadow-sm">
+    <!-- Formatting Controls -->
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <!-- Indent Selector (with Custom Size, defaulting to 6 spaces) -->
+      <div class="flex items-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-0.5 text-xs font-medium shadow-xs" role="group" aria-label="Indentation">
+        <button data-indent="2" class="indent-btn px-2 py-1 rounded-md transition-colors" title="2 Spaces">2s</button>
+        <button data-indent="4" class="indent-btn px-2 py-1 rounded-md transition-colors" title="4 Spaces">4s</button>
+        <button data-indent="6" class="indent-btn px-2 py-1 rounded-md transition-colors" title="6 Spaces">6s</button>
+        <button data-indent="tab" class="indent-btn px-2 py-1 rounded-md transition-colors" title="Tab">Tab</button>
+        <button data-indent="0" class="indent-btn px-2 py-1 rounded-md transition-colors" title="Minify / Compact (Ctrl+Shift+M)">Min</button>
+        <div class="h-4 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+        <button data-indent="custom" id="btn-indent-custom" class="indent-btn px-1.5 py-1 rounded-md transition-colors flex items-center gap-1" title="Custom indent size (1–16 spaces)">
+          <span>Custom</span>
+        </button>
+        <input type="number" id="input-custom-indent" min="1" max="16" value="6" aria-label="Custom indent spaces"
+          class="w-10 px-1 py-0.5 mx-0.5 text-center font-mono text-[11px] rounded border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+      
+      <!-- Quick Sort Toggle -->
+      <button id="btn-sort" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors flex items-center gap-1.5" title="Toggle Sort Keys (Ascending)">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg>
+        <span class="hidden lg:inline">Sort</span>
+      </button>
+      
+      <!-- Word Wrap Mode Selector (wrap / nowrap / pre-wrap) -->
+      <select id="select-wrap-mode" aria-label="Word wrap mode" title="Word wrap mode"
+        class="px-2 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors cursor-pointer">
+        <option value="wrap">wrap</option>
+        <option value="nowrap">nowrap</option>
+        <option value="pre-wrap">pre-wrap</option>
+      </select>
+      
+      <div class="h-5 w-px bg-slate-200 dark:bg-slate-700 hidden sm:block mx-0.5"></div>
+      
+      <!-- Quick Actions -->
+      <button id="btn-paste" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors flex items-center gap-1.5" title="Paste from Clipboard">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+        <span class="hidden sm:inline">Paste</span>
+      </button>
+      
+      <button id="btn-copy" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors flex items-center gap-1.5" title="Copy Formatted Output (Ctrl+Shift+C)">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="hidden sm:inline">Copy</span>
+      </button>
+      
+      <button id="btn-download" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors flex items-center gap-1.5" title="Download .json">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span class="hidden xl:inline">Save</span>
+      </button>
+      
+      <button id="btn-upload" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors flex items-center gap-1.5" title="Load File">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span class="hidden xl:inline">Load</span>
+      </button>
+      
+      <button id="btn-clear" class="p-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-400 text-slate-600 dark:text-slate-300 transition-colors" title="Clear Input">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+      </button>
+      
+      <button id="btn-sample" class="p-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors" title="Load Sample JSON">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+      
+      <div class="h-5 w-px bg-slate-200 dark:bg-slate-700 mx-0.5"></div>
+      
+      <!-- Extended Options Toggle -->
+      <button id="btn-extended" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors flex items-center gap-1.5" aria-expanded="false" aria-controls="extended-panel">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span class="hidden md:inline">Options</span>
+        <svg id="extended-chevron" class="w-3 h-3 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+    </div>
+  </nav>
+  
+  <!-- ================= ROW 3: MAIN WORKSPACE ROW ================= -->
+  <main id="workspace" class="flex-1 flex flex-row min-h-0 overflow-hidden bg-slate-200/70 dark:bg-slate-950">
+  
+    <!-- LEFT PANEL: ORIGINAL INPUT -->
+    <section id="pane-input" class="flex flex-col min-w-0 min-h-0 bg-white dark:bg-slate-900 relative" style="width: 50%;">
+      <!-- Panel Header -->
+      <div class="px-3.5 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Original Input</span>
+          <span id="input-stats" class="text-[11px] font-mono text-slate-400 dark:text-slate-500">0 lines</span>
+        </div>
+        <span class="text-[11px] text-slate-400 dark:text-slate-500 hidden sm:inline">Drop file or paste · <kbd class="font-mono px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Ctrl+Enter</kbd></span>
+      </div>
+      
+      <!-- CodeMirror Input Mount -->
+      <div id="cm-input" class="cm-host"></div>
+      
+      <!-- Drag & Drop Overlay -->
+      <div id="drop-overlay" class="hidden absolute inset-0 bg-blue-600/10 dark:bg-blue-500/20 backdrop-blur-[2px] border-2 border-dashed border-blue-500 z-40 flex flex-col items-center justify-center pointer-events-none">
+        <div class="bg-white dark:bg-slate-800 px-5 py-4 rounded-xl shadow-lg border border-blue-200 dark:border-blue-700 text-center">
+          <svg class="w-8 h-8 text-blue-600 dark:text-blue-400 mx-auto mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <p class="text-sm font-semibold text-slate-800 dark:text-white">Drop JSON file to load</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">.json, .json5, or .txt</p>
+        </div>
+      </div>
+      
+      <!-- Live Validation Error Bar -->
+      <div id="error-bar" class="hidden bg-rose-50 dark:bg-rose-950/70 border-t border-rose-200 dark:border-rose-800/80 px-3.5 py-2 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <svg class="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <p id="error-message" class="text-xs font-mono text-rose-700 dark:text-rose-300 truncate"></p>
+        </div>
+        <button id="btn-jump-error" class="px-2 py-1 rounded text-[11px] font-semibold bg-rose-600 hover:bg-rose-700 text-white shrink-0 transition-colors">
+          Jump to error
+        </button>
+      </div>
+    </section>
+    
+    <!-- RESIZABLE VERTICAL SPLITTER -->
+    <div id="splitter" role="separator" aria-orientation="vertical" title="Drag to resize panels"></div>
+    
+    <!-- RIGHT PANEL: FORMATTED OUTPUT -->
+    <section id="pane-output" class="flex flex-col min-w-0 min-h-0 bg-white dark:bg-slate-900 flex-1 border-t md:border-t-0 border-slate-200 dark:border-slate-800">
+      <!-- Panel Header -->
+      <div class="px-3.5 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Formatted Output</span>
+          <span id="output-stats" class="text-[11px] font-mono text-slate-400 dark:text-slate-500">0 B</span>
+        </div>
+        <span id="output-mode-badge" class="text-[11px] font-medium px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Pretty · 2 spaces</span>
+      </div>
+      
+      <!-- CodeMirror Output Mount -->
+      <div id="cm-output" class="cm-host"></div>
+    </section>
+  </main>
+  
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  
+  <!-- ================= APPLICATION MODULE ================= -->
+  <script type="module">
+    import { EditorState, Compartment } from 'https://esm.sh/@codemirror/state@6.4.1';
+    import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightActiveLine, drawSelection, dropCursor } from 'https://esm.sh/@codemirror/view@6.28.6';
+    import { defaultKeymap, history, historyKeymap } from 'https://esm.sh/@codemirror/commands@6.6.1';
+    import { foldGutter, indentOnInput, syntaxHighlighting, defaultHighlightStyle, bracketMatching, foldKeymap, HighlightStyle } from 'https://esm.sh/@codemirror/language@6.10.2';
+    import { json } from 'https://esm.sh/@codemirror/lang-json@6.0.1';
+    import { oneDark } from 'https://esm.sh/@codemirror/theme-one-dark@6.1.2';
+    import { tags } from 'https://esm.sh/@lezer/highlight@1.2.1';
+    import JSON5 from 'https://esm.sh/json5@2.2.3';
+    
+    /* ---------- CONSTANTS & DEFAULTS ---------- */
+    const STORAGE_KEYS = {
+      input: 'json_studio_input_v1',
+      options: 'json_studio_options_v1',
+      theme: 'json_studio_theme_v1',
+      split: 'json_studio_split_v1',
+    };
+    
+    const DEFAULT_OPTIONS = {
+      indent: '2',          // '2' | '4' | '6' | 'tab' | '0' | 'custom'
+      customIndent: 6,      // 1..16 spaces
+      wrapMode: 'wrap',     // 'wrap' | 'nowrap' | 'pre-wrap'
+      json5: true,
+      stripNulls: false,
+      stripEmpties: false,
+      escapeUnicode: false,
+      trailingNewline: false,
+      sortDir: 'none',      // 'none' | 'asc' | 'desc'
+      stringMode: 'normal', // 'normal' | 'escape' | 'unescape'
+    };
+    
+    const SAMPLE_JSON = `{
+  "zeta_meta": {
+    "version": "2.4.0",
+    "generatedAt": "2026-12-23T08:13:00Z",
+    "unicodeGreeting": "Hello, world! Café 🚀 日本語",
+    "deprecatedNote": null,
+    "emptyTag": ""
+  },
+  "alpha_features": [
+    "syntax-highlighting",
+    "live-validation",
+    "json5-lenient-parsing",
+    "resizable-panels"
+  ],
+  "active": true,
+  "emptyObject": {},
+  "emptyArray": [],
+  "metrics": {
+    "latencyMs": 12.4,
+    "successRate": 99.98,
+    "retries": 0,
+    "lastError": null
+  },
+  "users": [
+    { "id": 102, "name": "Maya Lin", "role": "admin", "nickname": "" },
+    { "id": 101, "name": "Liam Patel", "role": "editor", "nickname": null }
+  ]
+}`;
+
+    /* ---------- STATE ---------- */
+    let options = loadOptions();
+    let currentTheme = loadTheme();
+    let lastErrorPos = null; // { line, col }
+    
+    /* ---------- CUSTOM LIGHT THEME FOR CODEMIRROR ---------- */
+    const lightSyntax = HighlightStyle.define([
+      { tag: tags.propertyName, color: '#1d4ed8', fontWeight: '500' },
+      { tag: tags.string, color: '#047857' },
+      { tag: tags.number, color: '#b45309' },
+      { tag: tags.bool, color: '#7c3aed', fontWeight: '600' },
+      { tag: tags.null, color: '#be123c', fontStyle: 'italic' },
+      { tag: tags.punctuation, color: '#64748b' },
+      { tag: tags.comment, color: '#94a3b8', fontStyle: 'italic' },
+    ]);
+    
+    const lightTheme = EditorView.theme({
+      '&': { backgroundColor: '#ffffff', color: '#0f172a' },
+      '.cm-content': { caretColor: '#2563eb' },
+      '.cm-cursor, .cm-dropCursor': { borderLeftColor: '#2563eb' },
+      '.cm-activeLine': { backgroundColor: '#f8fafc' },
+      '.cm-activeLineGutter': { backgroundColor: '#f1f5f9', color: '#0f172a', fontWeight: '600' },
+      '&.cm-focused .cm-selectionBackground, ::selection': { backgroundColor: '#dbeafe' },
+      '.cm-matchingBracket': { backgroundColor: '#e0e7ff', outline: '1px solid #818cf8' },
+    }, { dark: false });
+    
+    /* ---------- CODEMIRROR COMPARTMENTS ---------- */
+    const inputThemeComp = new Compartment();
+    const inputWrapComp = new Compartment();
+    const outputThemeComp = new Compartment();
+    const outputWrapComp = new Compartment();
+    
+    const getThemeExtension = (theme) => theme === 'dark'
+      ? [oneDark]
+      : [lightTheme, syntaxHighlighting(lightSyntax)];
+      
+    const getWrapExtension = (wrapMode) => {
+      if (wrapMode === 'nowrap') return [];
+      return EditorView.lineWrapping;
+    };
+    
+    const applyWrapModeClasses = (wrapMode) => {
+      const hosts = [document.getElementById('cm-input'), document.getElementById('cm-output')];
+      hosts.forEach((host) => {
+        if (!host) return;
+        host.classList.remove('cm-wrap-mode-wrap', 'cm-wrap-mode-nowrap', 'cm-wrap-mode-prewrap');
+        if (wrapMode === 'nowrap') host.classList.add('cm-wrap-mode-nowrap');
+        else if (wrapMode === 'pre-wrap') host.classList.add('cm-wrap-mode-prewrap');
+        else host.classList.add('cm-wrap-mode-wrap');
+      });
+    };
+    
+    /* ---------- DOM REFERENCES ---------- */
+    const el = {
+      statusPill: document.getElementById('status-pill'),
+      statusDot: document.getElementById('status-dot'),
+      statusText: document.getElementById('status-text'),
+      statusMeta: document.getElementById('status-meta'),
+      inputStats: document.getElementById('input-stats'),
+      outputStats: document.getElementById('output-stats'),
+      outputModeBadge: document.getElementById('output-mode-badge'),
+      errorBar: document.getElementById('error-bar'),
+      errorMessage: document.getElementById('error-message'),
+      btnJumpError: document.getElementById('btn-jump-error'),
+      btnSort: document.getElementById('btn-sort'),
+      selectWrapMode: document.getElementById('select-wrap-mode'),
+      inputCustomIndent: document.getElementById('input-custom-indent'),
+      btnPaste: document.getElementById('btn-paste'),
+      btnCopy: document.getElementById('btn-copy'),
+      btnDownload: document.getElementById('btn-download'),
+      btnUpload: document.getElementById('btn-upload'),
+      btnClear: document.getElementById('btn-clear'),
+      btnSample: document.getElementById('btn-sample'),
+      btnExtended: document.getElementById('btn-extended'),
+      btnCloseExtended: document.getElementById('btn-close-extended'),
+      extendedPanel: document.getElementById('extended-panel'),
+      extendedChevron: document.getElementById('extended-chevron'),
+      btnTheme: document.getElementById('btn-theme'),
+      btnResetOptions: document.getElementById('btn-reset-options'),
+      fileInput: document.getElementById('file-input'),
+      dropOverlay: document.getElementById('drop-overlay'),
+      paneInput: document.getElementById('pane-input'),
+      splitter: document.getElementById('splitter'),
+      workspace: document.getElementById('workspace'),
+      optJson5: document.getElementById('opt-json5'),
+      optStripNulls: document.getElementById('opt-strip-nulls'),
+      optStripEmpties: document.getElementById('opt-strip-empties'),
+      optEscapeUnicode: document.getElementById('opt-escape-unicode'),
+      optTrailingNewline: document.getElementById('opt-trailing-newline'),
+      optSortDir: document.getElementById('opt-sort-dir'),
+      optStringMode: document.getElementById('opt-string-mode'),
+    };
+    
+    /* ---------- INITIALIZE EDITORS ---------- */
+    const initialInput = localStorage.getItem(STORAGE_KEYS.input) ?? SAMPLE_JSON;
+    
+    const inputView = new EditorView({
+      state: EditorState.create({
+        doc: initialInput,
+        extensions: [
+          lineNumbers(),
+          highlightActiveLineGutter(),
+          highlightActiveLine(),
+          history(),
+          foldGutter(),
+          drawSelection(),
+          dropCursor(),
+          indentOnInput(),
+          bracketMatching(),
+          json(),
+          inputThemeComp.of(getThemeExtension(currentTheme)),
+          inputWrapComp.of(getWrapExtension(options.wrapMode)),
+          keymap.of([
+            ...defaultKeymap,
+            ...historyKeymap,
+            ...foldKeymap,
+            { key: 'Mod-Enter', run: () => { formatAndRender(true); return true; } },
+          ]),
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) {
+              const text = update.state.doc.toString();
+              localStorage.setItem(STORAGE_KEYS.input, text);
+              formatAndRender(false);
+            }
+          }),
+        ],
+      }),
+      parent: document.getElementById('cm-input'),
+    });
+    
+    const outputView = new EditorView({
+      state: EditorState.create({
+        doc: '',
+        extensions: [
+          lineNumbers(),
+          highlightActiveLineGutter(),
+          highlightActiveLine(),
+          foldGutter(),
+          drawSelection(),
+          bracketMatching(),
+          json(),
+          EditorState.readOnly.of(true),
+          EditorView.editable.of(false),
+          outputThemeComp.of(getThemeExtension(currentTheme)),
+          outputWrapComp.of(getWrapExtension(options.wrapMode)),
+          keymap.of([...foldKeymap]),
+        ],
+      }),
+      parent: document.getElementById('cm-output'),
+    });
+    
+    /* ---------- THEME & PERSISTENCE HELPERS ---------- */
+    function loadOptions() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.options);
+        if (!raw) return { ...DEFAULT_OPTIONS };
+        const parsed = JSON.parse(raw);
+        // Back-compat if old boolean `wrap` was stored
+        if (parsed.wrapMode === undefined && typeof parsed.wrap === 'boolean') {
+          parsed.wrapMode = parsed.wrap ? 'wrap' : 'nowrap';
+        }
+        return { ...DEFAULT_OPTIONS, ...parsed };
+      } catch {
+        return { ...DEFAULT_OPTIONS };
+      }
+    }
+    
+    function saveOptions() {
+      try { localStorage.setItem(STORAGE_KEYS.options, JSON.stringify(options)); } catch {}
+    }
+    
+    function loadTheme() {
+      const saved = localStorage.getItem(STORAGE_KEYS.theme);
+      if (saved === 'dark' || saved === 'light') return saved;
+      return 'light'; // Light mode by default
+    }
+    
+    function applyTheme(theme) {
+      currentTheme = theme;
+      document.documentElement.classList.toggle('dark', theme === 'dark');
+      document.documentElement.classList.toggle('light', theme !== 'dark');
+      localStorage.setItem(STORAGE_KEYS.theme, theme);
+      
+      inputView.dispatch({ effects: inputThemeComp.reconfigure(getThemeExtension(theme)) });
+      outputView.dispatch({ effects: outputThemeComp.reconfigure(getThemeExtension(theme)) });
+    }
+    
+    function syncControlsUI() {
+      document.querySelectorAll('.indent-btn').forEach((btn) => {
+        const active = btn.dataset.indent === options.indent;
+        btn.className = `indent-btn px-2 py-1 rounded-md transition-colors ${
+          active
+            ? 'bg-blue-600 text-white shadow-xs'
+            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+        }`;
+      });
+      
+      const setToggleBtn = (btn, active) => {
+        btn.classList.toggle('bg-blue-50', active);
+        btn.classList.toggle('dark:bg-blue-950/60', active);
+        btn.classList.toggle('border-blue-300', active);
+        btn.classList.toggle('dark:border-blue-700', active);
+        btn.classList.toggle('text-blue-700', active);
+        btn.classList.toggle('dark:text-blue-300', active);
+      };
+      
+      setToggleBtn(el.btnSort, options.sortDir !== 'none');
+      
+      el.selectWrapMode.value = options.wrapMode;
+      el.inputCustomIndent.value = String(options.customIndent);
+      
+      el.optJson5.checked = options.json5;
+      el.optStripNulls.checked = options.stripNulls;
+      el.optStripEmpties.checked = options.stripEmpties;
+      el.optEscapeUnicode.checked = options.escapeUnicode;
+      el.optTrailingNewline.checked = options.trailingNewline;
+      el.optSortDir.value = options.sortDir;
+      el.optStringMode.value = options.stringMode;
+      
+      const indentLabel = options.indent === '0'
+        ? 'Minified'
+        : options.indent === 'tab'
+          ? 'Pretty · Tab'
+          : options.indent === 'custom'
+            ? `Pretty · ${options.customIndent} spaces`
+            : `Pretty · ${options.indent} spaces`;
+      const modeSuffix = options.stringMode === 'escape' ? ' (Escaped)' : options.stringMode === 'unescape' ? ' (Unescaped)' : '';
+      el.outputModeBadge.textContent = indentLabel + modeSuffix;
+    }
+    
+    /* ---------- JSON TRANSFORMATION & STATS ---------- */
+    function countNodes(value) {
+      if (value === null || typeof value !== 'object') return 1;
+      let count = 1;
+      if (Array.isArray(value)) {
+        for (const item of value) count += countNodes(item);
+      } else {
+        for (const k of Object.keys(value)) count += countNodes(value[k]);
+      }
+      return count;
+    }
+    
+    function transformValue(val) {
+      if (Array.isArray(val)) {
+        const mapped = val
+          .map(transformValue)
+          .filter((item) => {
+            if (options.stripNulls && item === null) return false;
+            if (options.stripEmpties && isEmpty(item)) return false;
+            return true;
+          });
+        return mapped;
+      }
+      
+      if (val !== null && typeof val === 'object') {
+        let keys = Object.keys(val);
+        if (options.sortDir === 'asc') keys.sort((a, b) => a.localeCompare(b));
+        else if (options.sortDir === 'desc') keys.sort((a, b) => b.localeCompare(a));
+        
+        const result = {};
+        for (const k of keys) {
+          const transformed = transformValue(val[k]);
+          if (options.stripNulls && transformed === null) continue;
+          if (options.stripEmpties && isEmpty(transformed)) continue;
+          result[k] = transformed;
+        }
+        return result;
+      }
+      
+      return val;
+    }
+    
+    function isEmpty(v) {
+      if (v === '') return true;
+      if (Array.isArray(v)) return v.length === 0;
+      if (v !== null && typeof v === 'object') return Object.keys(v).length === 0;
+      return false;
+    }
+    
+    function escapeUnicodeChars(str) {
+      return str.replace(/[\u0080-\uffff]/g, (ch) => {
+        return '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0');
+      });
+    }
+    
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+    
+    function extractErrorLocation(err, text) {
+      const msg = err.message || 'Invalid JSON';
+      // JSON5 format: "... at line:col"
+      const json5Match = msg.match(/at\s+(\d+):(\d+)/);
+      if (json5Match) {
+        return { line: parseInt(json5Match[1], 10), col: parseInt(json5Match[2], 10), msg };
+      }
+      // Standard V8 JSON.parse format: "at position N"
+      const posMatch = msg.match(/position\s+(\d+)/i);
+      if (posMatch) {
+        const pos = Math.min(parseInt(posMatch[1], 10), text.length);
+        const before = text.slice(0, pos).split('\n');
+        return { line: before.length, col: before[before.length - 1].length + 1, msg };
+      }
+      // Firefox format: "line X column Y"
+      const ffMatch = msg.match(/line\s+(\d+)\s+column\s+(\d+)/i);
+      if (ffMatch) {
+        return { line: parseInt(ffMatch[1], 10), col: parseInt(ffMatch[2], 10), msg };
+      }
+      return { line: 1, col: 1, msg };
+    }
+    
+    function setOutputText(text) {
+      const current = outputView.state.doc.toString();
+      if (current === text) return;
+      outputView.dispatch({
+        changes: { from: 0, to: current.length, insert: text },
+      });
+    }
+    
+    function setStatus(type, label, meta = '') {
+      el.statusText.textContent = label;
+      el.statusMeta.textContent = meta;
+      el.statusMeta.classList.toggle('hidden', !meta);
+      
+      const styles = {
+        valid: [
+          'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60',
+          'bg-emerald-500',
+        ],
+        json5: [
+          'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60',
+          'bg-amber-500',
+        ],
+        invalid: [
+          'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/60',
+          'bg-rose-500',
+        ],
+        empty: [
+          'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+          'bg-slate-400',
+        ],
+      };
+      
+      const [pillCls, dotCls] = styles[type] || styles.empty;
+      el.statusPill.className = `flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${pillCls}`;
+      el.statusDot.className = `w-2 h-2 rounded-full shrink-0 ${dotCls}`;
+    }
+    
+    /* ---------- CORE PARSE & FORMAT PIPELINE ---------- */
+    function formatAndRender(notify = false) {
+      const raw = inputView.state.doc.toString();
+      const lineCount = inputView.state.doc.lines;
+      el.inputStats.textContent = `${lineCount} ${lineCount === 1 ? 'line' : 'lines'}`;
+      
+      if (!raw.trim()) {
+        setOutputText('');
+        el.outputStats.textContent = '0 B';
+        el.errorBar.classList.add('hidden');
+        lastErrorPos = null;
+        setStatus('empty', 'Ready', '0 B');
+        return;
+      }
+      
+      let parsed;
+      let usedJson5 = false;
+      
+      try {
+        // Optional unescape mode: parse an escaped JSON string first
+        let source = raw;
+        if (options.stringMode === 'unescape') {
+          try {
+            const unescaped = JSON.parse(raw.trim());
+            if (typeof unescaped === 'string') source = unescaped;
+          } catch {
+            // Fall through to standard parser error handling
+          }
+        }
+        
+        try {
+          parsed = JSON.parse(source);
+        } catch (strictErr) {
+          if (options.json5) {
+            parsed = JSON5.parse(source);
+            usedJson5 = true;
+          } else {
+            throw strictErr;
+          }
+        }
+        
+        // Apply transformations
+        const transformed = transformValue(parsed);
+        const space = options.indent === 'tab'
+          ? '\t'
+          : options.indent === '0'
+            ? 0
+            : options.indent === 'custom'
+              ? Math.min(16, Math.max(1, parseInt(options.customIndent, 10) || 6))
+              : parseInt(options.indent, 10);
+        let formatted = JSON.stringify(transformed, null, space);
+        
+        if (options.escapeUnicode) {
+          formatted = escapeUnicodeChars(formatted);
+        }
+        
+        if (options.stringMode === 'escape') {
+          formatted = JSON.stringify(formatted);
+        }
+        
+        if (options.trailingNewline && !formatted.endsWith('\n')) {
+          formatted += '\n';
+        }
+        
+        setOutputText(formatted);
+        el.errorBar.classList.add('hidden');
+        lastErrorPos = null;
+        
+        const bytes = new Blob([formatted]).size;
+        const nodes = countNodes(transformed);
+        el.outputStats.textContent = formatBytes(bytes);
+        
+        setStatus(
+          usedJson5 ? 'json5' : 'valid',
+          usedJson5 ? 'Valid (JSON5)' : 'Valid JSON',
+          `${formatBytes(bytes)} · ${nodes} ${nodes === 1 ? 'node' : 'nodes'}`
+        );
+        
+        if (notify) showToast('Formatted successfully', 'success');
+      } catch (err) {
+        const loc = extractErrorLocation(err, raw);
+        lastErrorPos = { line: loc.line, col: loc.col };
+        el.errorMessage.textContent = `Line ${loc.line}, Col ${loc.col} — ${loc.msg}`;
+        el.errorBar.classList.remove('hidden');
+        setStatus('invalid', 'Invalid JSON', `Ln ${loc.line}, Col ${loc.col}`);
+        if (notify) showToast('Invalid JSON — check error bar', 'error');
+      }
+    }
+    
+    /* ---------- TOAST NOTIFICATIONS ---------- */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colorMap = {
+        success: 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-emerald-500/40',
+        error: 'bg-rose-600 text-white border-rose-400/40',
+        info: 'bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-600/40',
+      };
+      toast.className = `toast-enter pointer-events-auto px-3.5 py-2 rounded-lg shadow-lg border text-xs font-medium flex items-center gap-2 ${colorMap[type] || colorMap.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      
+      setTimeout(() => {
+        toast.classList.remove('toast-enter');
+        toast.classList.add('toast-exit');
+        setTimeout(() => toast.remove(), 200);
+      }, 2200);
+    }
+    
+    /* ---------- ACTIONS ---------- */
+    async function pasteFromClipboard() {
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.readText) {
+          showToast('Clipboard read not supported — use Ctrl/Cmd+V', 'error');
+          return;
+        }
+        const text = await navigator.clipboard.readText();
+        if (!text) {
+          showToast('Clipboard is empty', 'info');
+          return;
+        }
+        inputView.dispatch({
+          changes: { from: 0, to: inputView.state.doc.length, insert: text },
+        });
+        formatAndRender(false);
+        showToast('Pasted from clipboard', 'success');
+      } catch {
+        showToast('Clipboard permission denied — use Ctrl/Cmd+V', 'error');
+      }
+    }
+    
+    async function copyOutput() {
+      const text = outputView.state.doc.toString();
+      if (!text) {
+        showToast('Nothing to copy', 'info');
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Copied to clipboard', 'success');
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast('Copied to clipboard', 'success');
+      }
+    }
+    
+    function downloadOutput() {
+      const text = outputView.state.doc.toString();
+      if (!text) {
+        showToast('Nothing to download', 'info');
+        return;
+      }
+      const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'formatted.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Downloaded formatted.json', 'success');
+    }
+    
+    function loadFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const content = String(e.target.result || '');
+        inputView.dispatch({
+          changes: { from: 0, to: inputView.state.doc.length, insert: content },
+        });
+        showToast(`Loaded ${file.name}`, 'success');
+      };
+      reader.onerror = () => showToast('Failed to read file', 'error');
+      reader.readAsText(file);
+    }
+    
+    /* ---------- EVENT LISTENERS ---------- */
+    // Indent buttons
+    document.querySelectorAll('.indent-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        options.indent = btn.dataset.indent;
+        saveOptions();
+        syncControlsUI();
+        formatAndRender();
+      });
+    });
+    
+    // Custom indent size input (1–16 spaces, default 6)
+    el.inputCustomIndent.addEventListener('input', () => {
+      const val = parseInt(el.inputCustomIndent.value, 10);
+      if (!Number.isNaN(val)) {
+        options.customIndent = Math.min(16, Math.max(1, val));
+        options.indent = 'custom';
+        saveOptions();
+        syncControlsUI();
+        formatAndRender();
+      }
+    });
+    
+    // Sort quick toggle
+    el.btnSort.addEventListener('click', () => {
+      options.sortDir = options.sortDir === 'none' ? 'asc' : (options.sortDir === 'asc' ? 'desc' : 'none');
+      saveOptions();
+      syncControlsUI();
+      formatAndRender();
+    });
+    
+    // Word wrap mode selector (wrap / nowrap / pre-wrap)
+    el.selectWrapMode.addEventListener('change', () => {
+      options.wrapMode = el.selectWrapMode.value;
+      saveOptions();
+      syncControlsUI();
+      inputView.dispatch({ effects: inputWrapComp.reconfigure(getWrapExtension(options.wrapMode)) });
+      outputView.dispatch({ effects: outputWrapComp.reconfigure(getWrapExtension(options.wrapMode)) });
+      applyWrapModeClasses(options.wrapMode);
+    });
+    
+    // Quick actions
+    el.btnPaste.addEventListener('click', pasteFromClipboard);
+    el.btnCopy.addEventListener('click', copyOutput);
+    el.btnDownload.addEventListener('click', downloadOutput);
+    el.btnUpload.addEventListener('click', () => el.fileInput.click());
+    el.fileInput.addEventListener('change', (e) => {
+      loadFile(e.target.files?.[0]);
+      e.target.value = '';
+    });
+    
+    el.btnClear.addEventListener('click', () => {
+      inputView.dispatch({ changes: { from: 0, to: inputView.state.doc.length, insert: '' } });
+      showToast('Cleared input', 'info');
+    });
+    
+    el.btnSample.addEventListener('click', () => {
+      inputView.dispatch({ changes: { from: 0, to: inputView.state.doc.length, insert: SAMPLE_JSON } });
+      showToast('Loaded sample JSON', 'success');
+    });
+    
+    // Jump to error
+    el.btnJumpError.addEventListener('click', () => {
+      if (!lastErrorPos) return;
+      const lineNum = Math.min(Math.max(1, lastErrorPos.line), inputView.state.doc.lines);
+      const line = inputView.state.doc.line(lineNum);
+      const col = Math.min(Math.max(0, lastErrorPos.col - 1), line.length);
+      const pos = line.from + col;
+      inputView.dispatch({
+        selection: { anchor: pos },
+        scrollIntoView: true,
+      });
+      inputView.focus();
+    });
+    
+    // Extended options toggle & close
+    const setExtendedOpen = (isOpen) => {
+      el.extendedPanel.classList.toggle('open', isOpen);
+      el.btnExtended.setAttribute('aria-expanded', String(isOpen));
+      el.extendedChevron.style.transform = isOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+    };
+    
+    el.btnExtended.addEventListener('click', () => {
+      setExtendedOpen(!el.extendedPanel.classList.contains('open'));
+    });
+    
+    el.btnCloseExtended.addEventListener('click', () => {
+      setExtendedOpen(false);
+    });
+    
+    // Theme toggle
+    el.btnTheme.addEventListener('click', () => {
+      applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+    });
+    
+    // Extended options bindings
+    const bindOption = (elem, key, prop = 'checked') => {
+      elem.addEventListener('change', () => {
+        options[key] = elem[prop];
+        saveOptions();
+        syncControlsUI();
+        formatAndRender();
+      });
+    };
+    bindOption(el.optJson5, 'json5');
+    bindOption(el.optStripNulls, 'stripNulls');
+    bindOption(el.optStripEmpties, 'stripEmpties');
+    bindOption(el.optEscapeUnicode, 'escapeUnicode');
+    bindOption(el.optTrailingNewline, 'trailingNewline');
+    bindOption(el.optSortDir, 'sortDir', 'value');
+    bindOption(el.optStringMode, 'stringMode', 'value');
+    
+    el.btnResetOptions.addEventListener('click', () => {
+      options = { ...DEFAULT_OPTIONS };
+      saveOptions();
+      syncControlsUI();
+      inputView.dispatch({ effects: inputWrapComp.reconfigure(getWrapExtension(options.wrapMode)) });
+      outputView.dispatch({ effects: outputWrapComp.reconfigure(getWrapExtension(options.wrapMode)) });
+      applyWrapModeClasses(options.wrapMode);
+      formatAndRender();
+      showToast('Options reset to default', 'info');
+    });
+    
+    // Global keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.shiftKey && e.key.toLowerCase() === 'c') {
+        e.preventDefault();
+        copyOutput();
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === 'm') {
+        e.preventDefault();
+        options.indent = options.indent === '0' ? '2' : '0';
+        saveOptions();
+        syncControlsUI();
+        formatAndRender();
+        showToast(options.indent === '0' ? 'Minified' : 'Pretty printed', 'info');
+      } else if (mod && e.key === 'Enter') {
+        e.preventDefault();
+        formatAndRender(true);
+      }
+    });
+    
+    // Drag & Drop file loading
+    let dragCounter = 0;
+    el.paneInput.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter++;
+      el.dropOverlay.classList.remove('hidden');
+    });
+    el.paneInput.addEventListener('dragover', (e) => e.preventDefault());
+    el.paneInput.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragCounter--;
+      if (dragCounter <= 0) {
+        dragCounter = 0;
+        el.dropOverlay.classList.add('hidden');
+      }
+    });
+    el.paneInput.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      el.dropOverlay.classList.add('hidden');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) loadFile(file);
+    });
+    
+    // Resizable vertical splitter
+    const savedSplit = parseFloat(localStorage.getItem(STORAGE_KEYS.split));
+    if (!Number.isNaN(savedSplit) && savedSplit >= 20 && savedSplit <= 80) {
+      el.paneInput.style.width = `${savedSplit}%`;
+    }
+    
+    let isDragging = false;
+    el.splitter.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      el.splitter.classList.add('dragging');
+      el.splitter.setPointerCapture(e.pointerId);
+      document.body.style.userSelect = 'none';
+      document.body.style.cursor = 'col-resize';
+    });
+    
+    el.splitter.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const rect = el.workspace.getBoundingClientRect();
+      const pct = Math.min(80, Math.max(20, ((e.clientX - rect.left) / rect.width) * 100));
+      el.paneInput.style.width = `${pct}%`;
+    });
+    
+    const stopDrag = () => {
+      if (!isDragging) return;
+      isDragging = false;
+      el.splitter.classList.remove('dragging');
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+      localStorage.setItem(STORAGE_KEYS.split, parseFloat(el.paneInput.style.width).toFixed(2));
+    };
+    el.splitter.addEventListener('pointerup', stopDrag);
+    el.splitter.addEventListener('pointercancel', stopDrag);
+    
+    /* ---------- INITIAL BOOT ---------- */
+    applyTheme(currentTheme);
+    applyWrapModeClasses(options.wrapMode);
+    syncControlsUI();
+    formatAndRender(false);
+  </script>
+  
+  
+  <section class=seo>
+        JSON Studio is a fast, modern, browser-based JSON formatter, validator, and beautifier designed
+        for developers who want a clean, distraction-free workspace with zero setup. Built with syntax
+        highlighting, live validation with jump-to-error navigation, and lenient JSON5 parsing, it lets
+        you inspect, format, minify, sort keys, escape or unescape strings, and strip null or empty values
+        in real time. With side-by-side resizable panels, customizable tab indentation (including custom
+        space counts), flexible word-wrap modes (wrap, nowrap, pre-wrap), drag-and-drop file loading,
+        one-click clipboard paste/copy, and a light/dark theme toggle persisted locally in your browser,
+        JSON Studio keeps your data private and your workflow effortless.
+  </section>
+  
+  
+  
+</body>
+</html>
