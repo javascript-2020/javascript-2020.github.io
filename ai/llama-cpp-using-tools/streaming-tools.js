@@ -71,7 +71,7 @@
         
         
         
-        var prompt    = 'wwrite a tool definition for : '+localHandlers.read_file;
+        var prompt    = 'write a tool definition for : '+localHandlers.read_file;
                                                                                 console.log(prompt);
         var msg       = await runStreamingTool(prompt);
                                                                                 console.log(msg);
