@@ -45,8 +45,8 @@
               var query     = "What is the latest release version of Node.js today, and what changed in it?";
               var result    = await runAgent(query,{baseUrl});
               
-              console.log(JSON.stringify(result,null,4));
-              
+              console.log(result.answer);
+              console.log(result.sources);
               
         })();
         
@@ -59,18 +59,23 @@
         
         
         
-        async function tavilyPost(path, body) {
-          var res = await fetch(`https://api.tavily.com${path}`, {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${TAVILY_API_KEY}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(body),
-          });
-          if (!res.ok) throw new Error(`Tavily ${path} HTTP ${res.status}: ${await res.text()}`);
-          return res.json();
-        }
+        async function tavilyPost(path,body){
+        
+              var headers   = {
+                      authorization     : `Bearer ${TAVILY_API_KEY}`,
+                      'content-type'    : 'application/json',
+              };
+              var body    = JSON.stringify(body),
+              
+              var res     = await fetch(`https://api.tavily.com${path}`,{method:'post',headers,body});
+              
+              if(!res.ok){
+                    throw new Error(`Tavily ${path} HTTP ${res.status}: ${await res.text()}`);
+              }
+              
+              return res.json();
+              
+        }//tavilyPost
         
         
         async function runTool(call,sources){
@@ -96,7 +101,7 @@
                     
               }
               
-              if (call.function.name === 'web_fetch') {
+              if(call.function.name==='web_fetch'){
                                                                                 console.log('web_fetch',args.urls);
                     var data    = await tavilyPost('/extract',{
                           urls      : (args.urls ?? []).slice(0,4),
@@ -164,6 +169,7 @@
                                 output    = await runTool(call,sources);
                                 
                           }//try
+                          
                           catch(err){
                           
                                 output    = JSON.stringify({error:err.message});
