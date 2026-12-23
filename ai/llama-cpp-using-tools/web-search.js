@@ -1,7 +1,9 @@
 
 
 
-
+                                                                                console.log('web-search.js');
+                                                                                console.log();
+                                                                                console.json=v=>console.log(JSON.stringify(v,null,4));
         var TAVILY_API_KEY = '';
         
         var TOOLS = [
@@ -65,7 +67,7 @@
                       authorization     : `Bearer ${TAVILY_API_KEY}`,
                       'content-type'    : 'application/json',
               };
-              var body    = JSON.stringify(body),
+              var body    = JSON.stringify(body);
               
               var res     = await fetch(`https://api.tavily.com${path}`,{method:'post',headers,body});
               
