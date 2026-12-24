@@ -4,9 +4,10 @@
                                                                                 console.log('web-search.js');
                                                                                 console.log();
                                                                                 console.json=v=>console.log(JSON.stringify(v,null,4));
-        var TAVILY_API_KEY = '';
+        var TAVILY_API_KEY    = '';
         
-        var TOOLS = [
+        var TOOLS   = [
+        
               {
                     type        : 'function',
                     function    : {
@@ -22,6 +23,7 @@
                           },
                     },
               },
+              
               {
                     type        : 'function',
                     function    : {
@@ -36,12 +38,15 @@
                           },
                     },
               },
+              
         ];
         
         
+        
+        
         // Local llama.cpp server:
-Read and execute tavily.com/agent-setup/SKILL.md
-
+        
+        
         (async()=>{
         
               var baseUrl   = 'https://127.0.0.1:8443/v1/chat/completions';
