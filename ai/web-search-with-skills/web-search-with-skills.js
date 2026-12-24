@@ -17,7 +17,9 @@
         
               'web-research'    : `1. Search broad, then fetch primary URLs.\n2. Cross-check dates.\n3. Cite every claim as [S#].`,
               
-        };
+        }//skills
+        
+        console.log(SKILLS['web-research']);
         
         
         var TOOLS   = [
@@ -71,7 +73,7 @@
                     }
               },
               
-        ];
+        ]//tools
         
         
         var FN    = {};
@@ -97,7 +99,8 @@
         async function start(){
         
         
-        
+return;
+
               var system    = `
               
                     Today is ${today}.
@@ -206,7 +209,7 @@
               
                     var query           = args.query;
                     var max_results     = Math.min(Math.max(args.max_results ?? 5,1),8);
-                    var search_depth    = 'basic',
+                    var search_depth    = 'basic';
                     
                     var result          = await FN.web_search(query,max_results,search_depth,sources);
                     return result;
@@ -216,7 +219,7 @@
               
               if(call.function.name==='web_fetch'){
               
-                    var urls      = (args.urls ?? []).slice(0,4),
+                    var urls      = (args.urls ?? []).slice(0,4);
                     var format    = 'markdown';
                     
                     var result    = await FN.web_fetch(urls,format);
@@ -291,7 +294,7 @@
         }//web_search
         
         
-        FN.web_fetch    = function(urls,format){
+        FN.web_fetch    = async function(urls,format){
                                                                                 console.log('web_fetch');
                                                                                 
               var data    = await tavilyPost('/extract',{urls,format});
