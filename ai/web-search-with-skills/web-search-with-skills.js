@@ -326,7 +326,8 @@ return;
   //:
   
   
-  
+        var log   = {};
+        
         log.json    = v=>console.log(JSON.stringify(v,null,4));
         
         
