@@ -1,0 +1,859 @@
+
+
+
+<html style='height:1000px'>
+
+
+
+      <script>
+                                                                                console.log('web-search-with-skills.js');
+                                                                                console.log();
+                                                                                
+                                                                                
+        var TAVILY_API_KEY    = '';
+        
+        
+        var def               = 'What is the latest release version of Node.js today, and what changed in it?';
+        
+        
+        var today             = new Date().toISOString().slice(0,10);
+        
+        
+        var system            = `
+        
+              Today is ${today}.
+              
+              You have NO access to live facts, recent events, current data, or anything after your training cutoff without using tools.
+              
+              Available skills (call load_skill first when applicable):
+              - web-research: Required for any question about current events, live facts, dates, prices, statistics, or anything that
+                needs external verification.
+                
+              HARD RULES:
+              - CITE ALL FACTS, NEVER answer from training memory.
+              - After calling load_skill("web-research"), immediately call web_search on the next turn before writing any prose.
+              - Only use [S#] citation tags that were returned by web_search or web_fetch in this session.
+              
+        `;
+        
+        
+        var SKILLS            = {
+        
+              'web-research'    : [
+              
+                    'MANDATORY WORKFLOW — DO NOT ANSWER FROM MEMORY:',
+                    '1. Your first action after loading this skill MUST be calling web_search.',
+                    '2. Review the returned URLs. Call web_fetch on 1-2 authoritative primary pages '  +
+                        '(e.g., official sites, documentation, or original reporting) when snippets '  +
+                        'are incomplete or you need exact details.',
+                    '3. Base every fact, figure, name, and date STRICTLY on text returned by web_search or web_fetch.',
+                    '4. Cite every factual claim using the exact [S#] ID returned by those tools. Never invent [S#] tags or URLs.',
+                    '5. If results conflict, note the disagreement and prefer the most authoritative or most recent source.',
+                    '6. If web_search returns nothing relevant or fails, say so explicitly instead of guessing from training data.',
+                    
+              ].join('\n'),
+              
+        }//skills
+        
+        
+        var TOOLS             = [
+        
+              {
+                    type        : 'function',
+                    function    : {
+                          name          : 'web_search',
+                          description   : 'Search the web for URLs and short snippets.',
+                          parameters    : {
+                                type          : 'object',
+                                properties    : {
+                                      query         : {type:'string'},
+                                      max_results   : {type:'integer',default:5},
+                                },
+                                required      : ['query'],
+                          },
+                    },
+              },
+              
+              {
+                    type        : 'function',
+                    function    : {
+                          name          : 'web_fetch',
+                          description   : 'Extract markdown text from specific URLs.',
+                          parameters    : {
+                                type          : 'object',
+                                properties    : {
+                                      urls    : {type:'array',items:{type:'string'}},
+                                },
+                                required      : ['urls'],
+                          },
+                    },
+              },
+              
+              {
+                    type        : 'function',
+                    function    : {
+                          name          : 'load_skill',
+                          description   : 'Load instructions for a specialized workflow.',
+                          parameters    : {
+                                type          : 'object',
+                                properties    : {
+                                      name    : {
+                                            type    : 'string',
+                                            enum    : Object.keys(SKILLS)
+                                      }
+                                },
+                                required      : ['name']
+                          }
+                    }
+              },
+              
+        ]//tools
+        
+        
+        
+        var maxSteps    = 6;
+        
+        
+        var mode    = 'local';
+        
+        var baseUrl;
+        var apiKey;
+        var model;
+        
+        if(mode=='local'){
+                                                                                // Local llama.cpp server:
+              baseUrl   = 'https://127.0.0.1:8443/v1/chat/completions';
+        }
+        
+        if(mode=='gemini'){
+                                                                                // Google AI (OpenAI-compatible endpoint):
+              baseUrl   = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+              apiKey    = '';
+              model     = 'gemini-3.1-flash-lite';
+        }
+        
+        
+        var FN    = {};
+        
+        
+  //:
+  
+  
+        async function run(){
+        
+              $('#answer').replaceChildren();
+              view.replaceChildren();
+                                                                                log.system(system);
+              var prompt              = ui.user.value;
+                                                                                log.prompt(prompt);
+              var result              = await model(prompt);
+              var {answer,sources}    = result;
+                                                                                log.answer(answer,sources);
+              sources.forEach(({id,content},url)=>{
+                                                                                log.source(url,id,content);
+              });
+                                                                                log.status('done');
+        }//run
+        
+        
+        async function model(prompt){
+        
+              var messages    = [
+                    {role:'system',content:system},
+                    {role:'user',content:prompt},
+              ];
+              
+              var sources     = new Map();
+              
+              
+              for(var step=0;step<maxSteps;step++){
+              
+                    var headers   = {
+                          'Content-Type': 'application/json',
+                          ...(apiKey ? {Authorization:`Bearer ${apiKey}`} : {}),
+                    };
+                    var data    = {model,messages,tools:TOOLS};
+                                                                                log.status('model ...');
+                                                                                log.model(data,step);
+                    var body    = JSON.stringify(data);
+                    
+                    var err;
+                    try{
+                    
+                          var res = await fetch(baseUrl,{method:'POST',headers,body});
+                          
+                    }//try
+                    catch(err2){
+                    
+                          err   = err2;
+                          
+                    }//catch
+                    if(err){
+                          var error   = err.message;
+                                                                                log.error(error);
+                          throw new Error(error);
+                    }
+                    
+                    if(!res.ok){
+                          var error   = `LLM HTTP ${res.status}: ${await res.text()}`;
+                                                                                log.error(error);
+                          throw new Error(error);
+                    }
+                    
+                    
+                    var data    = await res.json();
+                                                                                log.status('complete');
+                                                                                log.output(data);
+                    var msg     = data.choices[0].message;
+                    messages.push(msg);
+                    
+                    
+                    if(!msg.tool_calls?.length){
+                          var answer    = msg.content ?? '';
+                          return {answer,sources};
+                    }
+                                                                                //console.json(msg.tool_calls);
+                                                                                
+                    for(var call of msg.tool_calls){
+                    
+                          var tool_call_id    = call.id;
+                          var content;
+                          
+                          try{
+                          
+                                content    = await tool(call,sources);
+                                
+                          }//try
+                          
+                          catch(err){
+                          
+                                var error   = err.message;
+                                content     = JSON.stringify({error});
+                                
+                          }//catch
+                          
+                          messages.push({role:'tool',tool_call_id,content});
+                          
+                    }//for
+                    
+              }//for
+              
+              
+              return {answer:'Stopped at maxSteps.',sources};
+              
+              
+        }//model
+        
+        
+        async function tool(call,sources){
+        
+              var args    = JSON.parse(call.function.arguments || '{}');
+              
+              if(call.function.name==='web_search'){
+              
+                    var query           = args.query;
+                    var max_results     = Math.min(Math.max(args.max_results ?? 5,1),8);
+                    var search_depth    = 'basic';
+                    
+                    var result          = await FN.web_search(query,max_results,search_depth,sources);
+                    return result;
+                    
+              }//web_search
+              
+              
+              if(call.function.name==='web_fetch'){
+              
+                    var urls      = (args.urls ?? []).slice(0,4);
+                    var format    = 'markdown';
+                    
+                    var result    = await FN.web_fetch(urls,format,sources);
+                    return result;
+                    
+              }//web_fetch
+              
+              
+              if(call.function.name==='load_skill'){
+              
+                    var name      = args.name;
+                    
+                    var result    = await FN.load_skill(name);
+                    return result;
+                    
+              }//load_skill
+              
+              
+              return JSON.stringify({error:`Unknown tool: ${call.function.name}`});
+              
+              
+        }//runTool
+        
+        
+  //:
+  
+  
+        async function tavily(path,body){
+        
+              var headers   = {
+                      'authorization'   : `Bearer ${TAVILY_API_KEY}`,
+                      'content-type'    : 'application/json',
+              };
+              var body    = JSON.stringify(body,null,4);
+                                                                                log.status('tavily ...');
+                                                                                log.tavily(path,body);
+              var url     = `https://api.tavily.com${path}`;
+              
+              var err;
+              try{
+              
+                    var res     = await fetch(url,{method:'post',headers,body});
+                    
+              }//try
+              catch(err2){
+              
+                    err   = err2;
+                    
+              }//catch
+              if(err){
+                    var error   = err.message;
+                                                                                log.error(error);
+                    throw err;
+              }
+              
+              if(!res.ok){
+                    var error   = `Tavily ${path} HTTP ${res.status}: ${await res.text()}`;
+                                                                                log.error(error);
+                    throw new Error(error);
+              }
+              
+              var data    = await res.json();
+                                                                                log.status('complete');
+                                                                                log.result(data);
+              return data;
+              
+        }//tavily
+        
+        
+  //:
+  
+  
+        FN.web_search   = async function(query,max_results,search_depth,sources){
+                                                                                log('web_search :',query);
+                                                                                
+              var data    = await tavily('/search',{query,max_results,search_depth});
+                                                                                //log.json(data);
+                                                                                
+              var results   = data.results||[];
+              results       = results.map(result=>{
+              
+                    var {url,title,content}   = result;
+                    
+                    content       = (content ?? '');
+                    var snippet   = content.slice(0,800);
+                    var truncated;
+                    if(content.length>snippet.length){
+                          truncated   = true;
+                    }
+                    
+                    if(!sources.has(url)){
+                          var id    = `S${sources.size+1}`;
+                          sources.set(url,{id,content});
+                    }
+                    
+                    return {url,id,title,snippet,truncated};
+                    
+              });
+              
+              var str   = JSON.stringify({results});
+              return str;
+              
+        }//web_search
+        
+        
+        FN.web_fetch    = async function(urls,format,sources){
+                                                                                log('web_fetch');
+                                                                                
+              var data      = await tavily('/extract',{urls,format});
+                                                                                //log.json(data);
+              var failed    = data.failed_results ?? [];
+              var pages     = data.results ?? [];
+              pages         = pages.map(result=>{
+              
+                    var {url,title,raw_content,content}   = result;
+                    
+                    content       = (raw_content ?? content ?? '');
+                    var snippet   = content.slice(0,3500);
+                    
+                    var id    = `S${sources.size+1}`;
+                    if(sources.has(url)){
+                          ({id}   = sources.get(url));
+                    }
+                    sources.set(url,{id,content});
+                    
+                    return {url,id,title,snippet};
+                    
+              });
+              
+              var str   = JSON.stringify({pages,failed});
+              return str;
+              
+        }//web_fetch
+        
+        
+        FN.load_skill   = function(skill){
+                                                                                log('load_skill',skill);
+            var instructions    = SKILLS[skill] ?? 'Unknown skill';
+            
+            var str             = JSON.stringify({skill,instructions});
+            return str;
+            
+        }//load_skill
+        
+        
+        
+      </script>
+      
+      
+      <style>
+      
+  html
+    {font-family:monospace}
+    
+    
+  html[flex] body
+    {height:calc(100% - 16px);display:flex;flex-direction:column;gap:10px}
+  html[flex] #view
+    {flex:1;overflow:auto}
+    
+    
+  #hdr
+    {display:flex;gap:10px;margin-bottom:20px}
+    
+  #user
+    {flex:1}
+    
+  #info
+    {display:flex}
+  #status
+    {flex:1}
+  #usage
+    {margin-left:10px}
+    
+  #answer
+    {margin-bottom:20px}
+    
+  hr
+    {margin:20px}
+    
+  #view
+    {display:flex;flex-direction:column;gap:10px}
+    
+  .item
+    {overflow:hidden;box-sizing:border-box;flex:none}
+  .item label
+    {display:block;cursor:pointer}
+  .item .txt
+    {padding:10px;white-space:pre-wrap}
+    
+  .log
+    {background:hsl(0,0%,97%)}
+    
+  .system
+    {background:hsl(240,100%,97%)}
+    
+  .prompt
+    {background:hsl(120,100%,97%)}
+    
+  .model
+    {background:hsl(39,100%,97%)}
+    
+  .output
+    {background:hsl(0,100%,97%)}
+    
+  .tavily
+    {background:hsl(55,67%,95%)}
+    
+  .result
+    {background:hsl(300,100%,95%)}
+    
+  .answer.item
+    {background:hsl(120,100%,97%);border:1px solid green}
+  .answer.item .answer
+    {padding:10px;white-space:pre-wrap}
+  .answer.item .sources
+    {padding:10px;white-space:pre-wrap}
+    
+  .source
+  {
+    background:hsl(0,0%,97%);
+    .id
+      {margin-right:10px}
+  }
+  
+  
+  .error
+    {background:hsl(0,100%,97%);border:1px solid red}
+    
+  input
+    {font-size:15px;padding:5px 10px;box-sizing:border-box}
+  [type=button]
+    {cursor:pointer}
+    
+      </style>
+      
+      <body>
+      
+            <h3>
+                  web-search-with-skills
+            </h3>
+            
+            <div id=hdr>
+                  <input id=user>
+                  <input value=send type=button>
+            </div>
+            
+            <div id=info>
+                  <div id=status>loading ...</div>
+                  <div>
+                        tokens
+                        <span id=usage>0</span>
+                  </div>
+            </div>
+            
+            <div id=answer>
+            </div>
+            
+            <hr>
+            
+            <div id=view>
+            
+                  <div class='log item'>
+                        <label>log</label>
+                        <div class=txt></div>
+                  </div>
+                  
+                  <div class='system item'>
+                        <label>system</label>
+                        <div class=txt></div>
+                  </div>
+                  
+                  <div class='prompt item'>
+                        <label>prompt</label>
+                        <div class=txt></div>
+                  </div>
+                  
+                  <div class='model item'>
+                        <label>model [ <span class=step></span> ]</label>
+                        <div class=txt></div>
+                  </div>
+                  
+                  <div class='output item'>
+                        <label>output</label>
+                        <div class=txt></div>
+                  </div>
+                  
+                  <div class='tavily item'>
+                        <label>tavily : <span class=path></span></label>
+                        <div class=txt></div>
+                  </div>
+                  
+                  <div class='result item'>
+                        <label>result</label>
+                        <div class=txt></div>
+                  </div>
+                  
+                  <div class='answer item'>
+                        <label>answer</label>
+                        <div class=answer></div>
+                        <div class=sources></div>
+                  </div>
+                  
+                  <div class='source item'>
+                        <label><span class=id></span><span class=url></span></label>
+                        <div class=content></div>
+                  </div>
+                  
+                  <div class='error item'>
+                        <label>error</label>
+                        <div class=txt></div>
+                  </div>
+                  
+            </div>
+            
+      </body>
+      
+      
+      
+      <script type=module>
+      
+      
+        import markdownit from 'https://esm.sh/markdown-it';
+        var md    = markdownit();
+        
+        
+        
+        window.ui    = {};
+        
+        
+        
+        
+        
+        window.onload   = init;
+        
+        
+        async function init(){
+        
+        
+        
+              ui.user                         = $('#user');
+              ui.user.onkeydown               = e=>{
+              
+                                                      if(e.key=='Enter')run();
+                                                      if(e.key=='Escape')ui.user.value='';
+                                                      
+                                                }//keydown
+              ui.user.value                   = def;
+              ui.user.onfocus                 = e=>ui.user.select();
+              
+              $('[value=send]').onclick       = run;
+              
+              
+              
+              window.view                     = $('#view');
+              
+              ui.log                          = $('.log');
+              ui.log.remove();
+              
+              ui.system                       = $('.system');
+              ui.system.remove();
+              
+              ui.prompt                       = $('.prompt');
+              ui.prompt.remove();
+              
+              ui.model                        = $('.model');
+              ui.model.remove();
+              
+              ui.output                       = $('.output');
+              ui.output.remove();
+              
+              ui.tavily                       = $('.tavily');
+              ui.tavily.remove();
+              
+              ui.result                       = $('.result');
+              ui.result.remove();
+              
+              ui.answer                       = $('.answer');
+              ui.answer.remove();
+              
+              ui.source                       = $('.source');
+              ui.source.remove();
+              
+              ui.error                        = $('.error');
+              ui.error.remove();
+              
+              
+              log.status('ready');
+              //log.system(system);
+              
+              
+        }//start
+        
+        
+        window.$    = function(root,css){return (!css && (css=root,root=document),root.querySelector(css))}
+        
+        
+        
+  //:
+  
+  
+  
+        log.status    = function(txt){
+        
+              $('#status').textContent   = txt;
+              
+        }//status
+        
+        
+        log.scroll    = function(){
+        
+              view.scrollTop   = 999_999_999;
+              
+        }//scroll
+        
+        
+        log.click   = node=>{
+        
+              if(node.style.height==''){
+                    node.style.height   = '20px';
+              }else{
+                    node.style.height   = '';
+              }
+              
+        }//click
+        
+        
+        window.log    = log;
+        
+        function log(){
+        
+              var str   = [...arguments].join(' ');
+              
+              var node                              = ui.log.cloneNode(true);
+              $(node,'label').onclick               = e=>log.click(node);
+              $(node,'.txt').textContent            = str;
+              view.append(node);
+              log.scroll();
+              return node;
+              
+        }//log
+        
+        
+        log.system    = function(txt){
+        
+              var node                              = ui.system.cloneNode(true);
+              $(node,'label').onclick               = e=>log.click(node);
+              $(node,'.txt').textContent            = txt;
+              view.append(node);
+              log.scroll();
+              return node;
+              
+        }//system
+        
+        
+        log.prompt    = function(txt){
+        
+              var node                              = ui.prompt.cloneNode(true);
+              $(node,'label').onclick               = e=>log.click(node);
+              $(node,'.txt').textContent            = txt;
+              view.append(node);
+              log.scroll();
+              return node;
+              
+        }//prompt
+        
+        
+        log.model    = function(data,step){
+        
+              var txt     = JSON.stringify(data,null,4);
+              
+              var node                              = ui.model.cloneNode(true);
+              $(node,'label').onclick               = e=>log.click(node);
+              $(node,'.step').textContent           = step;
+              $(node,'.txt').textContent            = txt;
+              view.append(node);
+              log.scroll();
+              return node;
+              
+        }//model
+        
+        
+        log.output   = function(v){
+        
+              $('#info #usage').textContent         = v.usage.total_tokens;
+              
+              var txt                               = JSON.stringify(v,null,4);
+              
+              var node                              = ui.output.cloneNode(true);
+              $(node,'label').onclick               = e=>log.click(node);
+              $(node,'.txt').textContent            = txt;
+              view.append(node);
+              log.scroll();
+              return node;
+              
+        }//output
+        
+        
+        log.tavily    = function(path,body){
+        
+              var node                              = ui.tavily.cloneNode(true);
+              $(node,'label').onclick               = e=>log.click(node);
+              $(node,'.path').textContent           = path;
+              $(node,'.txt').textContent            = body;
+              view.append(node);
+              log.scroll();
+              return node;
+              
+        }//tavily
+        
+        
+        log.result    = function(data){
+        
+              var txt                               = JSON.stringify(data,null,4);
+              
+              var node                              = ui.result.cloneNode(true);
+              $(node,'label').onclick               = e=>log.click(node);
+              $(node,'.txt').textContent            = txt;
+              view.append(node);
+              log.scroll();
+              return node;
+              
+        }//result
+        
+        
+        log.answer    = function(answer,sources){
+        
+              var node                              = ui.answer.cloneNode(true);
+              $(node,'label').onclick               = e=>log.click(node);
+              var html                              = md.render(answer);
+              $(node,'.answer').innerHTML           = html;
+              $(node,'.sources').textContent        = log.sources(sources);
+              
+              view.append(node);
+              $('#answer').append(node.cloneNode(true));
+              
+              log.scroll();
+              return node;
+              
+        }//answer
+        
+        
+        log.error   = function(txt){
+        
+              var node                              = ui.error.cloneNode(true);
+              $(node,'label').onclick               = e=>log.click(node);
+              $(node,'.txt').textContent            = txt;
+              view.append(node);
+              log.scroll();
+              return node;
+              
+        }//error
+        
+        
+        log.source    = function(url,id,content){
+        
+              var node                              = ui.source.cloneNode(true);
+              $(node,'label').onclick               = e=>log.click(node);
+              $(node,'.id').textContent             = `[${id}]`;
+              $(node,'.url').textContent            = url;
+              $(node,'.content').innerHTML          = md.render(content);
+              view.append(node);
+              log.scroll();
+              return node;
+              
+        }//source
+        
+        
+        log.sources   = function(sources){
+        
+              var str   = `--   sources ( ${sources.size} )  --\n`;
+              if(sources.size)str+='\n';
+              sources.forEach(({id},key)=>str+=id+' : '+key+'\n');
+              if(sources.size)str+='\n';
+              str+='--\n\n';
+              return str;
+              
+        }//sources
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+      </script>
+      
+      
+      
+</html>
