@@ -119,6 +119,12 @@
   .log .content
     {white-space:pre-wrap;word-break:break-all}
     
+  .error
+    {border-color:lightred}
+  .red .content
+    {white-space:pre-wrap;word-break:break-all}
+    
+    
   .content[contenteditable]
     {border-color:orange}
     
@@ -309,6 +315,15 @@
                         </div>
                         
                         <div class='log item'>
+                              <div class=icons>
+                                    <img class='state icon'>
+                                    <img class='remove icon'>
+                              </div>
+                              <div class=content>
+                              </div>
+                        </div>
+                        
+                        <div class='error item'>
                               <div class=icons>
                                     <img class='state icon'>
                                     <img class='remove icon'>
@@ -879,7 +894,6 @@
                     state[o.state]();
               }
               
-              return {id,node};
               
               
               function click(e){
@@ -942,9 +956,9 @@
               }//complete
               
               
-              function state(){
+              function state(v){
               
-                    if(node.style.height==''){
+                    if(v || node.style.height==''){
                           state.hidden();
                     }else{
                           state.show();
@@ -973,6 +987,9 @@
                     list.state(id,'show');
                     
               }//show
+              
+              
+              return {id,node};
               
         }//user
         
@@ -1006,7 +1023,6 @@
                     state[o.state]();
               }
               
-              return {id,node};
               
               
               function click(e){
@@ -1102,6 +1118,9 @@
                     
               }//show
               
+              
+              return {id,node};
+              
         }//assistant
         
         
@@ -1127,7 +1146,6 @@
               
               var id    = list.add.log({node});
               
-              return {id,node};
               
               
               function click(e){
@@ -1171,7 +1189,81 @@
                     
               }//show
               
+              
+              return {id,node};
+              
         }//log
+        
+        
+        create.error    = function(o={}){
+        
+              var {id,content}                  = o;
+              
+              var node                          = ui.error.cloneNode(true);
+              
+              $(node,'.state').onclick          = state;
+              
+              node.onclick                      = click;
+              
+              var icons                         = $(node,'.icons');
+              
+              $(node,'.content').textContent    = content;
+              
+              add(node);
+              
+              if(o.state){
+                    state[o.state]();
+              }
+              
+              var id    = list.add.error({node});
+              
+              
+              
+              function click(e){
+              
+                    if(e.target.classList.contains('remove')){
+                          node.remove();
+                    }
+                    
+              }//click
+              
+              
+              function state(){
+              
+                    if(node.style.height==''){
+                          state.hidden();
+                    }else{
+                          state.show();
+                    }
+                    
+              }//state
+              
+              
+              state.hidden    = function(){
+              
+                    $(node,'.state').style.transform                    = 'rotate(-90deg)';
+                    $(node,'.content>:first-child').style.marginTop     = '5px';
+                    $(node,'.content>:first-child').style.paddingTop    = 0;
+                    node.style.height                                   = '31px';
+                    list.state(id,'hidden');
+                    
+              }//hidden
+              
+              
+              state.show    = function(){
+              
+                    $(node,'.state').style.transform                    = '';
+                    $(node,'.content>:first-child').style.marginTop     = '';
+                    $(node,'.content>:first-child').style.paddingTop    = '';
+                    node.style.height                                   = '';
+                    list.state(id,'show');
+                    
+              }//show
+              
+              
+              return {id,node};
+              
+        }//error
         
         
   //:
