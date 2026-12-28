@@ -67,7 +67,7 @@
   
         var df=true,did='performance-mod';
         
-        var $,debug
+        var $,debug,send
         ;
         
         obj.initmod   = function(...args){
@@ -76,6 +76,7 @@
               
                     $         = mod.rd(params,'$',$);
                     debug     = mod.rd(params,'debug',debug);
+                    send      = mod.rd(params,'send',send);
                     
               });
               
@@ -86,6 +87,9 @@
   
   
   
+        var btn   = {};
+        
+        
   //:
   
   
@@ -101,13 +105,49 @@
               shadow                    = host.shadowRoot;
               
               
+              $(shadow,'#performance [value=nvidia-smi]').onclick   = btn['nvidia-smi'];
+              $(shadow,'#performance [value=free]').onclick         = btn.free;
+              
+              
         }//initdom
         
         
   //:
   
   
-  
+        btn['nvidia-smi']   = async function(){
+        
+              var {txt,error}   = await send.control['nvidia-smi']();
+              if(error){
+                    console.log(error);
+                    return;
+              }
+                                                                                console.log(txt);
+              var result    = parse(txt);
+                                                                                console.json(result);
+              var str       = hs(result.vram.used)+' / '+hs(result.vram.total);
+              $(shadow,'#performance #nvidia-smi #result').textContent    = str;
+              
+        }//nvidia-smi
+        
+        
+        btn.free    = async function(){
+        
+              var {txt,error}   = await send.control.free();
+              if(error){
+                    console.log(error);
+                    return;
+              }
+                                                                                console.log(txt);
+              var result    = parse(txt);
+                                                                                console.json(result);
+              var str   = hs(result.ram.used)+' / '+hs(result.ram.total);
+              $(shadow,'#performance #free #result').textContent    = str;
+              
+        }//free
+        
+        
+        
   //:
   
   
