@@ -357,7 +357,7 @@
         
               var {txt,error}    = await send.ping();
               if(error){
-                    chat.create.log({content:'ping : '+error});
+                    chat.create.error({content:'ping : '+error});
                     return;
               }
               chat.create.log({content:'ping : '+txt});
@@ -453,7 +453,27 @@
               var url     = ui.control_url.value;
               var body    = models.dir.value;
               
-              var res     = await fetch(url+'/models',{method:'post',body});
+              var err;
+              try{
+              
+                    var res       = await fetch(url+'/models',{method:'post',body});
+                    
+              }//try
+              catch(err2){
+              
+                    err   = err2;
+                    
+              }//catch
+              if(err){
+                    var error   = err.message;
+                    chat.create.error(error);
+                    return;
+              }
+              if(!res.ok){
+                    var error   = await res.text();
+                    chat.create.error(error);
+                    return;
+              }
               
               var {files}   = await res.json();
               models.display(files);
