@@ -753,9 +753,13 @@ function listmod(mod){
         }//user
         
         
-        obj.add.assistant   = function({id,content='',node,status,state='open'}){
+        obj.add.assistant   = function({id,content='',node,status,state='open',tool_calls}){
         
-              id    = add({role:'assistant',content,node,status,state});
+              id    ||= new_id();
+              
+              list.list.push({id,role:'assistant',content,node,status,state,tool_calls});
+              history.add();
+              
               return id;
               
         }//assistant
@@ -841,6 +845,15 @@ function listmod(mod){
         }//content
         
         
+        obj.tool_calls    = function(id,tool_calls){
+        
+              var index   = list.list.findIndex(o=>o.id===id);
+              list.list[index].tool_calls   = tool_calls;
+              history.add();
+              
+        }//tool_calls
+        
+        
         obj.status    = function(id,status){
         
               var index   = list.list.findIndex(o=>o.id===id);
@@ -893,8 +906,22 @@ function listmod(mod){
                           }
                     }
                     
-                    var {role,content}    = o;
-                    messages.push({role,content});
+                    
+                    switch(o.role){
+                    
+                      case 'assistant'  :
+                                          var {role,content,tool_calls}    = o;
+                                          var o2    = {role,content};
+                                          if(tool_calls){
+                                                o2.tool_calls   = tool_calls;
+                                          }
+                                          messages.push(o2);
+                                                                                          break;
+                      default           :
+                                          var {role,content}    = o;
+                                          messages.push({role,content});
+                    }//switch
+                    
                     
               });
               
