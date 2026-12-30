@@ -1225,6 +1225,8 @@ const config = {
               var buffer            = '';
               var content           = '';
               var finishReason      = null;
+              var map               = new Map();
+              
               
               while(true){
               
@@ -1257,53 +1259,48 @@ const config = {
                           }
                           
                           
-                          var choice    = chunk.choices[0];
-                          if(choice){
+                          if(chunk.choices){
+                                var choice    = chunk.choices[0];
+                                if(choice){
                                                                                 // Capture why generation stopped ('stop' vs 'length')
-                                if(choice.finish_reason){
-                                      finishReason    = choice.finish_reason;
-                                }
+                                      if(choice.finish_reason){
+                                            finishReason    = choice.finish_reason;
+                                      }
                                                                                 // Extract the new token text (or reasoning_content if Qwen3 emits <think>)
-                                if(choice.delta?.content){
-                                      content                          += choice.delta.content;
-                                      callback.content(content);
-                                }//content
-                                
-                                
-                                
-                                /*
-                                
-                                if(choice.delta?.tool_calls){
-                                      for(var tc of delta.tool_calls){
+                                      if(choice.delta?.content){
+                                            content                          += choice.delta.content;
+                                            callback.content(content);
+                                      }//content
                                       
-                                            var idx   = tc.index ?? 0;
+                                      if(choice.delta?.tool_calls){
+                                            for(var call of choice.delta.tool_calls){
                                             
-                                            if(!toolCallsMap.has(idx)){
-                                                  toolCallsMap.set(idx,{
-                                                        id          : tc.id || '',
-                                                        type        : 'function',
-                                                        function    : {name:'',arguments:''}
-                                                  });
-                                            }
-                                            
-                                            var entry   = toolCallsMap.get(idx);
-                                            
-                                            if(tc.id){
-                                                  entry.id    = tc.id;
-                                            }
-                                            if(tc.function?.name){
-                                                  entry.function.name  += tc.function.name;
-                                            }
-                                            if(tc.function?.arguments){
-                                                  entry.function.arguments   += tc.function.arguments;
-                                            }
-                                            
-                                      }//for
-                                }//tool_calls
-                                
-                                */
-                                
-                                
+                                                  var index   = call.index ?? 0;
+                                                  
+                                                  if(!map.has(index)){
+                                                        map.set(index,{
+                                                              id          : '',
+                                                              type        : 'function',
+                                                              function    : {name:'',arguments:''}
+                                                        });
+                                                  }
+                                                  
+                                                  var entry   = map.get(index);
+                                                  
+                                                  if(call.id){
+                                                        entry.id                    = call.id;
+                                                  }
+                                                  if(call.function?.name){
+                                                        entry.function.name        += call.function.name;
+                                                  }
+                                                  if(call.function?.arguments){
+                                                        entry.function.arguments   += call.function.arguments;
+                                                  }
+                                                  
+                                            }//for
+                                      }//tool_calls
+                                      
+                                }
                                 
                           }
                           
@@ -1311,11 +1308,14 @@ const config = {
                     }//for
                     
               }//while
+              
+              
+              var tool_calls    = Array.from(map.values());
+              callback.tool_calls(tool_calls);
+                                                                                console.log('tool_calls',tool_calls.length);
                                                                                 console.log(`[Finished] Reason: ${finishReason}`);
-                                                                                //console.log(fullContent);
-                                                                                // Save the assembled message back to history
-                                                                                
-              callback.complete(content,finishReason);
+              callback.complete(content,tool_calls,finishReason);
+              
               
         }//send
         
