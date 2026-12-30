@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calendar & Holiday Planner</title>
+  <meta name=description content='Stay organized with Calendar, a fast, private calendar app with UK, US, and India holiday tags, local storage saving, dark mode, and JSON/.ics import & export.'>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          boxShadow: {
+            soft: '0 2px 12px rgba(15, 23, 42, 0.06)',
+            modal: '0 20px 50px rgba(15, 23, 42, 0.18)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar for clean appearance */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.65); }
+    
+    /* Drag-over visual highlight for month cells */
+    .drag-over {
+      outline: 2px dashed #3b82f6;
+      outline-offset: -2px;
+      background-color: rgba(59, 130, 246, 0.08) !important;
+    }
+    
+    /* Subtle fade-in for modals and toasts */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-fade-in { animation: fadeIn 0.16s ease-out forwards; }
+    
+    /* Ensure smooth theme transition */
+    body { transition: background-color 0.2s ease, color 0.2s ease; }
+    
+    /* Prevent horizontal overflow */
+    html, body { max-width: 100%; overflow-x: hidden; }
+  </style>
+  
+    <style>
+    
+    
+  .seo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    
+    
+    </style>
+    
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3">
+    <!-- Left: Sidebar Toggle, Brand, Today & Nav -->
+    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+      <button id="sidebarToggleBtn" aria-label="Toggle sidebar" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition lg:hidden">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
+      
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm font-bold text-sm" id="brandDayIcon">
+          30
+        </div>
+        <span class="font-semibold text-base tracking-tight hidden sm:inline">Calendar</span>
+      </div>
+      
+      <button id="todayBtn" title="Jump to Today (T)" class="ml-1 sm:ml-2 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition shadow-xs">
+        Today
+      </button>
+      
+      <div class="flex items-center gap-0.5">
+        <button id="prevBtn" aria-label="Previous" title="Previous (←)" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+          </svg>
+        </button>
+        <button id="nextBtn" aria-label="Next" title="Next (→)" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+          </svg>
+        </button>
+      </div>
+      
+      <!-- Current Month / Year Selector -->
+      <div class="flex items-center gap-1 min-w-0">
+        <select id="monthSelect" aria-label="Select month" class="bg-transparent font-semibold text-sm sm:text-base rounded-lg px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"></select>
+        <select id="yearSelect" aria-label="Select year" class="bg-transparent font-semibold text-sm sm:text-base rounded-lg px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"></select>
+      </div>
+    </div>
+    
+    <!-- Center: Search Bar (desktop) -->
+    <div class="hidden md:flex items-center relative flex-1 max-w-xs mx-2">
+      <svg class="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.65a7 7 0 11-14 0 7 7 0 0114 0z"/>
+      </svg>
+      <input id="searchInput" type="text" placeholder="Search events..." class="w-full pl-9 pr-8 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 transition" />
+      <button id="clearSearchBtn" class="hidden absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5" aria-label="Clear search">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    
+    <!-- Right: Clock, View Switcher, Theme, New Event -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <!-- Live local clock badge -->
+      <div class="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300">
+        <span id="liveClock">--:--:--</span>
+        <span class="text-slate-400 dark:text-slate-500">•</span>
+        <span id="tzBadge" class="truncate max-w-[110px]">Local</span>
+      </div>
+      
+      <!-- View Switcher -->
+      <div class="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-xs font-medium">
+        <button data-view="month" class="view-btn px-2.5 py-1 rounded-md transition">Month</button>
+        <button data-view="week" class="view-btn px-2.5 py-1 rounded-md transition">Week</button>
+        <button data-view="agenda" class="view-btn px-2.5 py-1 rounded-md transition">Agenda</button>
+      </div>
+      
+      <!-- Theme Toggle -->
+      <button id="themeToggleBtn" aria-label="Toggle dark mode" title="Toggle Light/Dark mode" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <svg id="iconSun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
+        </svg>
+        <svg id="iconMoon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+        </svg>
+      </button>
+      
+      <!-- Settings / Data Button -->
+      <button id="dataModalBtn" aria-label="Settings and Data" title="Settings, Import & Export" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+        </svg>
+      </button>
+      
+      <!-- New Event Button -->
+      <button id="newEventBtn" title="Create new event (N)" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-medium shadow-sm transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+        </svg>
+        <span class="hidden sm:inline">New Event</span>
+      </button>
+    </div>
+  </header>
+  
+  <!-- Main Workspace -->
+  <div class="flex flex-1 min-h-0 relative">
+    <!-- Sidebar Backdrop (mobile) -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/40 z-20 hidden lg:hidden"></div>
+    
+    <!-- Collapsible Sidebar -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-20 w-72 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 p-4 flex flex-col gap-5 overflow-y-auto transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <!-- Mobile Search -->
+      <div class="md:hidden relative">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.65a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <input id="mobileSearchInput" type="text" placeholder="Search events..." class="w-full pl-9 pr-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+      
+      <!-- Mini Calendar -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span id="miniCalTitle" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"></span>
+          <div class="flex items-center gap-0.5">
+            <button id="miniPrevBtn" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500" aria-label="Previous month">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button id="miniNextBtn" class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500" aria-label="Next month">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="miniCalWeekdays" class="grid grid-cols-7 text-center text-[10px] font-semibold text-slate-400 mb-1"></div>
+        <div id="miniCalGrid" class="grid grid-cols-7 gap-y-0.5 text-center text-xs"></div>
+      </div>
+      
+      <!-- Holiday Regions -->
+      <div class="border-t border-slate-200 dark:border-slate-800 pt-4">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">Holiday Regions</h3>
+        <div class="space-y-2 text-xs">
+          <label class="flex items-center gap-2.5 cursor-pointer group">
+            <input type="checkbox" data-region="uk_ew" class="holiday-toggle rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5" />
+            <span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
+            <span class="text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">UK — England & Wales</span>
+          </label>
+          <label class="flex items-center gap-2.5 cursor-pointer group">
+            <input type="checkbox" data-region="uk_sct" class="holiday-toggle rounded border-slate-300 text-sky-600 focus:ring-sky-500 w-3.5 h-3.5" />
+            <span class="w-2 h-2 rounded-full bg-sky-500 shrink-0"></span>
+            <span class="text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">UK — Scotland</span>
+          </label>
+          <label class="flex items-center gap-2.5 cursor-pointer group">
+            <input type="checkbox" data-region="uk_nir" class="holiday-toggle rounded border-slate-300 text-teal-600 focus:ring-teal-500 w-3.5 h-3.5" />
+            <span class="w-2 h-2 rounded-full bg-teal-500 shrink-0"></span>
+            <span class="text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">UK — Northern Ireland</span>
+          </label>
+          <label class="flex items-center gap-2.5 cursor-pointer group">
+            <input type="checkbox" data-region="us_fed" class="holiday-toggle rounded border-slate-300 text-rose-600 focus:ring-rose-500 w-3.5 h-3.5" />
+            <span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
+            <span class="text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">US — Federal Holidays</span>
+          </label>
+          <label class="flex items-center gap-2.5 cursor-pointer group">
+            <input type="checkbox" data-region="in_nat" class="holiday-toggle rounded border-slate-300 text-amber-600 focus:ring-amber-500 w-3.5 h-3.5" />
+            <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+            <span class="text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white">India — National & Festivals</span>
+          </label>
+        </div>
+      </div>
+      
+      <!-- Upcoming Panel -->
+      <div class="border-t border-slate-200 dark:border-slate-800 pt-4">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">Upcoming</h3>
+        <div id="upcomingList" class="space-y-2 text-xs"></div>
+      </div>
+      
+      <!-- Local Time Info (mobile/tablet) -->
+      <div class="mt-auto border-t border-slate-200 dark:border-slate-800 pt-3 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+        <span id="sidebarClock">--:--:--</span>
+        <span id="sidebarTz" class="truncate max-w-[140px]">Local</span>
+      </div>
+    </aside>
+    
+    <!-- Main Calendar Area -->
+    <main class="flex-1 flex flex-col min-w-0 p-2 sm:p-4 overflow-y-auto">
+      <!-- Search results banner when searching -->
+      <div id="searchBanner" class="hidden mb-3 px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900 text-xs text-blue-800 dark:text-blue-200 flex items-center justify-between">
+        <span id="searchBannerText"></span>
+        <button id="searchBannerClear" class="font-semibold hover:underline">Clear</button>
+      </div>
+      
+      <!-- Dynamic Calendar Container -->
+      <div id="calendarContainer" class="flex-1 flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-soft overflow-hidden min-h-[540px]"></div>
+      
+      <!-- Keyboard Shortcut Hint Footer -->
+      <div class="mt-2.5 px-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 dark:text-slate-500">
+        <div>
+          Shortcuts: <kbd class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">T</kbd> Today
+          <kbd class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">N</kbd> New
+          <kbd class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">←</kbd>/<kbd class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">→</kbd> Navigate
+          <kbd class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Esc</kbd> Close
+        </div>
+        <div>Saved automatically in local browser storage</div>
+      </div>
+    </main>
+  </div>
+  
+  <!-- Event Create / Edit Modal -->
+  <div id="eventModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-modal w-full max-w-md overflow-hidden animate-fade-in">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 id="eventModalTitle" class="text-base font-semibold">New Event</h2>
+        <button data-close-modal="eventModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="eventForm" class="p-5 space-y-4">
+        <input type="hidden" id="evId" />
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Title *</label>
+          <input id="evTitle" type="text" required placeholder="e.g. Team Standup, Dentist, Dinner" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Date *</label>
+            <input id="evDate" type="date" required class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Category</label>
+            <select id="evCategory" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="Work">Work</option>
+              <option value="Personal">Personal</option>
+              <option value="Health">Health</option>
+              <option value="Social">Social</option>
+              <option value="Finance">Finance</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+        
+        <label class="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
+          <input id="evAllDay" type="checkbox" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+          All-day event
+        </label>
+        
+        <div id="evTimeRow" class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Start Time</label>
+            <input id="evStart" type="time" value="09:00" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">End Time</label>
+            <input id="evEnd" type="time" value="10:00" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+        
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Location</label>
+          <input id="evLocation" type="text" placeholder="Optional address or meeting link" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Notes</label>
+          <textarea id="evNotes" rows="2" placeholder="Optional details..." class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
+        </div>
+        
+        <div class="pt-2 flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800">
+          <button id="deleteEventBtn" type="button" class="hidden px-3 py-2 text-xs font-medium rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition">
+            Delete
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" data-close-modal="eventModal" class="px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+              Cancel
+            </button>
+            <button type="submit" class="px-4 py-2 text-xs font-medium rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">
+              Save Event
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+  
+  <!-- Holiday Info Modal -->
+  <div id="holidayModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-modal w-full max-w-sm overflow-hidden animate-fade-in p-5">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <span id="hmBadge" class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold mb-1.5"></span>
+          <h3 id="hmTitle" class="text-base font-semibold"></h3>
+        </div>
+        <button data-close-modal="holidayModal" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+        <p><span class="font-semibold text-slate-800 dark:text-slate-100">Date:</span> <span id="hmDate"></span></p>
+        <p><span class="font-semibold text-slate-800 dark:text-slate-100">Region:</span> <span id="hmRegion"></span></p>
+        <p><span class="font-semibold text-slate-800 dark:text-slate-100">Type:</span> <span id="hmType"></span></p>
+      </div>
+      <div class="mt-4 flex justify-end">
+        <button data-close-modal="holidayModal" class="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">Close</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Settings & Data Import/Export Modal -->
+  <div id="dataModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-modal w-full max-w-md overflow-hidden animate-fade-in">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 class="text-base font-semibold">Settings & Data</h2>
+        <button data-close-modal="dataModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-5 text-sm">
+        <!-- Preferences -->
+        <div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Preferences</h3>
+          <label class="flex items-center justify-between py-1.5 cursor-pointer">
+            <span class="text-sm text-slate-700 dark:text-slate-300">Week starts on Monday</span>
+            <input id="weekStartToggle" type="checkbox" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4" />
+          </label>
+        </div>
+        
+        <!-- Export -->
+        <div class="border-t border-slate-200 dark:border-slate-800 pt-4">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">Export Data</h3>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="exportJsonBtn" class="px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition flex items-center justify-center gap-1.5">
+              <span>Export JSON Backup</span>
+            </button>
+            <button id="exportIcsBtn" class="px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition flex items-center justify-center gap-1.5">
+              <span>Export .ICS Calendar</span>
+            </button>
+          </div>
+        </div>
+        
+        <!-- Import -->
+        <div class="border-t border-slate-200 dark:border-slate-800 pt-4">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">Import Data</h3>
+          <div class="flex items-center gap-3 mb-2 text-xs text-slate-600 dark:text-slate-400">
+            <label class="flex items-center gap-1.5 cursor-pointer">
+              <input type="radio" name="importMode" value="merge" checked class="text-blue-600" />
+              Merge with existing
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer">
+              <input type="radio" name="importMode" value="replace" class="text-blue-600" />
+              Replace all events
+            </label>
+          </div>
+          <label class="block w-full text-center px-3 py-2.5 text-xs font-medium rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 hover:bg-blue-50/40 dark:hover:bg-blue-950/30 cursor-pointer transition">
+            <span>Choose .json or .ics file</span>
+            <input id="importFileInput" type="file" accept=".json,.ics" class="hidden" />
+          </label>
+        </div>
+        
+        <!-- Danger Zone -->
+        <div class="border-t border-slate-200 dark:border-slate-800 pt-4">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-rose-500 mb-2">Clear Data</h3>
+          <div id="clearConfirmBox" class="flex items-center justify-between gap-2">
+            <span class="text-xs text-slate-500 dark:text-slate-400">Remove all saved events and reset settings.</span>
+            <button id="clearDataBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg text-rose-600 border border-rose-200 dark:border-rose-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition shrink-0">
+              Clear All
+            </button>
+          </div>
+          <div id="clearConfirmPrompt" class="hidden items-center justify-between gap-2 bg-rose-50 dark:bg-rose-950/40 p-2.5 rounded-lg">
+            <span class="text-xs font-medium text-rose-700 dark:text-rose-300">Are you sure? This cannot be undone.</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="cancelClearBtn" class="px-2.5 py-1 text-xs rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">Cancel</button>
+              <button id="confirmClearBtn" class="px-2.5 py-1 text-xs rounded bg-rose-600 text-white hover:bg-rose-700">Yes, Clear</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+  
+  <script>
+    (function () {
+      'use strict';
+      
+      // --- Storage Key ---
+      const STORAGE_KEY = 'daymark_calendar_v1';
+      
+      // --- Category Styling ---
+      const CATEGORIES = {
+        Work:     { dot: 'bg-blue-500',    bg: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-200',       border: 'border-blue-500' },
+        Personal: { dot: 'bg-emerald-500', bg: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200', border: 'border-emerald-500' },
+        Health:   { dot: 'bg-teal-500',    bg: 'bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-200',       border: 'border-teal-500' },
+        Social:   { dot: 'bg-purple-500',  bg: 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200', border: 'border-purple-500' },
+        Finance:  { dot: 'bg-amber-500',   bg: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200',   border: 'border-amber-500' },
+        Other:    { dot: 'bg-slate-500',   bg: 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200',      border: 'border-slate-500' },
+      };
+      
+      // --- Holiday Region Styling ---
+      const REGION_META = {
+        uk_ew:  { name: 'UK — England & Wales',   type: 'Bank Holiday',                pill: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800' },
+        uk_sct: { name: 'UK — Scotland',          type: 'Bank Holiday',                pill: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800' },
+        uk_nir: { name: 'UK — Northern Ireland',  type: 'Bank Holiday',                pill: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800' },
+        us_fed: { name: 'United States',          type: 'Federal Holiday',             pill: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800' },
+        in_nat: { name: 'India',                  type: 'National / Gazetted Holiday', pill: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800' },
+      };
+      
+      // --- Accurate 2026 & 2027 Holiday Data ---
+      const HOLIDAYS = [
+        // UK — England & Wales 2026
+        { date: '2026-01-01', title: "New Year's Day", region: 'uk_ew' },
+        { date: '2026-04-03', title: 'Good Friday', region: 'uk_ew' },
+        { date: '2026-04-06', title: 'Easter Monday', region: 'uk_ew' },
+        { date: '2026-05-04', title: 'Early May Bank Holiday', region: 'uk_ew' },
+        { date: '2026-05-25', title: 'Spring Bank Holiday', region: 'uk_ew' },
+        { date: '2026-08-31', title: 'Summer Bank Holiday', region: 'uk_ew' },
+        { date: '2026-12-25', title: 'Christmas Day', region: 'uk_ew' },
+        { date: '2026-12-28', title: 'Boxing Day (substitute)', region: 'uk_ew' },
+        // UK — England & Wales 2027
+        { date: '2027-01-01', title: "New Year's Day", region: 'uk_ew' },
+        { date: '2027-03-26', title: 'Good Friday', region: 'uk_ew' },
+        { date: '2027-03-29', title: 'Easter Monday', region: 'uk_ew' },
+        { date: '2027-05-03', title: 'Early May Bank Holiday', region: 'uk_ew' },
+        { date: '2027-05-31', title: 'Spring Bank Holiday', region: 'uk_ew' },
+        { date: '2027-08-30', title: 'Summer Bank Holiday', region: 'uk_ew' },
+        { date: '2027-12-27', title: 'Christmas Day (substitute)', region: 'uk_ew' },
+        { date: '2027-12-28', title: 'Boxing Day (substitute)', region: 'uk_ew' },
+        
+        // UK — Scotland 2026
+        { date: '2026-01-01', title: "New Year's Day", region: 'uk_sct' },
+        { date: '2026-01-02', title: '2nd January', region: 'uk_sct' },
+        { date: '2026-04-03', title: 'Good Friday', region: 'uk_sct' },
+        { date: '2026-05-04', title: 'Early May Bank Holiday', region: 'uk_sct' },
+        { date: '2026-05-25', title: 'Spring Bank Holiday', region: 'uk_sct' },
+        { date: '2026-06-15', title: 'World Cup Bank Holiday', region: 'uk_sct' },
+        { date: '2026-08-03', title: 'Summer Bank Holiday', region: 'uk_sct' },
+        { date: '2026-11-30', title: "St Andrew's Day", region: 'uk_sct' },
+        { date: '2026-12-25', title: 'Christmas Day', region: 'uk_sct' },
+        { date: '2026-12-28', title: 'Boxing Day (substitute)', region: 'uk_sct' },
+        // UK — Scotland 2027
+        { date: '2027-01-01', title: "New Year's Day", region: 'uk_sct' },
+        { date: '2027-01-04', title: '2nd January (substitute)', region: 'uk_sct' },
+        { date: '2027-03-26', title: 'Good Friday', region: 'uk_sct' },
+        { date: '2027-05-03', title: 'Early May Bank Holiday', region: 'uk_sct' },
+        { date: '2027-05-31', title: 'Spring Bank Holiday', region: 'uk_sct' },
+        { date: '2027-08-02', title: 'Summer Bank Holiday', region: 'uk_sct' },
+        { date: '2027-11-30', title: "St Andrew's Day", region: 'uk_sct' },
+        { date: '2027-12-27', title: 'Christmas Day (substitute)', region: 'uk_sct' },
+        { date: '2027-12-28', title: 'Boxing Day (substitute)', region: 'uk_sct' },
+        
+        // UK — Northern Ireland 2026
+        { date: '2026-01-01', title: "New Year's Day", region: 'uk_nir' },
+        { date: '2026-03-17', title: "St Patrick's Day", region: 'uk_nir' },
+        { date: '2026-04-03', title: 'Good Friday', region: 'uk_nir' },
+        { date: '2026-04-06', title: 'Easter Monday', region: 'uk_nir' },
+        { date: '2026-05-04', title: 'Early May Bank Holiday', region: 'uk_nir' },
+        { date: '2026-05-25', title: 'Spring Bank Holiday', region: 'uk_nir' },
+        { date: '2026-07-13', title: 'Battle of the Boyne (sub)', region: 'uk_nir' },
+        { date: '2026-08-31', title: 'Summer Bank Holiday', region: 'uk_nir' },
+        { date: '2026-12-25', title: 'Christmas Day', region: 'uk_nir' },
+        { date: '2026-12-28', title: 'Boxing Day (substitute)', region: 'uk_nir' },
+        // UK — Northern Ireland 2027
+        { date: '2027-01-01', title: "New Year's Day", region: 'uk_nir' },
+        { date: '2027-03-17', title: "St Patrick's Day", region: 'uk_nir' },
+        { date: '2027-03-26', title: 'Good Friday', region: 'uk_nir' },
+        { date: '2027-03-29', title: 'Easter Monday', region: 'uk_nir' },
+        { date: '2027-05-03', title: 'Early May Bank Holiday', region: 'uk_nir' },
+        { date: '2027-05-31', title: 'Spring Bank Holiday', region: 'uk_nir' },
+        { date: '2027-07-12', title: 'Battle of the Boyne', region: 'uk_nir' },
+        { date: '2027-08-30', title: 'Summer Bank Holiday', region: 'uk_nir' },
+        { date: '2027-12-27', title: 'Christmas Day (substitute)', region: 'uk_nir' },
+        { date: '2027-12-28', title: 'Boxing Day (substitute)', region: 'uk_nir' },
+        
+        // US — Federal Holidays 2026
+        { date: '2026-01-01', title: "New Year's Day", region: 'us_fed' },
+        { date: '2026-01-19', title: 'MLK Jr. Day', region: 'us_fed' },
+        { date: '2026-02-16', title: "Presidents' Day", region: 'us_fed' },
+        { date: '2026-05-25', title: 'Memorial Day', region: 'us_fed' },
+        { date: '2026-06-19', title: 'Juneteenth', region: 'us_fed' },
+        { date: '2026-07-03', title: 'Independence Day (obs)', region: 'us_fed' },
+        { date: '2026-09-07', title: 'Labor Day', region: 'us_fed' },
+        { date: '2026-10-12', title: 'Columbus Day', region: 'us_fed' },
+        { date: '2026-11-11', title: 'Veterans Day', region: 'us_fed' },
+        { date: '2026-11-26', title: 'Thanksgiving Day', region: 'us_fed' },
+        { date: '2026-12-25', title: 'Christmas Day', region: 'us_fed' },
+        // US — Federal Holidays 2027
+        { date: '2027-01-01', title: "New Year's Day", region: 'us_fed' },
+        { date: '2027-01-18', title: 'MLK Jr. Day', region: 'us_fed' },
+        { date: '2027-02-15', title: "Presidents' Day", region: 'us_fed' },
+        { date: '2027-05-31', title: 'Memorial Day', region: 'us_fed' },
+        { date: '2027-06-18', title: 'Juneteenth (obs)', region: 'us_fed' },
+        { date: '2027-07-05', title: 'Independence Day (obs)', region: 'us_fed' },
+        { date: '2027-09-06', title: 'Labor Day', region: 'us_fed' },
+        { date: '2027-10-11', title: 'Columbus Day', region: 'us_fed' },
+        { date: '2027-11-11', title: 'Veterans Day', region: 'us_fed' },
+        { date: '2027-11-25', title: 'Thanksgiving Day', region: 'us_fed' },
+        { date: '2027-12-24', title: 'Christmas Day (obs)', region: 'us_fed' },
+        
+        // India — National / Gazetted Holidays 2026
+        { date: '2026-01-26', title: 'Republic Day', region: 'in_nat' },
+        { date: '2026-03-04', title: 'Holi', region: 'in_nat' },
+        { date: '2026-03-21', title: 'Eid-ul-Fitr', region: 'in_nat' },
+        { date: '2026-08-15', title: 'Independence Day', region: 'in_nat' },
+        { date: '2026-10-02', title: 'Gandhi Jayanti', region: 'in_nat' },
+        { date: '2026-10-20', title: 'Dussehra', region: 'in_nat' },
+        { date: '2026-11-08', title: 'Diwali', region: 'in_nat' },
+        { date: '2026-12-25', title: 'Christmas Day', region: 'in_nat' },
+        // India — National / Gazetted Holidays 2027
+        { date: '2027-01-26', title: 'Republic Day', region: 'in_nat' },
+        { date: '2027-03-10', title: 'Eid-ul-Fitr', region: 'in_nat' },
+        { date: '2027-03-22', title: 'Holi', region: 'in_nat' },
+        { date: '2027-08-15', title: 'Independence Day', region: 'in_nat' },
+        { date: '2027-10-02', title: 'Gandhi Jayanti', region: 'in_nat' },
+        { date: '2027-10-09', title: 'Dussehra', region: 'in_nat' },
+        { date: '2027-10-29', title: 'Diwali', region: 'in_nat' },
+        { date: '2027-12-25', title: 'Christmas Day', region: 'in_nat' },
+      ];
+      
+      // --- Helpers ---
+      const pad = (n) => String(n).padStart(2, '0');
+      const toISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      const parseISO = (str) => {
+        const [y, m, d] = str.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      };
+      const escapeHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+      const uid = () => 'ev_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      
+      const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      const WEEKDAY_SUN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const WEEKDAY_MON = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      
+      // --- Default State ---
+      const now = new Date();
+      const defaultState = {
+        theme: 'light',
+        weekStartsMonday: true,
+        holidayRegions: {
+          uk_ew: true,
+          uk_sct: false,
+          uk_nir: false,
+          us_fed: true,
+          in_nat: false,
+        },
+        events: [
+          {
+            id: uid(),
+            title: 'Year-end review & planning',
+            date: toISO(now),
+            startTime: '14:00',
+            endTime: '15:00',
+            allDay: false,
+            category: 'Work',
+            location: 'Home Office',
+            notes: 'Review Q4 goals and plan Q1 priorities.'
+          }
+        ]
+      };
+      
+      // --- Load / Save State ---
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return structuredClone(defaultState);
+          const parsed = JSON.parse(raw);
+          return {
+            ...structuredClone(defaultState),
+            ...parsed,
+            holidayRegions: { ...defaultState.holidayRegions, ...(parsed.holidayRegions || {}) },
+            events: Array.isArray(parsed.events) ? parsed.events : [],
+          };
+        } catch {
+          return structuredClone(defaultState);
+        }
+      }
+      
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          showToast('Unable to save to local storage', 'error');
+        }
+      }
+      
+      // --- Runtime State ---
+      let state = loadState();
+      let currentView = 'month';
+      let viewDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      let miniDate = new Date(now.getFullYear(), now.getMonth(), 1);
+      let searchQuery = '';
+      let draggedEventId = null;
+      
+      // --- DOM Elements ---
+      const el = (id) => document.getElementById(id);
+      const calendarContainer = el('calendarContainer');
+      const monthSelect = el('monthSelect');
+      const yearSelect = el('yearSelect');
+      const searchInput = el('searchInput');
+      const mobileSearchInput = el('mobileSearchInput');
+      const clearSearchBtn = el('clearSearchBtn');
+      const searchBanner = el('searchBanner');
+      const searchBannerText = el('searchBannerText');
+      
+      // --- Apply Theme ---
+      function applyTheme() {
+        if (state.theme === 'dark') {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      }
+      
+      // --- Toast Notification ---
+      function showToast(msg, type = 'success') {
+        const toast = document.createElement('div');
+        const colors = type === 'error'
+          ? 'bg-rose-600 text-white'
+          : 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900';
+        toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium animate-fade-in ${colors}`;
+        toast.textContent = msg;
+        el('toastContainer').appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => toast.remove(), 250);
+        }, 2600);
+      }
+      
+      // --- Live Local Clock & Timezone ---
+      function updateClock() {
+        const t = new Date();
+        const timeStr = t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
+        el('liveClock').textContent = timeStr;
+        el('tzBadge').textContent = tz;
+        el('sidebarClock').textContent = timeStr;
+        el('sidebarTz').textContent = tz;
+        el('brandDayIcon').textContent = t.getDate();
+      }
+      
+      // --- Populate Month/Year Selectors ---
+      function initSelectors() {
+        monthSelect.innerHTML = MONTH_NAMES.map((m, i) => `<option value="${i}">${m}</option>`).join('');
+        let yearsHtml = '';
+        for (let y = 2020; y <= 2035; y++) yearsHtml += `<option value="${y}">${y}</option>`;
+        yearSelect.innerHTML = yearsHtml;
+      }
+      
+      function syncSelectors() {
+        monthSelect.value = viewDate.getMonth();
+        yearSelect.value = viewDate.getFullYear();
+      }
+      
+      // --- Active Holidays for a Given ISO Date ---
+      function getHolidaysForDate(iso) {
+        return HOLIDAYS.filter(h => h.date === iso && state.holidayRegions[h.region]);
+      }
+      
+      // --- Filtered Events for a Given ISO Date ---
+      function getEventsForDate(iso) {
+        const q = searchQuery.trim().toLowerCase();
+        return state.events
+          .filter(ev => {
+            if (ev.date !== iso) return false;
+            if (!q) return true;
+            return (ev.title + ' ' + (ev.location || '') + ' ' + (ev.notes || '') + ' ' + (ev.category || '')).toLowerCase().includes(q);
+          })
+          .sort((a, b) => {
+            if (a.allDay && !b.allDay) return -1;
+            if (!a.allDay && b.allDay) return 1;
+            return (a.startTime || '').localeCompare(b.startTime || '');
+          });
+      }
+      
+      // --- Start of Week Helper ---
+      function getWeekStart(date) {
+        const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        const day = d.getDay();
+        const diff = state.weekStartsMonday ? (day === 0 ? -6 : 1 - day) : -day;
+        d.setDate(d.getDate() + diff);
+        return d;
+      }
+      
+      // --- Render Mini Calendar ---
+      function renderMiniCalendar() {
+        el('miniCalTitle').textContent = `${MONTH_NAMES[miniDate.getMonth()]} ${miniDate.getFullYear()}`;
+        const weekdays = state.weekStartsMonday ? WEEKDAY_MON : WEEKDAY_SUN;
+        el('miniCalWeekdays').innerHTML = weekdays.map(w => `<div>${w[0]}</div>`).join('');
+        
+        const firstDay = new Date(miniDate.getFullYear(), miniDate.getMonth(), 1);
+        const start = getWeekStart(firstDay);
+        const todayISO = toISO(new Date());
+        const selectedISO = toISO(viewDate);
+        
+        let html = '';
+        for (let i = 0; i < 42; i++) {
+          const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+          const iso = toISO(d);
+          const inMonth = d.getMonth() === miniDate.getMonth();
+          const isToday = iso === todayISO;
+          const isSelected = iso === selectedISO && !isToday;
+          const hasEvent = state.events.some(e => e.date === iso);
+          
+          let cls = 'w-7 h-7 mx-auto rounded-full flex flex-col items-center justify-center cursor-pointer transition text-[11px] ';
+          if (isToday) cls += 'bg-blue-600 text-white font-bold ';
+          else if (isSelected) cls += 'bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-200 font-semibold ';
+          else if (inMonth) cls += 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 ';
+          else cls += 'text-slate-300 dark:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 ';
+          
+          html += `<button data-mini-date="${iso}" class="${cls}">
+            <span>${d.getDate()}</span>
+            ${hasEvent && !isToday ? '<span class="w-1 h-1 rounded-full bg-blue-500 -mt-0.5"></span>' : ''}
+          </button>`;
+        }
+        el('miniCalGrid').innerHTML = html;
+        
+        el('miniCalGrid').querySelectorAll('button[data-mini-date]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            viewDate = parseISO(btn.dataset.miniDate);
+            miniDate = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
+            renderAll();
+            closeSidebarMobile();
+          });
+        });
+      }
+      
+      // --- Render Upcoming Panel ---
+      function renderUpcoming() {
+        const todayISO = toISO(new Date());
+        const items = [];
+        
+        state.events.forEach(ev => {
+          if (ev.date >= todayISO) {
+            items.push({ kind: 'event', date: ev.date, title: ev.title, sub: ev.allDay ? 'All day' : ev.startTime, cat: ev.category, id: ev.id });
+          }
+        });
+        HOLIDAYS.forEach(h => {
+          if (h.date >= todayISO && state.holidayRegions[h.region]) {
+            items.push({ kind: 'holiday', date: h.date, title: h.title, sub: REGION_META[h.region].name, region: h.region });
+          }
+        });
+        
+        items.sort((a, b) => a.date.localeCompare(b.date));
+        const top = items.slice(0, 5);
+        
+        if (!top.length) {
+          el('upcomingList').innerHTML = '<p class="text-slate-400 italic">No upcoming events.</p>';
+          return;
+        }
+        
+        el('upcomingList').innerHTML = top.map(item => {
+          const d = parseISO(item.date);
+          const dateLabel = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+          if (item.kind === 'event') {
+            const cat = CATEGORIES[item.cat] || CATEGORIES.Other;
+            return `<button data-edit-ev="${item.id}" class="w-full text-left flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <span class="w-2 h-2 rounded-full ${cat.dot} mt-1 shrink-0"></span>
+              <div class="min-w-0 flex-1">
+                <div class="font-medium text-slate-800 dark:text-slate-200 truncate">${escapeHtml(item.title)}</div>
+                <div class="text-[11px] text-slate-400">${dateLabel} • ${escapeHtml(item.sub)}</div>
+              </div>
+            </button>`;
+          } else {
+            return `<button data-hol-date="${item.date}" data-hol-title="${escapeHtml(item.title)}" data-hol-region="${item.region}" class="w-full text-left flex items-start gap-2.5 p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <span class="w-2 h-2 rounded-full bg-amber-400 mt-1 shrink-0"></span>
+              <div class="min-w-0 flex-1">
+                <div class="font-medium text-slate-700 dark:text-slate-300 truncate">${escapeHtml(item.title)}</div>
+                <div class="text-[11px] text-slate-400">${dateLabel} • ${escapeHtml(item.sub)}</div>
+              </div>
+            </button>`;
+          }
+        }).join('');
+        
+        el('upcomingList').querySelectorAll('[data-edit-ev]').forEach(btn => {
+          btn.addEventListener('click', () => openEventModal(btn.dataset.editEv));
+        });
+        el('upcomingList').querySelectorAll('[data-hol-title]').forEach(btn => {
+          btn.addEventListener('click', () => openHolidayModal(btn.dataset.holDate, btn.dataset.holTitle, btn.dataset.holRegion));
+        });
+      }
+      
+      // --- Render Month View ---
+      function renderMonthView() {
+        const weekdays = state.weekStartsMonday ? WEEKDAY_MON : WEEKDAY_SUN;
+        const firstDay = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
+        const start = getWeekStart(firstDay);
+        const todayISO = toISO(new Date());
+        
+        let html = `<div class="grid grid-cols-7 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">`;
+        weekdays.forEach(w => {
+          html += `<div class="py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">${w}</div>`;
+        });
+        html += `</div><div class="grid grid-cols-7 flex-1 auto-rows-fr divide-x divide-y divide-slate-200 dark:divide-slate-800">`;
+        
+        for (let i = 0; i < 42; i++) {
+          const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+          const iso = toISO(d);
+          const inMonth = d.getMonth() === viewDate.getMonth();
+          const isToday = iso === todayISO;
+          const hols = getHolidaysForDate(iso);
+          const evs = getEventsForDate(iso);
+          
+          html += `<div data-cell-date="${iso}" class="day-cell min-h-[88px] sm:min-h-[108px] p-1 sm:p-1.5 flex flex-col gap-1 transition cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 ${inMonth ? '' : 'bg-slate-50/50 dark:bg-slate-950/40 text-slate-400'}">
+            <div class="flex items-center justify-between">
+              <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold ${isToday ? 'bg-blue-600 text-white shadow-xs' : inMonth ? 'text-slate-700 dark:text-slate-200' : 'text-slate-400 dark:text-slate-600'}">${d.getDate()}</span>
+              ${d.getDate() === 1 ? `<span class="text-[10px] font-medium text-slate-400 hidden sm:inline">${MONTH_NAMES[d.getMonth()].slice(0,3)}</span>` : ''}
+            </div>
+            <div class="flex flex-col gap-0.5 overflow-hidden">
+              ${hols.map(h => {
+                const meta = REGION_META[h.region];
+                return `<button type="button" data-hol-date="${h.date}" data-hol-title="${escapeHtml(h.title)}" data-hol-region="${h.region}" class="text-left text-[10px] leading-tight px-1.5 py-0.5 rounded border truncate ${meta.pill} hover:brightness-95 transition">${escapeHtml(h.title)}</button>`;
+              }).join('')}
+              ${evs.map(ev => {
+                const cat = CATEGORIES[ev.category] || CATEGORIES.Other;
+                return `<div draggable="true" data-drag-ev="${ev.id}" data-edit-ev="${ev.id}" class="text-[10px] sm:text-[11px] leading-tight px-1.5 py-0.5 rounded truncate cursor-pointer font-medium ${cat.bg} hover:brightness-95 transition">
+                  ${!ev.allDay && ev.startTime ? `<span class="opacity-75 mr-1">${ev.startTime}</span>` : ''}${escapeHtml(ev.title)}
+                </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+        }
+        html += `</div>`;
+        calendarContainer.innerHTML = html;
+        
+        // Bind cell clicks
+        calendarContainer.querySelectorAll('.day-cell').forEach(cell => {
+          cell.addEventListener('click', (e) => {
+            if (e.target.closest('[data-edit-ev]') || e.target.closest('[data-hol-title]')) return;
+            openEventModal(null, cell.dataset.cellDate);
+          });
+          // Drag & Drop targets
+          cell.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            cell.classList.add('drag-over');
+          });
+          cell.addEventListener('dragleave', () => cell.classList.remove('drag-over'));
+          cell.addEventListener('drop', (e) => {
+            e.preventDefault();
+            cell.classList.remove('drag-over');
+            if (!draggedEventId) return;
+            const targetDate = cell.dataset.cellDate;
+            const ev = state.events.find(x => x.id === draggedEventId);
+            if (ev && ev.date !== targetDate) {
+              ev.date = targetDate;
+              saveState();
+              renderAll();
+              showToast(`Moved "${ev.title}" to ${targetDate}`);
+            }
+            draggedEventId = null;
+          });
+        });
+        
+        // Bind drag start
+        calendarContainer.querySelectorAll('[data-drag-ev]').forEach(node => {
+          node.addEventListener('dragstart', (e) => {
+            draggedEventId = node.dataset.dragEv;
+            e.dataTransfer.effectAllowed = 'move';
+          });
+          node.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openEventModal(node.dataset.editEv);
+          });
+        });
+        
+        // Bind holiday pills
+        calendarContainer.querySelectorAll('[data-hol-title]').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openHolidayModal(btn.dataset.holDate, btn.dataset.holTitle, btn.dataset.holRegion);
+          });
+        });
+      }
+      
+      // --- Render Week View ---
+      function renderWeekView() {
+        const start = getWeekStart(viewDate);
+        const todayISO = toISO(new Date());
+        let html = `<div class="grid grid-cols-1 md:grid-cols-7 flex-1 divide-y md:divide-y-0 md:divide-x divide-slate-200 dark:divide-slate-800">`;
+        
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+          const iso = toISO(d);
+          const isToday = iso === todayISO;
+          const hols = getHolidaysForDate(iso);
+          const evs = getEventsForDate(iso);
+          
+          html += `<div class="flex flex-col min-h-[140px]">
+            <div class="p-2.5 border-b border-slate-200 dark:border-slate-800 flex md:flex-col items-center justify-between md:justify-center gap-1 ${isToday ? 'bg-blue-50/70 dark:bg-blue-950/30' : 'bg-slate-50/60 dark:bg-slate-800/30'}">
+              <span class="text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">${WEEKDAY_SUN[d.getDay()]}</span>
+              <span class="w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${isToday ? 'bg-blue-600 text-white' : 'text-slate-800 dark:text-slate-100'}">${d.getDate()}</span>
+            </div>
+            <div data-cell-date="${iso}" class="week-col flex-1 p-2 space-y-1.5 cursor-pointer hover:bg-slate-50/50 dark:hover:bg-slate-800/20">
+              ${hols.map(h => {
+                const meta = REGION_META[h.region];
+                return `<button type="button" data-hol-date="${h.date}" data-hol-title="${escapeHtml(h.title)}" data-hol-region="${h.region}" class="w-full text-left text-[11px] px-2 py-1 rounded-lg border ${meta.pill}">${escapeHtml(h.title)}</button>`;
+              }).join('')}
+              ${evs.map(ev => {
+                const cat = CATEGORIES[ev.category] || CATEGORIES.Other;
+                return `<div data-edit-ev="${ev.id}" class="p-2 rounded-lg border-l-4 ${cat.border} ${cat.bg} cursor-pointer text-xs shadow-xs">
+                  <div class="font-semibold">${escapeHtml(ev.title)}</div>
+                  <div class="text-[11px] opacity-80">${ev.allDay ? 'All day' : `${ev.startTime || ''} – ${ev.endTime || ''}`}</div>
+                  ${ev.location ? `<div class="text-[10px] opacity-75 truncate mt-0.5">${escapeHtml(ev.location)}</div>` : ''}
+                </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+        }
+        html += `</div>`;
+        calendarContainer.innerHTML = html;
+        
+        calendarContainer.querySelectorAll('.week-col').forEach(col => {
+          col.addEventListener('click', (e) => {
+            if (e.target.closest('[data-edit-ev]') || e.target.closest('[data-hol-title]')) return;
+            openEventModal(null, col.dataset.cellDate);
+          });
+        });
+        calendarContainer.querySelectorAll('[data-edit-ev]').forEach(n => {
+          n.addEventListener('click', (e) => { e.stopPropagation(); openEventModal(n.dataset.editEv); });
+        });
+        calendarContainer.querySelectorAll('[data-hol-title]').forEach(b => {
+          b.addEventListener('click', (e) => { e.stopPropagation(); openHolidayModal(b.dataset.holDate, b.dataset.holTitle, b.dataset.holRegion); });
+        });
+      }
+      
+      // --- Render Agenda View ---
+      function renderAgendaView() {
+        const q = searchQuery.trim().toLowerCase();
+        const year = viewDate.getFullYear();
+        const month = viewDate.getMonth();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const rows = [];
+        
+        for (let day = 1; day <= daysInMonth; day++) {
+          const d = new Date(year, month, day);
+          const iso = toISO(d);
+          const hols = q ? [] : getHolidaysForDate(iso);
+          const evs = getEventsForDate(iso);
+          if (hols.length || evs.length) {
+            rows.push({ d, iso, hols, evs });
+          }
+        }
+        
+        if (!rows.length) {
+          calendarContainer.innerHTML = `<div class="flex-1 flex flex-col items-center justify-center p-10 text-center text-slate-400">
+            <p class="text-sm font-medium mb-2">No events or holidays in ${MONTH_NAMES[month]} ${year}</p>
+            <button id="agendaAddBtn" class="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 transition">+ New Event</button>
+          </div>`;
+          const btn = el('agendaAddBtn');
+          if (btn) btn.addEventListener('click', () => openEventModal(null, toISO(viewDate)));
+          return;
+        }
+        
+        const todayISO = toISO(new Date());
+        let html = `<div class="divide-y divide-slate-200 dark:divide-slate-800">`;
+        rows.forEach(({ d, iso, hols, evs }) => {
+          const isToday = iso === todayISO;
+          html += `<div class="p-4 flex flex-col sm:flex-row gap-3 sm:gap-6 ${isToday ? 'bg-blue-50/40 dark:bg-blue-950/20' : ''}">
+            <div class="w-32 shrink-0 flex sm:flex-col items-baseline gap-2 sm:gap-0">
+              <span class="text-xs font-semibold uppercase text-slate-400">${WEEKDAY_SUN[d.getDay()]}</span>
+              <span class="text-lg font-bold ${isToday ? 'text-blue-600' : 'text-slate-800 dark:text-slate-100'}">${d.getDate()} ${MONTH_NAMES[d.getMonth()].slice(0,3)}</span>
+            </div>
+            <div class="flex-1 space-y-2">
+              ${hols.map(h => {
+                const meta = REGION_META[h.region];
+                return `<button type="button" data-hol-date="${h.date}" data-hol-title="${escapeHtml(h.title)}" data-hol-region="${h.region}" class="inline-flex items-center gap-2 text-xs px-2.5 py-1 rounded-lg border mr-2 ${meta.pill}">
+                  <span class="font-semibold">${escapeHtml(h.title)}</span>
+                  <span class="opacity-70 text-[10px]">${escapeHtml(meta.name)}</span>
+                </button>`;
+              }).join('')}
+              ${evs.map(ev => {
+                const cat = CATEGORIES[ev.category] || CATEGORIES.Other;
+                return `<div data-edit-ev="${ev.id}" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer flex items-center justify-between gap-3 transition">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <span class="w-2.5 h-2.5 rounded-full ${cat.dot} shrink-0"></span>
+                    <div class="min-w-0">
+                      <div class="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(ev.title)}</div>
+                      ${ev.location ? `<div class="text-xs text-slate-400 truncate">${escapeHtml(ev.location)}</div>` : ''}
+                    </div>
+                  </div>
+                  <div class="text-xs text-slate-500 dark:text-slate-400 shrink-0">${ev.allDay ? 'All day' : `${ev.startTime || ''} – ${ev.endTime || ''}`}</div>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+        });
+        html += `</div>`;
+        calendarContainer.innerHTML = html;
+        
+        calendarContainer.querySelectorAll('[data-edit-ev]').forEach(n => n.addEventListener('click', () => openEventModal(n.dataset.editEv)));
+        calendarContainer.querySelectorAll('[data-hol-title]').forEach(b => b.addEventListener('click', () => openHolidayModal(b.dataset.holDate, b.dataset.holTitle, b.dataset.holRegion)));
+      }
+      
+      // --- Render Everything ---
+      function renderAll() {
+        syncSelectors();
+        
+        // Update view switcher active style
+        document.querySelectorAll('.view-btn').forEach(btn => {
+          const active = btn.dataset.view === currentView;
+          btn.className = `view-btn px-2.5 py-1 rounded-md transition ${active ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`;
+        });
+        
+        // Search banner
+        if (searchQuery.trim()) {
+          const q = searchQuery.trim().toLowerCase();
+          const count = state.events.filter(ev => (ev.title + ' ' + (ev.location || '') + ' ' + (ev.notes || '')).toLowerCase().includes(q)).length;
+          searchBanner.classList.remove('hidden');
+          searchBannerText.textContent = `Showing ${count} event${count === 1 ? '' : 's'} matching "${searchQuery.trim()}"`;
+          clearSearchBtn.classList.remove('hidden');
+        } else {
+          searchBanner.classList.add('hidden');
+          clearSearchBtn.classList.add('hidden');
+        }
+        
+        // Sync region checkboxes
+        document.querySelectorAll('.holiday-toggle').forEach(cb => {
+          cb.checked = !!state.holidayRegions[cb.dataset.region];
+        });
+        el('weekStartToggle').checked = !!state.weekStartsMonday;
+        
+        if (currentView === 'month') renderMonthView();
+        else if (currentView === 'week') renderWeekView();
+        else renderAgendaView();
+        
+        renderMiniCalendar();
+        renderUpcoming();
+      }
+      
+      // --- Modals ---
+      function showModal(id) {
+        const m = el(id);
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+      function hideModal(id) {
+        const m = el(id);
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+      
+      function openEventModal(eventId = null, defaultDate = null) {
+        const form = el('eventForm');
+        form.reset();
+        const delBtn = el('deleteEventBtn');
+        
+        if (eventId) {
+          const ev = state.events.find(x => x.id === eventId);
+          if (!ev) return;
+          el('eventModalTitle').textContent = 'Edit Event';
+          el('evId').value = ev.id;
+          el('evTitle').value = ev.title;
+          el('evDate').value = ev.date;
+          el('evCategory').value = ev.category || 'Personal';
+          el('evAllDay').checked = !!ev.allDay;
+          el('evStart').value = ev.startTime || '09:00';
+          el('evEnd').value = ev.endTime || '10:00';
+          el('evLocation').value = ev.location || '';
+          el('evNotes').value = ev.notes || '';
+          delBtn.classList.remove('hidden');
+        } else {
+          el('eventModalTitle').textContent = 'New Event';
+          el('evId').value = '';
+          el('evDate').value = defaultDate || toISO(viewDate);
+          el('evCategory').value = 'Work';
+          el('evAllDay').checked = false;
+          el('evStart').value = '09:00';
+          el('evEnd').value = '10:00';
+          delBtn.classList.add('hidden');
+        }
+        el('evTimeRow').classList.toggle('hidden', el('evAllDay').checked);
+        showModal('eventModal');
+        setTimeout(() => el('evTitle').focus(), 50);
+      }
+      
+      function openHolidayModal(date, title, region) {
+        const meta = REGION_META[region];
+        const d = parseISO(date);
+        el('hmTitle').textContent = title;
+        el('hmBadge').textContent = meta.name;
+        el('hmBadge').className = `inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold mb-1.5 border ${meta.pill}`;
+        el('hmDate').textContent = d.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        el('hmRegion').textContent = meta.name;
+        el('hmType').textContent = meta.type;
+        showModal('holidayModal');
+      }
+      
+      // --- Export Helpers ---
+      function downloadFile(content, filename, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+      
+      function exportJSON() {
+        downloadFile(JSON.stringify(state, null, 2), `daymark-backup-${toISO(new Date())}.json`, 'application/json');
+        showToast('JSON backup exported');
+      }
+      
+      function exportICS() {
+        const lines = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//Daymark Calendar//EN',
+        ];
+        state.events.forEach(ev => {
+          const dStr = ev.date.replace(/-/g, '');
+          lines.push('BEGIN:VEVENT');
+          lines.push(`UID:${ev.id}@daymark`);
+          lines.push(`SUMMARY:${ev.title.replace(/\n/g, ' ')}`);
+          if (ev.allDay) {
+            lines.push(`DTSTART;VALUE=DATE:${dStr}`);
+            lines.push(`DTEND;VALUE=DATE:${dStr}`);
+          } else {
+            const st = (ev.startTime || '09:00').replace(':', '') + '00';
+            const et = (ev.endTime || '10:00').replace(':', '') + '00';
+            lines.push(`DTSTART:${dStr}T${st}`);
+            lines.push(`DTEND:${dStr}T${et}`);
+          }
+          if (ev.location) lines.push(`LOCATION:${ev.location.replace(/\n/g, ' ')}`);
+          if (ev.notes) lines.push(`DESCRIPTION:${ev.notes.replace(/\n/g, '\\n')}`);
+          lines.push('END:VEVENT');
+        });
+        lines.push('END:VCALENDAR');
+        downloadFile(lines.join('\r\n'), `daymark-events-${toISO(new Date())}.ics`, 'text/calendar');
+        showToast('.ICS calendar exported');
+      }
+      
+      function parseICS(text) {
+        const events = [];
+        const blocks = text.split('BEGIN:VEVENT').slice(1);
+        blocks.forEach(b => {
+          const get = (key) => {
+            const m = b.match(new RegExp(`^${key}[^:]*:(.+)$`, 'm'));
+            return m ? m[1].trim() : '';
+          };
+          const title = get('SUMMARY');
+          const dtStart = get('DTSTART');
+          if (!title || !dtStart) return;
+          const dateRaw = dtStart.slice(0, 8);
+          if (dateRaw.length !== 8) return;
+          const date = `${dateRaw.slice(0, 4)}-${dateRaw.slice(4, 6)}-${dateRaw.slice(6, 8)}`;
+          const allDay = !dtStart.includes('T');
+          const startTime = !allDay && dtStart.length >= 13 ? `${dtStart.slice(9, 11)}:${dtStart.slice(11, 13)}` : '09:00';
+          const dtEnd = get('DTEND');
+          const endTime = !allDay && dtEnd.length >= 13 ? `${dtEnd.slice(9, 11)}:${dtEnd.slice(11, 13)}` : '10:00';
+          events.push({
+            id: uid(),
+            title,
+            date,
+            startTime,
+            endTime,
+            allDay,
+            category: 'Other',
+            location: get('LOCATION'),
+            notes: get('DESCRIPTION').replace(/\\n/g, '\n')
+          });
+        });
+        return events;
+      }
+      
+      // --- Mobile Sidebar ---
+      function openSidebarMobile() {
+        el('sidebar').classList.remove('-translate-x-full');
+        el('sidebarBackdrop').classList.remove('hidden');
+      }
+      function closeSidebarMobile() {
+        el('sidebar').classList.add('-translate-x-full');
+        el('sidebarBackdrop').classList.add('hidden');
+      }
+      
+      // --- Event Listeners ---
+      el('sidebarToggleBtn').addEventListener('click', openSidebarMobile);
+      el('sidebarBackdrop').addEventListener('click', closeSidebarMobile);
+      
+      el('todayBtn').addEventListener('click', () => {
+        const t = new Date();
+        viewDate = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+        miniDate = new Date(t.getFullYear(), t.getMonth(), 1);
+        renderAll();
+      });
+      
+      function navigate(dir) {
+        if (currentView === 'week') {
+          viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth(), viewDate.getDate() + dir * 7);
+        } else {
+          viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + dir, 1);
+        }
+        miniDate = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
+        renderAll();
+      }
+      el('prevBtn').addEventListener('click', () => navigate(-1));
+      el('nextBtn').addEventListener('click', () => navigate(1));
+      
+      el('miniPrevBtn').addEventListener('click', () => {
+        miniDate = new Date(miniDate.getFullYear(), miniDate.getMonth() - 1, 1);
+        renderMiniCalendar();
+      });
+      el('miniNextBtn').addEventListener('click', () => {
+        miniDate = new Date(miniDate.getFullYear(), miniDate.getMonth() + 1, 1);
+        renderMiniCalendar();
+      });
+      
+      monthSelect.addEventListener('change', () => {
+        viewDate = new Date(viewDate.getFullYear(), Number(monthSelect.value), 1);
+        miniDate = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
+        renderAll();
+      });
+      yearSelect.addEventListener('change', () => {
+        viewDate = new Date(Number(yearSelect.value), viewDate.getMonth(), 1);
+        miniDate = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
+        renderAll();
+      });
+      
+      document.querySelectorAll('.view-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentView = btn.dataset.view;
+          renderAll();
+        });
+      });
+      
+      el('themeToggleBtn').addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        applyTheme();
+        saveState();
+      });
+      
+      document.querySelectorAll('.holiday-toggle').forEach(cb => {
+        cb.addEventListener('change', () => {
+          state.holidayRegions[cb.dataset.region] = cb.checked;
+          saveState();
+          renderAll();
+        });
+      });
+      
+      el('weekStartToggle').addEventListener('change', () => {
+        state.weekStartsMonday = el('weekStartToggle').checked;
+        saveState();
+        renderAll();
+      });
+      
+      // Search
+      const handleSearch = (val) => {
+        searchQuery = val;
+        searchInput.value = val;
+        mobileSearchInput.value = val;
+        renderAll();
+      };
+      searchInput.addEventListener('input', (e) => handleSearch(e.target.value));
+      mobileSearchInput.addEventListener('input', (e) => handleSearch(e.target.value));
+      clearSearchBtn.addEventListener('click', () => handleSearch(''));
+      el('searchBannerClear').addEventListener('click', () => handleSearch(''));
+      
+      // Modals
+      el('newEventBtn').addEventListener('click', () => openEventModal());
+      el('dataModalBtn').addEventListener('click', () => {
+        el('clearConfirmBox').classList.remove('hidden');
+        el('clearConfirmPrompt').classList.add('hidden');
+        el('clearConfirmPrompt').classList.remove('flex');
+        showModal('dataModal');
+      });
+      
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => hideModal(btn.dataset.closeModal));
+      });
+      ['eventModal', 'holidayModal', 'dataModal'].forEach(id => {
+        el(id).addEventListener('click', (e) => { if (e.target === el(id)) hideModal(id); });
+      });
+      
+      el('evAllDay').addEventListener('change', () => {
+        el('evTimeRow').classList.toggle('hidden', el('evAllDay').checked);
+      });
+      
+      el('eventForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = el('evId').value;
+        const payload = {
+          id: id || uid(),
+          title: el('evTitle').value.trim(),
+          date: el('evDate').value,
+          category: el('evCategory').value,
+          allDay: el('evAllDay').checked,
+          startTime: el('evStart').value,
+          endTime: el('evEnd').value,
+          location: el('evLocation').value.trim(),
+          notes: el('evNotes').value.trim(),
+        };
+        if (!payload.title || !payload.date) return;
+        
+        if (id) {
+          const idx = state.events.findIndex(x => x.id === id);
+          if (idx > -1) state.events[idx] = payload;
+          showToast('Event updated');
+        } else {
+          state.events.push(payload);
+          showToast('Event created');
+        }
+        saveState();
+        hideModal('eventModal');
+        renderAll();
+      });
+      
+      el('deleteEventBtn').addEventListener('click', () => {
+        const id = el('evId').value;
+        if (!id) return;
+        state.events = state.events.filter(x => x.id !== id);
+        saveState();
+        hideModal('eventModal');
+        renderAll();
+        showToast('Event deleted');
+      });
+      
+      // Import / Export / Clear
+      el('exportJsonBtn').addEventListener('click', exportJSON);
+      el('exportIcsBtn').addEventListener('click', exportICS);
+      
+      el('importFileInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const mode = document.querySelector('input[name="importMode"]:checked').value;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const text = String(reader.result || '');
+            if (file.name.toLowerCase().endsWith('.ics')) {
+              const imported = parseICS(text);
+              state.events = mode === 'replace' ? imported : [...state.events, ...imported];
+              showToast(`Imported ${imported.length} event(s) from .ics`);
+            } else {
+              const parsed = JSON.parse(text);
+              const incoming = Array.isArray(parsed.events) ? parsed.events : (Array.isArray(parsed) ? parsed : []);
+              if (mode === 'replace') {
+                state.events = incoming;
+                if (parsed.holidayRegions) state.holidayRegions = { ...state.holidayRegions, ...parsed.holidayRegions };
+              } else {
+                const existingIds = new Set(state.events.map(x => x.id));
+                incoming.forEach(ev => {
+                  if (!existingIds.has(ev.id)) state.events.push(ev);
+                });
+              }
+              showToast(`Imported ${incoming.length} event(s) from JSON`);
+            }
+            saveState();
+            hideModal('dataModal');
+            renderAll();
+          } catch {
+            showToast('Invalid file format', 'error');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+      
+      el('clearDataBtn').addEventListener('click', () => {
+        el('clearConfirmBox').classList.add('hidden');
+        el('clearConfirmPrompt').classList.remove('hidden');
+        el('clearConfirmPrompt').classList.add('flex');
+      });
+      el('cancelClearBtn').addEventListener('click', () => {
+        el('clearConfirmBox').classList.remove('hidden');
+        el('clearConfirmPrompt').classList.add('hidden');
+        el('clearConfirmPrompt').classList.remove('flex');
+      });
+      el('confirmClearBtn').addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEY);
+        state = structuredClone(defaultState);
+        state.events = [];
+        applyTheme();
+        hideModal('dataModal');
+        renderAll();
+        showToast('All data cleared');
+      });
+      
+      // Keyboard Shortcuts
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target.tagName || '').toLowerCase();
+        if (e.key === 'Escape') {
+          hideModal('eventModal');
+          hideModal('holidayModal');
+          hideModal('dataModal');
+          return;
+        }
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        if (e.key === 't' || e.key === 'T') el('todayBtn').click();
+        else if (e.key === 'n' || e.key === 'N') openEventModal();
+        else if (e.key === 'ArrowLeft') navigate(-1);
+        else if (e.key === 'ArrowRight') navigate(1);
+      });
+      
+      // --- Initialize ---
+      applyTheme();
+      initSelectors();
+      updateClock();
+      setInterval(updateClock, 1000);
+      renderAll();
+    })();
+  </script>
+  
+  <section class=seo>
+        Daymark is a lightweight, privacy-first calendar web app designed for effortless scheduling directly
+        in your browser. It opens in a clean light mode with a built-in dark theme toggle, automatically syncs
+        to your local time zone, and saves all your events securely to localStorage with no account required.
+        Switch smoothly between Month, Week, and Agenda views, reschedule events with drag-and-drop, and stay
+        ahead of public dates with toggleable 2026 and 2027 holiday tags for the UK (England & Wales, Scotland,
+        and Northern Ireland), the US, and India. With keyboard shortcuts, quick search, and full JSON and .ics
+        import/export support, Daymark gives you every modern calendar essential in a single, fast-loading app.
+  </section>
+  
+</body>
+</html>
