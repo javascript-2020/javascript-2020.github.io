@@ -311,6 +311,15 @@
                               </div>
                               <div class='content markdown-body'>
                               </div>
+                              <div class=tool_calls>
+                                    <div class=list>
+                                          <div class=item>
+                                                <div class=name></div>
+                                                <div class=args></div>
+                                                <div class=id></div>
+                                          </div>
+                                    </div>
+                              </div>
                         </div>
                         
                         <div class='log item'>
@@ -1294,8 +1303,11 @@
         obj.send    = function(){
         
               var {id,node}   = create.assistant();
+              var list        = $(node,':scope>.tool_calls>.list');
+              list.remove();
+              var item        = $(list,'.item');
               
-              server.send(node,{content,complete,error});
+              server.send(node,{content,tool_call,complete,error});
               
               
               function content(txt){
@@ -1311,8 +1323,46 @@
               }//content
               
               
-              function complete(txt,finishReason){
+              function tool_call(tool_calls){
               
+                    if(tool_calls.length==0)return;
+                    
+                    list.tool_calls(id,tool_calls);
+                    
+                    node.append(list);
+                    
+                    tool_calls.forEach(call=>{
+                    
+                          var nitem   = item.cloneNode(true);
+                          
+                          $(nitem,'.id').textContent      = call.id;
+                          $(nitem,'.name').textContent    = call.function.name;
+                          $(nitem,'.args').textContent    = call.function.arguments;
+                          
+                          list.append(nitem);
+                          
+                    });
+                    
+              }//tool_call
+              
+              
+              function complete(content,tool_calls,finishReason){
+              
+                    /*
+                    for(var call of tool_calls){
+                    
+                          var args      = JSON.parse(call.function.arguments);
+                          var result    = localHandlers[call.function.name](args);
+                          
+                          messages.push({
+                                role            : 'tool',
+                                tool_call_id    : call.id,
+                                content         : JSON.stringify(result)
+                          });
+                          
+                    }//for
+                    */
+                    
               }//complete
               
               
