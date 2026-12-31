@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cron Expression Generator &amp; Explainer</title>
+  
+  <meta name="description" content="Generate and explain cron expressions in two ways. Translate schedules to plain English, preview the next 5 run times in Local or UTC, catch high-frequency mistakes, and manage history with copy/paste." />
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', 'Courier New', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Subtle custom scrollbars for panels & history */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.3);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.5);
+    }
+    .cron-field-active {
+      box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.25);
+    }
+  </style>
+    <style>
+    
+    
+  .seo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    
+    
+    </style>
+    
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased min-h-screen transition-colors duration-200">
+  <!-- App Shell -->
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight truncate">Cron Studio</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block truncate">Two-way 5-field cron generator, explainer &amp; schedule evaluator</p>
+          </div>
+        </div>
+        
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            id="toggleHistoryBtn"
+            type="button"
+            class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 transition-colors"
+            aria-label="Toggle History Panel"
+          >
+            <svg class="w-4 h-4 text-slate-600 dark:text-slate-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>History</span>
+            <span id="historyCountBadge" class="px-1.5 py-0.5 text-xs font-semibold rounded-md bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">0</span>
+          </button>
+          
+          <button
+            id="themeToggleBtn"
+            type="button"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 transition-colors"
+            title="Toggle Dark Mode"
+            aria-label="Toggle Dark Mode"
+          >
+            <!-- Sun (shown in dark mode) -->
+            <svg id="sunIcon" class="w-4 h-4 text-amber-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m8.66-13.66l-.71.71M4.05 19.95l-.71.71M21 12h-1M4 12H3m16.66 7.66l-.71-.71M4.05 4.05l-.71-.71M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <!-- Moon (shown in light mode) -->
+            <svg id="moonIcon" class="w-4 h-4 text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+    
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      <!-- Plain-English Summary Banner -->
+      <section aria-live="polite" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+        <div id="summaryBanner" class="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-l-4 border-indigo-600">
+          <div class="space-y-1.5 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Plain-English Schedule</span>
+              <span id="frequencyBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">Weekdays</span>
+              <span id="warningBadge" class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                </svg>
+                <span id="warningText">High frequency</span>
+              </span>
+            </div>
+            <h2 id="humanSummary" class="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+              At 04:00 AM, Monday through Friday
+            </h2>
+            <p id="humanSubtext" class="text-sm text-slate-500 dark:text-slate-400">
+              Standard 5-field UNIX cron syntax • Click any field below to inspect its position
+            </p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              id="saveHistoryBtn"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+              </svg>
+              Save to History
+            </button>
+          </div>
+        </div>
+      </section>
+      
+      <!-- Raw Cron Input Card -->
+      <section class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <label for="cronInput" class="text-sm font-semibold text-slate-800 dark:text-slate-200">Cron Expression</label>
+            <span class="text-xs text-slate-400 dark:text-slate-500 hidden sm:inline">Press <kbd class="px-1.5 py-0.5 text-[11px] font-mono rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">Ctrl/⌘ K</kbd> to focus</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              id="pasteBtn"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+              </svg>
+              Paste
+            </button>
+            <button
+              id="copyBtn"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white transition-colors shadow-sm"
+            >
+              <svg id="copyIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span id="copyBtnText">Copy</span>
+            </button>
+          </div>
+        </div>
+        
+        <div class="relative">
+          <input
+            id="cronInput"
+            type="text"
+            value="0 4 * * 1-5"
+            spellcheck="false"
+            autocomplete="off"
+            aria-label="5-field cron expression"
+            class="w-full px-4 py-3.5 rounded-xl font-mono text-xl sm:text-2xl tracking-[0.18em] text-center bg-slate-50 dark:bg-slate-950 border-2 border-slate-200 dark:border-slate-700 focus:border-indigo-600 focus:outline-none transition-colors"
+          />
+        </div>
+        
+        <!-- Per-field position tokens -->
+        <div id="tokenIndicators" class="grid grid-cols-5 gap-2 text-center">
+          <button type="button" data-field="0" class="token-pill rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-2.5 transition-all hover:border-indigo-400">
+            <div class="font-mono text-sm sm:text-base font-semibold text-indigo-600 dark:text-indigo-400 truncate" data-token-val>0</div>
+            <div class="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-0.5">Minute</div>
+            <div class="text-[10px] text-slate-400 hidden sm:block">0–59</div>
+          </button>
+          <button type="button" data-field="1" class="token-pill rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-2.5 transition-all hover:border-indigo-400">
+            <div class="font-mono text-sm sm:text-base font-semibold text-indigo-600 dark:text-indigo-400 truncate" data-token-val>4</div>
+            <div class="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-0.5">Hour</div>
+            <div class="text-[10px] text-slate-400 hidden sm:block">0–23</div>
+          </button>
+          <button type="button" data-field="2" class="token-pill rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-2.5 transition-all hover:border-indigo-400">
+            <div class="font-mono text-sm sm:text-base font-semibold text-indigo-600 dark:text-indigo-400 truncate" data-token-val>*</div>
+            <div class="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-0.5">Day (Month)</div>
+            <div class="text-[10px] text-slate-400 hidden sm:block">1–31</div>
+          </button>
+          <button type="button" data-field="3" class="token-pill rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-2.5 transition-all hover:border-indigo-400">
+            <div class="font-mono text-sm sm:text-base font-semibold text-indigo-600 dark:text-indigo-400 truncate" data-token-val>*</div>
+            <div class="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-0.5">Month</div>
+            <div class="text-[10px] text-slate-400 hidden sm:block">1–12 / JAN–DEC</div>
+          </button>
+          <button type="button" data-field="4" class="token-pill rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 p-2.5 transition-all hover:border-indigo-400">
+            <div class="font-mono text-sm sm:text-base font-semibold text-indigo-600 dark:text-indigo-400 truncate" data-token-val>1-5</div>
+            <div class="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-0.5">Day (Week)</div>
+            <div class="text-[10px] text-slate-400 hidden sm:block">0–6 / SUN–SAT</div>
+          </button>
+        </div>
+        
+        <!-- Inline Error / Warning Message -->
+        <div id="validationFeedback" class="hidden rounded-xl px-4 py-3 text-sm flex items-start gap-2.5"></div>
+        
+        <!-- Presets Bar -->
+        <div class="pt-1">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2.5">Common Presets</div>
+          <div id="presetsContainer" class="flex flex-wrap gap-2"></div>
+        </div>
+      </section>
+      
+      <!-- Two-Column Workspace: Builder + Upcoming Runs -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Visual Builder (7 cols) -->
+        <section class="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5 sm:p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-semibold">Visual Builder</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Select a quick mode or customize each field directly</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5" id="modeButtons">
+              <button type="button" data-mode="custom" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Custom</button>
+              <button type="button" data-mode="every_minute" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Every Min</button>
+              <button type="button" data-mode="hourly" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Hourly</button>
+              <button type="button" data-mode="daily" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Daily</button>
+              <button type="button" data-mode="weekdays" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Weekdays</button>
+              <button type="button" data-mode="weekly" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Weekly</button>
+              <button type="button" data-mode="monthly" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Monthly</button>
+            </div>
+          </div>
+          
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Minute -->
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 bg-slate-50/70 dark:bg-slate-950/50 space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="minuteSelect" class="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Minute</label>
+                <span id="minuteValBadge" class="font-mono text-xs text-indigo-600 dark:text-indigo-400">0</span>
+              </div>
+              <select id="minuteSelect" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none"></select>
+              <input id="minuteCustom" type="text" placeholder="Custom (e.g. */15, 0,30)" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-mono text-xs focus:border-indigo-600 focus:outline-none" />
+            </div>
+            
+            <!-- Hour -->
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 bg-slate-50/70 dark:bg-slate-950/50 space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="hourSelect" class="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Hour</label>
+                <span id="hourValBadge" class="font-mono text-xs text-indigo-600 dark:text-indigo-400">4</span>
+              </div>
+              <select id="hourSelect" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none"></select>
+              <input id="hourCustom" type="text" placeholder="Custom (e.g. */4, 9-17)" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-mono text-xs focus:border-indigo-600 focus:outline-none" />
+            </div>
+            
+            <!-- Day of Month -->
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 bg-slate-50/70 dark:bg-slate-950/50 space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="domSelect" class="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Day of Month</label>
+                <span id="domValBadge" class="font-mono text-xs text-indigo-600 dark:text-indigo-400">*</span>
+              </div>
+              <select id="domSelect" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none"></select>
+              <input id="domCustom" type="text" placeholder="Custom (e.g. 1,15, 1-5)" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-mono text-xs focus:border-indigo-600 focus:outline-none" />
+            </div>
+            
+            <!-- Month -->
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 bg-slate-50/70 dark:bg-slate-950/50 space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="monthSelect" class="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Month</label>
+                <span id="monthValBadge" class="font-mono text-xs text-indigo-600 dark:text-indigo-400">*</span>
+              </div>
+              <select id="monthSelect" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none"></select>
+              <input id="monthCustom" type="text" placeholder="Custom (e.g. JAN-JUN, */3)" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-mono text-xs focus:border-indigo-600 focus:outline-none" />
+            </div>
+            
+            <!-- Day of Week (full width) -->
+            <div class="sm:col-span-2 rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 bg-slate-50/70 dark:bg-slate-950/50 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <label for="dowSelect" class="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Day of Week</label>
+                <span id="dowValBadge" class="font-mono text-xs text-indigo-600 dark:text-indigo-400">1-5</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <select id="dowSelect" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none"></select>
+                <input id="dowCustom" type="text" placeholder="Custom (e.g. 1-5, MON,WED,FRI)" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-mono text-xs focus:border-indigo-600 focus:outline-none" />
+              </div>
+              <!-- Quick Day Chips -->
+              <div class="flex flex-wrap gap-1.5 pt-1" id="dowChips"></div>
+            </div>
+          </div>
+        </section>
+        
+        <!-- Next 5 Exact Run Times (5 cols) -->
+        <section class="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-5 sm:p-6 flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-semibold">Next 5 Run Times</h3>
+                <p id="tzSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Evaluated in Local Time</p>
+              </div>
+              <div class="inline-flex rounded-lg p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <button id="tzLocalBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm">Local</button>
+                <button id="tzUtcBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">UTC</button>
+              </div>
+            </div>
+            
+            <ol id="nextRunsList" class="space-y-2.5"></ol>
+          </div>
+          
+          <!-- Field-by-Field Breakdown -->
+          <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Field Breakdown</h4>
+            <div id="breakdownList" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+    
+    <!-- History Slide-Over Drawer -->
+    <div id="historyDrawerBackdrop" class="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-[1px] hidden"></div>
+    <aside
+      id="historyDrawer"
+      aria-label="Cron History"
+      class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl translate-x-full transition-transform duration-200 flex flex-col"
+    >
+      <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-semibold">History &amp; Saved</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Persisted locally in your browser</p>
+        </div>
+        <button id="closeHistoryBtn" type="button" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close history">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      
+      <div class="p-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap gap-2 bg-slate-50 dark:bg-slate-950/50">
+        <button id="copyAllHistoryBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700">Copy All</button>
+        <button id="exportHistoryBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700">Export JSON</button>
+        <button id="importHistoryBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700">Import JSON</button>
+        <input id="importHistoryFile" type="file" accept="application/json" class="hidden" />
+        <button id="clearHistoryBtn" type="button" class="ml-auto px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40">Clear</button>
+      </div>
+      
+      <div id="historyList" class="flex-1 overflow-y-auto p-4 space-y-2.5"></div>
+    </aside>
+    
+    <!-- Fallback Paste Modal (when Clipboard API is blocked) -->
+    <div id="pasteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4">
+      <div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-semibold">Paste Cron Expression</h3>
+          <button id="closePasteModalBtn" type="button" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+        </div>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Clipboard permission wasn’t granted automatically. Paste your 5-field cron string below:</p>
+        <input id="pasteModalInput" type="text" placeholder="0 */4 * * 1-5" class="w-full px-3.5 py-2.5 rounded-xl font-mono text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 focus:border-indigo-600 focus:outline-none" />
+        <div class="flex justify-end gap-2">
+          <button id="cancelPasteModalBtn" type="button" class="px-3.5 py-2 rounded-xl text-sm font-medium border border-slate-200 dark:border-slate-700">Cancel</button>
+          <button id="applyPasteModalBtn" type="button" class="px-3.5 py-2 rounded-xl text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700">Apply</button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+      <div id="toastInner" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-medium shadow-lg"></div>
+    </div>
+  </div>
+  
+  <script>
+    (function () {
+      'use strict';
+      
+      // =========================================================================
+      // Constants & Metadata
+      // =========================================================================
+      const MONTH_NAMES = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+      const MONTH_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      const DOW_NAMES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+      const DOW_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      
+      const FIELD_META = [
+        { name: 'Minute', min: 0, max: 59, aliases: null },
+        { name: 'Hour', min: 0, max: 23, aliases: null },
+        { name: 'Day of Month', min: 1, max: 31, aliases: null },
+        { name: 'Month', min: 1, max: 12, aliases: MONTH_NAMES },
+        { name: 'Day of Week', min: 0, max: 7, aliases: DOW_NAMES }
+      ];
+      
+      const PRESETS = [
+        { label: 'Every weekday at 4:00 AM', expr: '0 4 * * 1-5' },
+        { label: 'Every 4 hours on weekdays', expr: '0 */4 * * 1-5' },
+        { label: 'Every 15 minutes', expr: '*/15 * * * *' },
+        { label: 'Midnight daily', expr: '0 0 * * *' },
+        { label: 'Sundays at 2:00 AM', expr: '0 2 * * 0' },
+        { label: 'First of month at 9:00 AM', expr: '0 9 1 * *' }
+      ];
+      
+      const STORAGE_KEYS = {
+        THEME: 'cron_studio_theme_v1',
+        HISTORY: 'cron_studio_history_v1',
+        TZ: 'cron_studio_tz_v1'
+      };
+      
+      // =========================================================================
+      // Cron Parser & Evaluator Engine
+      // =========================================================================
+      function normalizeAlias(token, aliases) {
+        const upper = token.trim().toUpperCase();
+        if (!aliases) return null;
+        const idx = aliases.indexOf(upper);
+        if (idx === -1) return null;
+        return idx === 7 ? 0 : idx + (aliases === MONTH_NAMES ? 1 : 0);
+      }
+      
+      function parseTokenValue(raw, fieldIdx) {
+        const meta = FIELD_META[fieldIdx];
+        const trimmed = raw.trim();
+        if (!trimmed) return { error: `Empty token in ${meta.name}` };
+        
+        if (meta.aliases) {
+          const aliasVal = normalizeAlias(trimmed, meta.aliases);
+          if (aliasVal !== null) {
+            return { value: aliasVal };
+          }
+        }
+        
+        if (!/^\d+$/.test(trimmed)) {
+          return { error: `Invalid value "${raw}" in ${meta.name}` };
+        }
+        
+        const num = Number(trimmed);
+        if (fieldIdx === 4 && num === 7) {
+          return { value: 0 }; // 7 = Sunday
+        }
+        const effectiveMax = fieldIdx === 4 ? 6 : meta.max;
+        const effectiveMin = meta.min;
+        if (num < effectiveMin || num > effectiveMax) {
+          return { error: `${meta.name} value "${raw}" must be between ${meta.min} and ${meta.max}` };
+        }
+        return { value: num };
+      }
+      
+      function parseField(expr, fieldIdx) {
+        const meta = FIELD_META[fieldIdx];
+        const trimmed = expr.trim();
+        if (!trimmed) {
+          return { valid: false, error: `${meta.name} field cannot be empty`, set: new Set() };
+        }
+        
+        const set = new Set();
+        const parts = trimmed.split(',');
+        
+        for (const part of parts) {
+          const p = part.trim();
+          if (!p) {
+            return { valid: false, error: `Trailing or empty list item in ${meta.name}`, set: new Set() };
+          }
+          
+          // Step syntax: base/step
+          let base = p;
+          let step = null;
+          if (p.includes('/')) {
+            const slashParts = p.split('/');
+            if (slashParts.length !== 2) {
+              return { valid: false, error: `Invalid step syntax "${p}" in ${meta.name}`, set: new Set() };
+            }
+            base = slashParts[0].trim();
+            if (!/^\d+$/.test(slashParts[1].trim())) {
+              return { valid: false, error: `Step must be a positive integer in ${meta.name}`, set: new Set() };
+            }
+            step = Number(slashParts[1].trim());
+            if (step <= 0) {
+              return { valid: false, error: `Step must be greater than 0 in ${meta.name}`, set: new Set() };
+            }
+          }
+          
+          const effectiveMin = meta.min;
+          const effectiveMax = fieldIdx === 4 ? 6 : meta.max;
+          
+          if (base === '*') {
+            const s = step || 1;
+            for (let v = effectiveMin; v <= effectiveMax; v += s) {
+              set.add(v);
+            }
+          } else if (base.includes('-')) {
+            const rangeParts = base.split('-');
+            if (rangeParts.length !== 2) {
+              return { valid: false, error: `Invalid range "${base}" in ${meta.name}`, set: new Set() };
+            }
+            const startRes = parseTokenValue(rangeParts[0], fieldIdx);
+            if (startRes.error) return { valid: false, error: startRes.error, set: new Set() };
+            const endRes = parseTokenValue(rangeParts[1], fieldIdx);
+            if (endRes.error) return { valid: false, error: endRes.error, set: new Set() };
+            
+            const start = startRes.value;
+            const end = endRes.value;
+            if (start > end) {
+              return { valid: false, error: `Range start (${rangeParts[0]}) cannot exceed end (${rangeParts[1]}) in ${meta.name}`, set: new Set() };
+            }
+            const s = step || 1;
+            for (let v = start; v <= end; v += s) {
+              set.add(v);
+            }
+          } else {
+            const valRes = parseTokenValue(base, fieldIdx);
+            if (valRes.error) return { valid: false, error: valRes.error, set: new Set() };
+            if (step !== null) {
+              for (let v = valRes.value; v <= effectiveMax; v += step) {
+                set.add(v);
+              }
+            } else {
+              set.add(valRes.value);
+            }
+          }
+        }
+        
+        if (set.size === 0) {
+          return { valid: false, error: `No valid values matched for ${meta.name}`, set: new Set() };
+        }
+        
+        return { valid: true, error: null, set };
+      }
+      
+      function parseCron(rawExpr) {
+        const normalized = rawExpr.trim().replace(/\s+/g, ' ');
+        const fields = normalized ? normalized.split(' ') : [];
+        if (fields.length !== 5) {
+          return {
+            valid: false,
+            error: `Expected 5 fields (Minute Hour Day Month Weekday), got ${fields.length}.`,
+            fields: [
+              fields[0] || '*',
+              fields[1] || '*',
+              fields[2] || '*',
+              fields[3] || '*',
+              fields[4] || '*'
+            ]
+          };
+        }
+        
+        const parsedFields = [];
+        for (let i = 0; i < 5; i++) {
+          const res = parseField(fields[i], i);
+          if (!res.valid) {
+            return { valid: false, error: res.error, fields };
+          }
+          parsedFields.push(res.set);
+        }
+        
+        return { valid: true, error: null, fields, sets: parsedFields };
+      }
+      
+      function computeNextRuns(parsed, count = 5, useUtc = false) {
+        if (!parsed.valid) return [];
+        const [minSet, hourSet, domSet, monthSet, dowSet] = parsed.sets;
+        const domIsWild = parsed.fields[2].trim() === '*';
+        const dowIsWild = parsed.fields[4].trim() === '*';
+        
+        const runs = [];
+        const now = new Date();
+        // Start from the next whole minute
+        const cursor = new Date(now.getTime());
+        cursor.setUTCSeconds(0, 0);
+        cursor.setUTCMinutes(cursor.getUTCMinutes() + 1);
+        
+        const maxIterations = 60 * 24 * 366 * 2; // Up to 2 years of minutes
+        for (let i = 0; i < maxIterations && runs.length < count; i++) {
+          const year = useUtc ? cursor.getUTCFullYear() : cursor.getFullYear();
+          const month = (useUtc ? cursor.getUTCMonth() : cursor.getMonth()) + 1;
+          const dom = useUtc ? cursor.getUTCDate() : cursor.getDate();
+          const dow = useUtc ? cursor.getUTCDay() : cursor.getDay();
+          const hour = useUtc ? cursor.getUTCHours() : cursor.getHours();
+          const minute = useUtc ? cursor.getUTCMinutes() : cursor.getMinutes();
+          
+          if (!monthSet.has(month)) {
+            cursor.setUTCMinutes(cursor.getUTCMinutes() + 1);
+            continue;
+          }
+          
+          let dayMatch = false;
+          if (domIsWild && dowIsWild) {
+            dayMatch = true;
+          } else if (domIsWild) {
+            dayMatch = dowSet.has(dow);
+          } else if (dowIsWild) {
+            dayMatch = domSet.has(dom);
+          } else {
+            // Standard POSIX/vixie-cron: if both DOM and DOW are restricted, either matches
+            dayMatch = domSet.has(dom) || dowSet.has(dow);
+          }
+          
+          if (dayMatch && hourSet.has(hour) && minSet.has(minute)) {
+            runs.push(new Date(cursor.getTime()));
+          }
+          
+          cursor.setUTCMinutes(cursor.getUTCMinutes() + 1);
+        }
+        
+        return runs;
+      }
+      
+      // =========================================================================
+      // Plain-English Explainer & Frequency Warning
+      // =========================================================================
+      function formatHour12(hour) {
+        const period = hour >= 12 ? 'PM' : 'AM';
+        const h12 = hour % 12 === 0 ? 12 : hour % 12;
+        return `${h12}:${'00'} ${period}`;
+      }
+      
+      function formatTime(hour, minute) {
+        const period = hour >= 12 ? 'PM' : 'AM';
+        const h12 = hour % 12 === 0 ? 12 : hour % 12;
+        return `${String(h12).padStart(2, '0')}:${String(minute).padStart(2, '0')} ${period}`;
+      }
+      
+      function describeField(fieldStr, fieldIdx) {
+        const t = fieldStr.trim();
+        const meta = FIELD_META[fieldIdx];
+        if (t === '*') return `Every ${meta.name.toLowerCase()}`;
+        if (t.startsWith('*/')) {
+          const step = t.slice(2);
+          return `Every ${step} ${meta.name.toLowerCase()}${Number(step) === 1 ? '' : 's'}`;
+        }
+        if (fieldIdx === 4 && (t === '1-5' || t.toUpperCase() === 'MON-FRI')) return 'Monday through Friday';
+        if (fieldIdx === 4 && (t === '0,6' || t === '6,0' || t.toUpperCase() === 'SUN,SAT')) return 'Weekends';
+        if (fieldIdx === 4) {
+          return t.split(',').map(part => {
+            if (part.includes('-')) {
+              const [a, b] = part.split('-').map(x => parseTokenValue(x, 4).value);
+              return `${DOW_FULL[a]}–${DOW_FULL[b]}`;
+            }
+            const v = parseTokenValue(part, 4).value;
+            return DOW_FULL[v];
+          }).join(', ');
+        }
+        if (fieldIdx === 3) {
+          return t.split(',').map(part => {
+            if (part.includes('-')) {
+              const [a, b] = part.split('-').map(x => parseTokenValue(x, 3).value);
+              return `${MONTH_FULL[a - 1]}–${MONTH_FULL[b - 1]}`;
+            }
+            const v = parseTokenValue(part, 3).value;
+            return MONTH_FULL[v - 1];
+          }).join(', ');
+        }
+        return `Matches ${t}`;
+      }
+      
+      function explainCron(parsed) {
+        if (!parsed.valid) {
+          return {
+            summary: 'Invalid cron expression',
+            subtext: parsed.error,
+            frequency: 'Invalid',
+            warning: null
+          };
+        }
+        
+        const [minStr, hourStr, domStr, monStr, dowStr] = parsed.fields.map(s => s.trim());
+        const [minSet, hourSet] = parsed.sets;
+        
+        let warning = null;
+        if (minStr === '*' && hourStr === '*' && domStr === '*' && monStr === '*' && dowStr === '*') {
+          warning = 'Runs every single minute — verify this is intentional.';
+        } else if (minSet.size >= 30 && hourSet.size >= 12) {
+          warning = 'Very high frequency schedule — may cause load spikes.';
+        } else if (minStr.startsWith('*/') && Number(minStr.slice(2)) <= 5) {
+          warning = `Runs every ${minStr.slice(2)} minutes.`;
+        }
+        
+        let timePhrase = '';
+        if (minStr === '*' && hourStr === '*') {
+          timePhrase = 'Every minute';
+        } else if (minStr.startsWith('*/') && hourStr === '*') {
+          timePhrase = `Every ${minStr.slice(2)} minutes`;
+        } else if (minSet.size === 1 && hourStr === '*') {
+          const m = [...minSet][0];
+          timePhrase = `At minute ${m} of every hour`;
+        } else if (minSet.size === 1 && hourStr.startsWith('*/')) {
+          const m = [...minSet][0];
+          const step = hourStr.slice(2);
+          timePhrase = `At minute ${m}, every ${step} hours`;
+        } else if (minSet.size === 1 && hourSet.size === 1) {
+          const m = [...minSet][0];
+          const h = [...hourSet][0];
+          timePhrase = `At ${formatTime(h, m)}`;
+        } else {
+          timePhrase = `Minutes (${minStr}) of hours (${hourStr})`;
+        }
+        
+        let dayPhrase = '';
+        const dowClean = dowStr.toUpperCase();
+        if (domStr === '*' && dowStr === '*') {
+          dayPhrase = 'every day';
+        } else if (domStr !== '*' && dowStr === '*') {
+          dayPhrase = domStr === '1' ? 'on the 1st of the month' : `on day ${domStr} of the month`;
+        } else if (domStr === '*' && (dowClean === '1-5' || dowClean === 'MON-FRI')) {
+          dayPhrase = 'Monday through Friday';
+        } else if (domStr === '*' && (dowClean === '0' || dowClean === '7' || dowClean === 'SUN')) {
+          dayPhrase = 'on Sundays';
+        } else if (domStr === '*') {
+          dayPhrase = `on ${describeField(dowStr, 4)}`;
+        } else {
+          dayPhrase = `on day ${domStr} and ${describeField(dowStr, 4)}`;
+        }
+        
+        let monthPhrase = '';
+        if (monStr !== '*') {
+          monthPhrase = ` in ${describeField(monStr, 3)}`;
+        }
+        
+        let frequency = 'Custom';
+        if (minStr === '*' && hourStr === '*' && domStr === '*' && monStr === '*' && dowStr === '*') {
+          frequency = 'Every Minute';
+        } else if (hourStr === '*' && domStr === '*' && dowStr === '*') {
+          frequency = 'Hourly';
+        } else if (domStr === '*' && dowStr === '*') {
+          frequency = 'Daily';
+        } else if (domStr === '*' && (dowClean === '1-5' || dowClean === 'MON-FRI')) {
+          frequency = 'Weekdays';
+        } else if (domStr === '*' && dowStr !== '*') {
+          frequency = 'Weekly';
+        } else if (domStr !== '*' && dowStr === '*') {
+          frequency = 'Monthly';
+        }
+        
+        const summary = `${timePhrase}, ${dayPhrase}${monthPhrase}`;
+        const subtext = `5-field UNIX cron • ${minSet.size} min/hr × ${hourSet.size} hr/day`;
+        
+        return { summary, subtext, frequency, warning };
+      }
+      
+      function formatRelative(date) {
+        const diffMs = date.getTime() - Date.now();
+        const diffMins = Math.max(0, Math.round(diffMs / 60000));
+        if (diffMins < 1) return 'in < 1 min';
+        if (diffMins < 60) return `in ${diffMins} min${diffMins === 1 ? '' : 's'}`;
+        const diffHours = Math.floor(diffMins / 60);
+        if (diffHours < 24) {
+          const remMins = diffMins % 60;
+          return remMins ? `in ${diffHours}h ${remMins}m` : `in ${diffHours}h`;
+        }
+        const diffDays = Math.floor(diffHours / 24);
+        return `in ${diffDays} day${diffDays === 1 ? '' : 's'}`;
+      }
+      
+      function formatRunDate(date, useUtc) {
+        const opts = {
+          weekday: 'short',
+          year: 'numeric',
+          month: 'short',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          timeZone: useUtc ? 'UTC' : undefined
+        };
+        return new Intl.DateTimeFormat(undefined, opts).format(date) + (useUtc ? ' UTC' : '');
+      }
+      
+      // =========================================================================
+      // State & Persistence
+      // =========================================================================
+      const state = {
+        expr: '0 4 * * 1-5',
+        useUtc: false,
+        activeField: null,
+        history: loadHistory()
+      };
+      
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.HISTORY);
+          if (!raw) {
+            return [
+              { id: 'seed-1', expr: '0 4 * * 1-5', summary: 'At 04:00 AM, Monday through Friday', pinned: true, ts: Date.now() - 86400000 },
+              { id: 'seed-2', expr: '0 */4 * * 1-5', summary: 'At minute 0, every 4 hours, Monday through Friday', pinned: false, ts: Date.now() - 3600000 }
+            ];
+          }
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      }
+      
+      function saveHistory() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+      
+      function addToHistory(expr, summary, pin = false) {
+        const existingIdx = state.history.findIndex(item => item.expr === expr);
+        if (existingIdx !== -1) {
+          state.history[existingIdx].ts = Date.now();
+          state.history[existingIdx].summary = summary;
+          if (pin) state.history[existingIdx].pinned = true;
+        } else {
+          state.history.unshift({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            expr,
+            summary,
+            pinned: pin,
+            ts: Date.now()
+          });
+        }
+        state.history = state.history.slice(0, 50);
+        saveHistory();
+        renderHistory();
+      }
+      
+      // =========================================================================
+      // DOM References
+      // =========================================================================
+      const els = {
+        cronInput: document.getElementById('cronInput'),
+        copyBtn: document.getElementById('copyBtn'),
+        copyBtnText: document.getElementById('copyBtnText'),
+        pasteBtn: document.getElementById('pasteBtn'),
+        saveHistoryBtn: document.getElementById('saveHistoryBtn'),
+        humanSummary: document.getElementById('humanSummary'),
+        humanSubtext: document.getElementById('humanSubtext'),
+        frequencyBadge: document.getElementById('frequencyBadge'),
+        warningBadge: document.getElementById('warningBadge'),
+        warningText: document.getElementById('warningText'),
+        summaryBanner: document.getElementById('summaryBanner'),
+        validationFeedback: document.getElementById('validationFeedback'),
+        presetsContainer: document.getElementById('presetsContainer'),
+        tokenIndicators: document.getElementById('tokenIndicators'),
+        minuteSelect: document.getElementById('minuteSelect'),
+        hourSelect: document.getElementById('hourSelect'),
+        domSelect: document.getElementById('domSelect'),
+        monthSelect: document.getElementById('monthSelect'),
+        dowSelect: document.getElementById('dowSelect'),
+        minuteCustom: document.getElementById('minuteCustom'),
+        hourCustom: document.getElementById('hourCustom'),
+        domCustom: document.getElementById('domCustom'),
+        monthCustom: document.getElementById('monthCustom'),
+        dowCustom: document.getElementById('dowCustom'),
+        minuteValBadge: document.getElementById('minuteValBadge'),
+        hourValBadge: document.getElementById('hourValBadge'),
+        domValBadge: document.getElementById('domValBadge'),
+        monthValBadge: document.getElementById('monthValBadge'),
+        dowValBadge: document.getElementById('dowValBadge'),
+        dowChips: document.getElementById('dowChips'),
+        nextRunsList: document.getElementById('nextRunsList'),
+        breakdownList: document.getElementById('breakdownList'),
+        tzLocalBtn: document.getElementById('tzLocalBtn'),
+        tzUtcBtn: document.getElementById('tzUtcBtn'),
+        tzSubtitle: document.getElementById('tzSubtitle'),
+        themeToggleBtn: document.getElementById('themeToggleBtn'),
+        sunIcon: document.getElementById('sunIcon'),
+        moonIcon: document.getElementById('moonIcon'),
+        toggleHistoryBtn: document.getElementById('toggleHistoryBtn'),
+        closeHistoryBtn: document.getElementById('closeHistoryBtn'),
+        historyDrawer: document.getElementById('historyDrawer'),
+        historyDrawerBackdrop: document.getElementById('historyDrawerBackdrop'),
+        historyList: document.getElementById('historyList'),
+        historyCountBadge: document.getElementById('historyCountBadge'),
+        copyAllHistoryBtn: document.getElementById('copyAllHistoryBtn'),
+        exportHistoryBtn: document.getElementById('exportHistoryBtn'),
+        importHistoryBtn: document.getElementById('importHistoryBtn'),
+        importHistoryFile: document.getElementById('importHistoryFile'),
+        clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+        pasteModal: document.getElementById('pasteModal'),
+        pasteModalInput: document.getElementById('pasteModalInput'),
+        closePasteModalBtn: document.getElementById('closePasteModalBtn'),
+        cancelPasteModalBtn: document.getElementById('cancelPasteModalBtn'),
+        applyPasteModalBtn: document.getElementById('applyPasteModalBtn'),
+        toast: document.getElementById('toast'),
+        toastInner: document.getElementById('toastInner')
+      };
+      
+      // =========================================================================
+      // UI Initialization
+      // =========================================================================
+      function showToast(msg) {
+        els.toastInner.textContent = msg;
+        els.toast.classList.remove('opacity-0', 'translate-y-2');
+        els.toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          els.toast.classList.add('opacity-0', 'translate-y-2');
+          els.toast.classList.remove('opacity-100', 'translate-y-0');
+        }, 2200);
+      }
+      
+      function initTheme() {
+        const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+        const isDark = saved === 'dark'; // Strictly light mode by default
+        document.documentElement.classList.toggle('dark', isDark);
+        els.sunIcon.classList.toggle('hidden', !isDark);
+        els.moonIcon.classList.toggle('hidden', isDark);
+      }
+      
+      function initSelectors() {
+        // Minute
+        const minOpts = [
+          { v: '*', l: 'Every minute (*)' },
+          { v: '*/5', l: 'Every 5 minutes (*/5)' },
+          { v: '*/15', l: 'Every 15 minutes (*/15)' },
+          { v: '*/30', l: 'Every 30 minutes (*/30)' }
+        ];
+        for (let i = 0; i < 60; i++) minOpts.push({ v: String(i), l: `Minute ${i}` });
+        populateSelect(els.minuteSelect, minOpts);
+        
+        // Hour
+        const hourOpts = [
+          { v: '*', l: 'Every hour (*)' },
+          { v: '*/2', l: 'Every 2 hours (*/2)' },
+          { v: '*/4', l: 'Every 4 hours (*/4)' },
+          { v: '*/6', l: 'Every 6 hours (*/6)' }
+        ];
+        for (let i = 0; i < 24; i++) hourOpts.push({ v: String(i), l: `${String(i).padStart(2, '0')}:00 (${formatHour12(i)})` });
+        populateSelect(els.hourSelect, hourOpts);
+        
+        // Day of Month
+        const domOpts = [{ v: '*', l: 'Every day (*)' }];
+        for (let i = 1; i <= 31; i++) domOpts.push({ v: String(i), l: `Day ${i}` });
+        populateSelect(els.domSelect, domOpts);
+        
+        // Month
+        const monOpts = [{ v: '*', l: 'Every month (*)' }];
+        MONTH_FULL.forEach((name, i) => monOpts.push({ v: String(i + 1), l: `${name} (${MONTH_NAMES[i]})` }));
+        populateSelect(els.monthSelect, monOpts);
+        
+        // Day of Week
+        const dowOpts = [
+          { v: '*', l: 'Every day (*)' },
+          { v: '1-5', l: 'Weekdays (1-5)' },
+          { v: '0,6', l: 'Weekends (0,6)' }
+        ];
+        DOW_FULL.forEach((name, i) => dowOpts.push({ v: String(i), l: `${name} (${i})` }));
+        populateSelect(els.dowSelect, dowOpts);
+        
+        // DOW Chips
+        DOW_NAMES.forEach((shortName, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.dow = String(idx);
+          btn.textContent = shortName;
+          btn.className = 'dow-chip px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-400 transition-colors';
+          btn.addEventListener('click', () => {
+            const parsed = parseCron(state.expr);
+            const current = parsed.valid ? parsed.fields[4] : '*';
+            const set = new Set(
+              current === '*'
+                ? []
+                : current.split(',').flatMap(part => {
+                    if (part.includes('-')) {
+                      const [a, b] = part.split('-').map(x => parseTokenValue(x, 4).value);
+                      const arr = [];
+                      for (let k = a; k <= b; k++) arr.push(String(k));
+                      return arr;
+                    }
+                    const v = parseTokenValue(part, 4);
+                    return v.error ? [] : [String(v.value)];
+                  })
+            );
+            const key = String(idx);
+            if (set.has(key)) set.delete(key);
+            else set.add(key);
+            const sorted = [...set].sort((a, b) => Number(a) - Number(b));
+            const nextDow = sorted.length === 0 ? '*' : (sorted.join(',') === '1,2,3,4,5' ? '1-5' : sorted.join(','));
+            setField(4, nextDow);
+          });
+          els.dowChips.appendChild(btn);
+        });
+        
+        // Presets
+        PRESETS.forEach(p => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'px-3 py-1.5 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-700 dark:hover:bg-indigo-950 dark:hover:text-indigo-300 transition-colors';
+          btn.innerHTML = `<span>${p.label}</span> <span class="ml-1 font-mono text-[11px] opacity-65">${p.expr}</span>`;
+          btn.addEventListener('click', () => {
+            state.expr = p.expr;
+            els.cronInput.value = p.expr;
+            renderAll();
+            showToast(`Applied: ${p.label}`);
+          });
+          els.presetsContainer.appendChild(btn);
+        });
+      }
+      
+      function populateSelect(select, options) {
+        select.innerHTML = options.map(o => `<option value="${o.v}">${o.l}</option>`).join('');
+      }
+      
+      function setField(fieldIdx, value) {
+        const parts = state.expr.trim().split(/\s+/);
+        while (parts.length < 5) parts.push('*');
+        parts[fieldIdx] = value.trim() || '*';
+        state.expr = parts.slice(0, 5).join(' ');
+        els.cronInput.value = state.expr;
+        renderAll();
+      }
+      
+      // =========================================================================
+      // Render Pipeline
+      // =========================================================================
+      function renderAll() {
+        const parsed = parseCron(state.expr);
+        const explanation = explainCron(parsed);
+        
+        // Banner
+        els.humanSummary.textContent = explanation.summary;
+        els.humanSubtext.textContent = explanation.subtext;
+        els.frequencyBadge.textContent = explanation.frequency;
+        
+        if (explanation.warning) {
+          els.warningText.textContent = explanation.warning;
+          els.warningBadge.classList.remove('hidden');
+        } else {
+          els.warningBadge.classList.add('hidden');
+        }
+        
+        // Validation feedback
+        if (!parsed.valid) {
+          els.cronInput.classList.add('border-rose-500');
+          els.cronInput.classList.remove('border-slate-200', 'dark:border-slate-700');
+          els.summaryBanner.classList.remove('border-indigo-600');
+          els.summaryBanner.classList.add('border-rose-500');
+          els.validationFeedback.className = 'rounded-xl px-4 py-3 text-sm flex items-start gap-2.5 bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200 border border-rose-200 dark:border-rose-800';
+          els.validationFeedback.textContent = parsed.error;
+          els.validationFeedback.classList.remove('hidden');
+        } else {
+          els.cronInput.classList.remove('border-rose-500');
+          els.cronInput.classList.add('border-slate-200', 'dark:border-slate-700');
+          els.summaryBanner.classList.add('border-indigo-600');
+          els.summaryBanner.classList.remove('border-rose-500');
+          if (explanation.warning) {
+            els.validationFeedback.className = 'rounded-xl px-4 py-3 text-sm flex items-start gap-2.5 bg-amber-50 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200 border border-amber-200 dark:border-amber-800';
+            els.validationFeedback.textContent = explanation.warning;
+            els.validationFeedback.classList.remove('hidden');
+          } else {
+            els.validationFeedback.classList.add('hidden');
+          }
+        }
+        
+        // Token pills
+        const pills = els.tokenIndicators.querySelectorAll('.token-pill');
+        pills.forEach((pill, idx) => {
+          const valEl = pill.querySelector('[data-token-val]');
+          valEl.textContent = parsed.fields[idx] || '*';
+          pill.classList.toggle('cron-field-active', state.activeField === idx);
+        });
+        
+        // Sync Visual Builder controls
+        const [fMin, fHour, fDom, fMon, fDow] = parsed.fields;
+        syncFieldControl(els.minuteSelect, els.minuteCustom, els.minuteValBadge, fMin);
+        syncFieldControl(els.hourSelect, els.hourCustom, els.hourValBadge, fHour);
+        syncFieldControl(els.domSelect, els.domCustom, els.domValBadge, fDom);
+        syncFieldControl(els.monthSelect, els.monthCustom, els.monthValBadge, fMon);
+        syncFieldControl(els.dowSelect, els.dowCustom, els.dowValBadge, fDow);
+        
+        // Highlight DOW chips
+        const dowSet = parsed.valid ? parsed.sets[4] : new Set();
+        els.dowChips.querySelectorAll('.dow-chip').forEach(btn => {
+          const d = Number(btn.dataset.dow);
+          const active = parsed.valid && fDow !== '*' && dowSet.has(d);
+          btn.classList.toggle('bg-indigo-600', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('border-indigo-600', active);
+        });
+        
+        // Next 5 run times
+        els.tzSubtitle.textContent = state.useUtc ? 'Evaluated in UTC' : 'Evaluated in Local Time';
+        els.tzLocalBtn.className = state.useUtc
+          ? 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          : 'px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm';
+        els.tzUtcBtn.className = state.useUtc
+          ? 'px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+          : 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+          
+        const runs = computeNextRuns(parsed, 5, state.useUtc);
+        if (!parsed.valid) {
+          els.nextRunsList.innerHTML = `<li class="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/60 dark:bg-rose-950/30 p-3.5 text-xs text-rose-700 dark:text-rose-300">Fix syntax errors above to preview upcoming run times.</li>`;
+        } else if (runs.length === 0) {
+          els.nextRunsList.innerHTML = `<li class="rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50/60 dark:bg-amber-950/30 p-3.5 text-xs text-amber-800 dark:text-amber-200">No matching run times found within the next 2 years.</li>`;
+        } else {
+          els.nextRunsList.innerHTML = runs.map((dt, i) => `
+            <li class="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 px-3.5 py-2.5">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-6 h-6 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-xs font-semibold flex items-center justify-center shrink-0">${i + 1}</span>
+                <span class="text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200 truncate">${formatRunDate(dt, state.useUtc)}</span>
+              </div>
+              <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">${formatRelative(dt)}</span>
+            </li>
+          `).join('');
+        }
+        
+        // Field-by-field breakdown
+        els.breakdownList.innerHTML = FIELD_META.map((meta, idx) => {
+          const token = parsed.fields[idx] || '*';
+          const desc = parsed.valid ? describeField(token, idx) : 'Invalid';
+          return `
+            <div class="py-2 flex items-center justify-between gap-3">
+              <span class="text-slate-500 dark:text-slate-400 font-medium">${meta.name}</span>
+              <span class="text-slate-800 dark:text-slate-200 text-right truncate">${desc}</span>
+            </div>
+          `;
+        }).join('');
+      }
+      
+      function syncFieldControl(selectEl, inputEl, badgeEl, val) {
+        badgeEl.textContent = val;
+        if (document.activeElement !== inputEl) {
+          inputEl.value = val;
+        }
+        const hasOption = [...selectEl.options].some(o => o.value === val);
+        if (hasOption) {
+          selectEl.value = val;
+        }
+      }
+      
+      function renderHistory() {
+        els.historyCountBadge.textContent = String(state.history.length);
+        if (state.history.length === 0) {
+          els.historyList.innerHTML = `<div class="text-center py-12 text-sm text-slate-400">No saved cron expressions yet.</div>`;
+          return;
+        }
+        
+        const sorted = [...state.history].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.ts - a.ts);
+        els.historyList.innerHTML = sorted.map(item => `
+          <div class="rounded-xl border ${item.pinned ? 'border-indigo-300 dark:border-indigo-700 bg-indigo-50/40 dark:bg-indigo-950/30' : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40'} p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" data-load-expr="${escapeAttr(item.expr)}" class="font-mono text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline text-left">
+                ${escapeHtml(item.expr)}
+              </button>
+              <div class="flex items-center gap-1">
+                <button type="button" data-pin-id="${item.id}" title="${item.pinned ? 'Unpin' : 'Pin'}" class="p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 text-xs">
+                  ${item.pinned ? '★' : '☆'}
+                </button>
+                <button type="button" data-del-id="${item.id}" title="Delete" class="p-1.5 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950 text-rose-600 dark:text-rose-400 text-xs">
+                  ✕
+                </button>
+              </div>
+            </div>
+            <p class="text-xs text-slate-600 dark:text-slate-300">${escapeHtml(item.summary || '')}</p>
+          </div>
+        `).join('');
+      }
+      
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+      function escapeAttr(str) {
+        return escapeHtml(str);
+      }
+      
+      // =========================================================================
+      // Event Listeners
+      // =========================================================================
+      function bindEvents() {
+        // Cron raw input
+        els.cronInput.addEventListener('input', () => {
+          state.expr = els.cronInput.value;
+          renderAll();
+        });
+        
+        // Token pill focus
+        els.tokenIndicators.querySelectorAll('.token-pill').forEach(pill => {
+          pill.addEventListener('click', () => {
+            const idx = Number(pill.dataset.field);
+            state.activeField = state.activeField === idx ? null : idx;
+            renderAll();
+          });
+        });
+        
+        // Selectors & custom inputs
+        const fieldBindings = [
+          [0, els.minuteSelect, els.minuteCustom],
+          [1, els.hourSelect, els.hourCustom],
+          [2, els.domSelect, els.domCustom],
+          [3, els.monthSelect, els.monthCustom],
+          [4, els.dowSelect, els.dowCustom]
+        ];
+        fieldBindings.forEach(([idx, sel, inp]) => {
+          sel.addEventListener('change', () => setField(idx, sel.value));
+          inp.addEventListener('input', () => setField(idx, inp.value));
+        });
+        
+        // Mode buttons
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const mode = btn.dataset.mode;
+            const map = {
+              every_minute: '* * * * *',
+              hourly: '0 * * * *',
+              daily: '0 9 * * *',
+              weekdays: '0 9 * * 1-5',
+              weekly: '0 9 * * 1',
+              monthly: '0 9 1 * *'
+            };
+            if (map[mode]) {
+              state.expr = map[mode];
+              els.cronInput.value = map[mode];
+              renderAll();
+              showToast(`Mode: ${btn.textContent}`);
+            }
+          });
+        });
+        
+        // Copy
+        els.copyBtn.addEventListener('click', () => {
+          const text = els.cronInput.value.trim();
+          const finish = () => {
+            els.copyBtnText.textContent = 'Copied!';
+            showToast('Copied cron expression');
+            setTimeout(() => { els.copyBtnText.textContent = 'Copy'; }, 1500);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(finish).catch(() => fallbackCopy(text, finish));
+          } else {
+            fallbackCopy(text, finish);
+          }
+        });
+        
+        // Paste with fallback modal
+        els.pasteBtn.addEventListener('click', () => {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            navigator.clipboard.readText().then(text => {
+              if (text && text.trim()) {
+                state.expr = text.trim();
+                els.cronInput.value = state.expr;
+                renderAll();
+                showToast('Pasted from clipboard');
+              } else {
+                openPasteModal('');
+              }
+            }).catch(() => openPasteModal(''));
+          } else {
+            openPasteModal('');
+          }
+        });
+        
+        els.closePasteModalBtn.addEventListener('click', closePasteModal);
+        els.cancelPasteModalBtn.addEventListener('click', closePasteModal);
+        els.applyPasteModalBtn.addEventListener('click', () => {
+          const val = els.pasteModalInput.value.trim();
+          if (val) {
+            state.expr = val;
+            els.cronInput.value = val;
+            renderAll();
+            showToast('Applied cron expression');
+          }
+          closePasteModal();
+        });
+        
+        // Save to history
+        els.saveHistoryBtn.addEventListener('click', () => {
+          const parsed = parseCron(state.expr);
+          if (!parsed.valid) {
+            showToast('Cannot save invalid cron expression');
+            return;
+          }
+          const exp = explainCron(parsed);
+          addToHistory(state.expr.trim(), exp.summary, false);
+          showToast('Saved to history');
+        });
+        
+        // Timezone toggle
+        els.tzLocalBtn.addEventListener('click', () => { state.useUtc = false; renderAll(); });
+        els.tzUtcBtn.addEventListener('click', () => { state.useUtc = true; renderAll(); });
+        
+        // Theme toggle
+        els.themeToggleBtn.addEventListener('click', () => {
+          const isDark = !document.documentElement.classList.contains('dark');
+          localStorage.setItem(STORAGE_KEYS.THEME, isDark ? 'dark' : 'light');
+          initTheme();
+        });
+        
+        // History drawer
+        els.toggleHistoryBtn.addEventListener('click', openHistoryDrawer);
+        els.closeHistoryBtn.addEventListener('click', closeHistoryDrawer);
+        els.historyDrawerBackdrop.addEventListener('click', closeHistoryDrawer);
+        
+        els.historyList.addEventListener('click', e => {
+          const loadBtn = e.target.closest('[data-load-expr]');
+          if (loadBtn) {
+            state.expr = loadBtn.dataset.loadExpr;
+            els.cronInput.value = state.expr;
+            renderAll();
+            closeHistoryDrawer();
+            showToast('Loaded from history');
+            return;
+          }
+          const pinBtn = e.target.closest('[data-pin-id]');
+          if (pinBtn) {
+            const item = state.history.find(h => h.id === pinBtn.dataset.pinId);
+            if (item) {
+              item.pinned = !item.pinned;
+              saveHistory();
+              renderHistory();
+            }
+            return;
+          }
+          const delBtn = e.target.closest('[data-del-id]');
+          if (delBtn) {
+            state.history = state.history.filter(h => h.id !== delBtn.dataset.delId);
+            saveHistory();
+            renderHistory();
+          }
+        });
+        
+        els.copyAllHistoryBtn.addEventListener('click', () => {
+          const lines = state.history.map(h => `${h.expr}  # ${h.summary}`).join('\n');
+          fallbackCopy(lines, () => showToast('Copied all history'));
+        });
+        
+        els.exportHistoryBtn.addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state.history, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'cron-history.json';
+          a.click();
+          URL.revokeObjectURL(url);
+        });
+        
+        els.importHistoryBtn.addEventListener('click', () => els.importHistoryFile.click());
+        els.importHistoryFile.addEventListener('change', () => {
+          const file = els.importHistoryFile.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const data = JSON.parse(String(reader.result));
+              if (Array.isArray(data)) {
+                state.history = data.slice(0, 50);
+                saveHistory();
+                renderHistory();
+                showToast('Imported history JSON');
+              }
+            } catch {
+              showToast('Invalid JSON file');
+            }
+          };
+          reader.readAsText(file);
+        });
+        
+        els.clearHistoryBtn.addEventListener('click', () => {
+          state.history = [];
+          saveHistory();
+          renderHistory();
+          showToast('History cleared');
+        });
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', e => {
+          if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+            e.preventDefault();
+            els.cronInput.focus();
+            els.cronInput.select();
+          } else if (e.key === 'Escape') {
+            closeHistoryDrawer();
+            closePasteModal();
+          }
+        });
+      }
+      
+      function fallbackCopy(text, cb) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          if (cb) cb();
+        } catch {
+          showToast('Copy failed');
+        }
+      }
+      
+      function openHistoryDrawer() {
+        els.historyDrawerBackdrop.classList.remove('hidden');
+        els.historyDrawer.classList.remove('translate-x-full');
+      }
+      
+      function closeHistoryDrawer() {
+        els.historyDrawer.classList.add('translate-x-full');
+        els.historyDrawerBackdrop.classList.add('hidden');
+      }
+      
+      function openPasteModal(initial) {
+        els.pasteModalInput.value = initial;
+        els.pasteModal.classList.remove('hidden');
+        els.pasteModal.classList.add('flex');
+        els.pasteModalInput.focus();
+      }
+      
+      function closePasteModal() {
+        els.pasteModal.classList.add('hidden');
+        els.pasteModal.classList.remove('flex');
+      }
+      
+      // Boot
+      initTheme();
+      initSelectors();
+      bindEvents();
+      renderAll();
+      renderHistory();
+    })();
+  </script>
+  <section class=seo>
+        Build, decode, and verify cron expressions with confidence using our two-way Cron Expression Generator & Explainer.
+        Whether you are configuring Linux crontabs, CI/CD pipelines, or cloud schedulers, a misplaced asterisk can silently
+        break jobs or trigger runaway executions every minute. Pick human-friendly schedules from dropdowns—like weekdays at 4:00 AM
+        to generate valid syntax automatically, or paste an existing expression to get an instant plain-English translation,
+        high-frequency warnings, and the next five exact run times in local time or UTC. Built with a clean light mode by default,
+        one-click copy and paste controls, and a persistent history drawer with pinning and JSON export/import, it keeps recurring
+        automation fast and error-free.
+  </section>
+</body>
+</html>
