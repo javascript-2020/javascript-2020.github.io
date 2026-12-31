@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JSON to Pydantic — Instant Python Model Generator</title>
+  
+  <meta name="description" content="Convert raw JSON into clean, copy-pasteable Python Pydantic BaseModel classes instantly, or convert Pydantic models back to sample JSON. Supports nested objects, lists, optional fields, v1/v2, and history." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Cpath d='M22 18c-4 0-6 2-6 6v4c0 2-1.5 4-4 4 2.5 0 4 2 4 4v4c0 4 2 6 6 6' fill='none' stroke='%23ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M42 18c4 0 6 2 6 6v4c0 2 1.5 4 4 4-2.5 0-4 2-4 4v4c0 4-2 6-6 6' fill='none' stroke='%23a5b4fc' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M28 32h8m-3-3l3 3-3 3' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  
+  <style>
+    /* Custom scrollbars for crisp developer-tool feel */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.7);
+    }
+    .dark ::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.65);
+    }
+    .dark ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.85);
+    }
+    
+    /* Synchronized line-number & textarea metrics */
+    .editor-metrics {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      tab-size: 2;
+    }
+    
+    /* Python Syntax Highlighting (Light Mode Default) */
+    .tok-kw { color: #7c3aed; font-weight: 500; }       /* keywords: class, from, import, None, True, False */
+    .tok-cls { color: #0284c7; font-weight: 600; }      /* class names & types */
+    .tok-fn { color: #4f46e5; }                         /* functions like Field, ConfigDict */
+    .tok-str { color: #059669; }                        /* strings & docstrings */
+    .tok-num { color: #d97706; }                        /* numbers */
+    .tok-cmt { color: #94a3b8; font-style: italic; }    /* comments */
+    .tok-op { color: #475569; }                         /* operators / punctuation */
+    .tok-prop { color: #0f172a; }                       /* field names */
+    
+    /* Python Syntax Highlighting (Dark Mode) */
+    .dark .tok-kw { color: #c084fc; font-weight: 500; }
+    .dark .tok-cls { color: #38bdf8; font-weight: 600; }
+    .dark .tok-fn { color: #818cf8; }
+    .dark .tok-str { color: #34d399; }
+    .dark .tok-num { color: #fbbf24; }
+    .dark .tok-cmt { color: #64748b; font-style: italic; }
+    .dark .tok-op { color: #94a3b8; }
+    .dark .tok-prop { color: #e2e8f0; }
+    
+    /* JSON Syntax Highlighting (Light & Dark) */
+    .tok-jkey { color: #0284c7; font-weight: 500; }
+    .tok-jstr { color: #059669; }
+    .tok-jnum { color: #d97706; }
+    .tok-jbool { color: #7c3aed; font-weight: 500; }
+    .dark .tok-jkey { color: #38bdf8; }
+    .dark .tok-jstr { color: #34d399; }
+    .dark .tok-jnum { color: #fbbf24; }
+    .dark .tok-jbool { color: #c084fc; }
+    
+    /* Smooth drawer transition */
+    #historyDrawer {
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    #historyOverlay {
+      transition: opacity 0.2s ease;
+    }
+    
+    /* Toast animation */
+    @keyframes slideUpFade {
+      0% { opacity: 0; transform: translateY(12px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter {
+      animation: slideUpFade 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+  
+    <style>
+    
+    
+  .seo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    
+    
+    </style>
+    
+</head>
+<body class="bg-[#f8fafc] text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased min-h-screen flex flex-col transition-colors duration-200 selection:bg-brand-100 selection:text-brand-700 dark:selection:bg-brand-600/30 dark:selection:text-brand-100">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-[#e2e8f0] dark:border-slate-800 px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+    <!-- Brand -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center text-white shadow-sm shadow-brand-600/20 shrink-0">
+        <svg class="w-4.5 h-4.5 w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/>
+          <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>
+        </svg>
+      </div>
+      <div class="flex flex-col leading-tight truncate">
+        <span class="font-semibold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
+          JSON <span class="text-slate-400 font-normal">→</span> Pydantic
+          <span class="hidden sm:inline-flex text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-100 dark:bg-brand-600/20 dark:text-indigo-300 dark:border-indigo-500/30">v2 & v1</span>
+        </span>
+        <span class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Instant BaseModel generator for FastAPI & AI structured outputs</span>
+      </div>
+    </div>
+    
+    <!-- Header Right Controls -->
+    <div class="flex items-center gap-2 shrink-0">
+      <!-- Bidirectional Mode Switch -->
+      <div class="hidden md:inline-flex items-center rounded-lg border border-[#e2e8f0] dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 shadow-sm">
+        <button id="modeJsonToPyBtn" type="button" data-mode="json-to-py" class="mode-btn px-2.5 py-1 rounded-md text-xs font-medium transition bg-white dark:bg-slate-700 text-brand-700 dark:text-indigo-300 shadow-sm">
+          JSON → Pydantic
+        </button>
+        <button id="modePyToJsonBtn" type="button" data-mode="py-to-json" class="mode-btn px-2.5 py-1 rounded-md text-xs font-medium transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">
+          Pydantic → JSON
+        </button>
+      </div>
+      
+      <!-- Save Snapshot Button -->
+      <button id="saveSnapshotBtn" title="Save current conversion to history" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-[#e2e8f0] dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition shadow-sm">
+        <svg class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+          <polyline points="17 21 17 13 7 13 7 21"/>
+          <polyline points="7 3 7 8 15 8"/>
+        </svg>
+        <span class="hidden sm:inline">Save Snapshot</span>
+      </button>
+      
+      <!-- History Drawer Toggle -->
+      <button id="historyToggleBtn" class="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-[#e2e8f0] dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition shadow-sm">
+        <svg class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+          <path d="M3 3v5h5"/>
+          <path d="M12 7v5l4 2"/>
+        </svg>
+        <span>History</span>
+        <span id="historyBadge" class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-semibold rounded-full bg-brand-600 text-white">0</span>
+      </button>
+      
+      <!-- Theme Toggle (Light Mode Default) -->
+      <button id="themeToggleBtn" title="Toggle light/dark mode" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-800 border border-[#e2e8f0] dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition shadow-sm">
+        <!-- Sun Icon (shown in dark mode) -->
+        <svg id="sunIcon" class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>
+          <path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+        </svg>
+        <!-- Moon Icon (shown in light mode) -->
+        <svg id="moonIcon" class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+  
+  <!-- Configuration Toolbar ("mod cons") -->
+  <section class="bg-white dark:bg-slate-900 border-b border-[#e2e8f0] dark:border-slate-800 px-4 sm:px-6 py-2.5">
+    <div class="max-w-[1920px] mx-auto flex flex-wrap items-center gap-x-4 gap-y-2.5 text-xs">
+    
+      <!-- Mobile Mode Switch -->
+      <div class="flex md:hidden items-center w-full pb-1">
+        <div class="inline-flex w-full rounded-lg border border-[#e2e8f0] dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5">
+          <button type="button" data-mode="json-to-py" class="mode-btn flex-1 px-2.5 py-1 rounded-md text-xs font-medium transition bg-white dark:bg-slate-700 text-brand-700 dark:text-indigo-300 shadow-sm">
+            JSON → Pydantic
+          </button>
+          <button type="button" data-mode="py-to-json" class="mode-btn flex-1 px-2.5 py-1 rounded-md text-xs font-medium transition text-slate-600 dark:text-slate-400">
+            Pydantic → JSON
+          </button>
+        </div>
+      </div>
+      
+      <!-- Root Model Name -->
+      <div class="flex items-center gap-1.5">
+        <label for="rootNameInput" class="font-medium text-slate-600 dark:text-slate-400">Root:</label>
+        <input id="rootNameInput" type="text" value="Payload" spellcheck="false"
+          class="w-28 sm:w-32 px-2 py-1 rounded-md font-mono text-xs bg-slate-50 dark:bg-slate-800 border border-[#e2e8f0] dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+      </div>
+      
+      <!-- Pydantic Version Segmented Control -->
+      <div class="flex items-center gap-1.5">
+        <span class="font-medium text-slate-600 dark:text-slate-400">Pydantic:</span>
+        <div class="inline-flex rounded-md border border-[#e2e8f0] dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5">
+          <button type="button" data-pydantic="v2" class="pydantic-btn px-2 py-0.5 rounded text-[11px] font-medium transition bg-white dark:bg-slate-700 text-brand-700 dark:text-indigo-300 shadow-sm">v2</button>
+          <button type="button" data-pydantic="v1" class="pydantic-btn px-2 py-0.5 rounded text-[11px] font-medium transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">v1</button>
+        </div>
+      </div>
+      
+      <!-- Union Syntax Segmented Control -->
+      <div class="flex items-center gap-1.5">
+        <span class="font-medium text-slate-600 dark:text-slate-400">Typing:</span>
+        <div class="inline-flex rounded-md border border-[#e2e8f0] dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5">
+          <button type="button" data-syntax="modern" class="syntax-btn px-2 py-0.5 rounded text-[11px] font-medium font-mono transition bg-white dark:bg-slate-700 text-brand-700 dark:text-indigo-300 shadow-sm">3.10+ (|)</button>
+          <button type="button" data-syntax="legacy" class="syntax-btn px-2 py-0.5 rounded text-[11px] font-medium font-mono transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200">Optional[]</button>
+        </div>
+      </div>
+      
+      <!-- Extra Fields Policy -->
+      <div class="flex items-center gap-1.5">
+        <label for="extraPolicySelect" class="font-medium text-slate-600 dark:text-slate-400">extra:</label>
+        <select id="extraPolicySelect"
+          class="px-2 py-1 rounded-md text-xs bg-slate-50 dark:bg-slate-800 border border-[#e2e8f0] dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+          <option value="none">Default</option>
+          <option value="ignore">"ignore"</option>
+          <option value="forbid">"forbid"</option>
+        </select>
+      </div>
+      
+      <div class="h-4 w-px bg-slate-200 dark:bg-slate-700 hidden md:block"></div>
+      
+      <!-- Toggle Checkboxes -->
+      <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+        <input id="optSnakeCase" type="checkbox" checked class="w-3.5 h-3.5 rounded text-brand-600 border-slate-300 focus:ring-brand-500 accent-brand-600" />
+        <span class="font-mono text-[11px]">snake_case</span>
+      </label>
+      
+      <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+        <input id="optAllOptional" type="checkbox" class="w-3.5 h-3.5 rounded text-brand-600 border-slate-300 focus:ring-brand-500 accent-brand-600" />
+        <span>All Optional</span>
+      </label>
+      
+      <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white" title="Detect ISO datetime, UUID, and email strings">
+        <input id="optSmartTypes" type="checkbox" class="w-3.5 h-3.5 rounded text-brand-600 border-slate-300 focus:ring-brand-500 accent-brand-600" />
+        <span>Smart formats</span>
+      </label>
+      
+      <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+        <input id="optDescriptions" type="checkbox" class="w-3.5 h-3.5 rounded text-brand-600 border-slate-300 focus:ring-brand-500 accent-brand-600" />
+        <span>Docstrings</span>
+      </label>
+      
+      <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
+        <input id="optFutureAnnotations" type="checkbox" class="w-3.5 h-3.5 rounded text-brand-600 border-slate-300 focus:ring-brand-500 accent-brand-600" />
+        <span class="font-mono text-[11px]">__future__</span>
+      </label>
+      
+    </div>
+  </section>
+  
+  <!-- Main Split-Pane Workspace -->
+  <main class="flex-1 max-w-[1920px] w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-4 min-h-0">
+  
+    <!-- LEFT PANE: Raw JSON Input -->
+    <section class="flex flex-col bg-white dark:bg-slate-900 border border-[#e2e8f0] dark:border-slate-800 rounded-xl shadow-sm overflow-hidden min-h-[420px] lg:min-h-[calc(100vh-165px)]">
+      <!-- Pane Header -->
+      <div class="px-3.5 py-2.5 border-b border-[#e2e8f0] dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
+            <span id="jsonStatusDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="leftPaneTitle">JSON Input</span>
+          </span>
+          <span id="jsonMetaBadge" class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Valid</span>
+        </div>
+        
+        <!-- Left Pane Controls -->
+        <div class="flex items-center flex-wrap gap-1.5">
+          <!-- Samples Dropdown -->
+          <div class="relative">
+            <select id="samplesSelect" aria-label="Load sample payload"
+              class="pl-2 pr-6 py-1 rounded-md text-[11px] font-medium bg-white dark:bg-slate-800 border border-[#e2e8f0] dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600 focus:outline-none focus:ring-2 focus:ring-brand-500/30 cursor-pointer">
+              <option value="">Samples…</option>
+              <option value="ai_output">JSON: AI Output</option>
+              <option value="fastapi_user">JSON: FastAPI User</option>
+              <option value="ecommerce">JSON: E-Commerce</option>
+              <option value="api_error">JSON: API Error</option>
+              <option value="pydantic_sample">Pydantic: User &amp; Orders</option>
+            </select>
+          </div>
+          <button id="leftPasteBtn" type="button" title="Paste into left editor" class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-white dark:bg-slate-800 border border-[#e2e8f0] dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+            <span>Paste</span>
+          </button>
+          <button id="leftCopyBtn" type="button" title="Copy left editor" class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-white dark:bg-slate-800 border border-[#e2e8f0] dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+            <span id="leftCopyBtnText">Copy</span>
+          </button>
+          <button id="formatBtn" type="button" class="px-2 py-1 rounded-md text-[11px] font-medium bg-white dark:bg-slate-800 border border-[#e2e8f0] dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition">Format</button>
+          <button id="minifyBtn" type="button" class="px-2 py-1 rounded-md text-[11px] font-medium bg-white dark:bg-slate-800 border border-[#e2e8f0] dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition">Minify</button>
+          <button id="clearBtn" type="button" class="px-2 py-1 rounded-md text-[11px] font-medium bg-white dark:bg-slate-800 border border-[#e2e8f0] dark:border-slate-700 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">Clear</button>
+        </div>
+      </div>
+      
+      <!-- Auto-detect Pydantic hint banner -->
+      <div id="detectBanner" class="hidden px-3.5 py-2 bg-brand-50 dark:bg-indigo-950/50 border-b border-brand-100 dark:border-indigo-900/70 text-brand-700 dark:text-indigo-200 text-xs flex items-center justify-between gap-2">
+        <span>Detected Python Pydantic model code.</span>
+        <button id="quickConvertToJsonBtn" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-brand-600 hover:bg-brand-700 text-white transition shrink-0">Convert to JSON →</button>
+      </div>
+      
+      <!-- Inline Error Banner (hidden when valid) -->
+      <div id="errorBanner" class="hidden px-3.5 py-2 bg-rose-50 dark:bg-rose-950/50 border-b border-rose-200 dark:border-rose-900/70 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2">
+        <svg class="w-4 h-4 shrink-0 mt-0.5 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <span id="errorText" class="font-mono break-all leading-snug"></span>
+      </div>
+      
+      <!-- Editor Area with Line Numbers -->
+      <div class="relative flex-1 flex overflow-hidden bg-white dark:bg-slate-900">
+        <div id="jsonLineNumbers" aria-hidden="true"
+          class="editor-metrics whitespace-pre select-none py-3.5 pl-3 pr-2.5 text-right text-slate-400 dark:text-slate-600 bg-slate-50/50 dark:bg-slate-950/30 border-r border-slate-100 dark:border-slate-800/80 overflow-hidden shrink-0 min-w-[2.75rem]">1</div>
+        <textarea id="jsonInput" spellcheck="false" autocomplete="off" autocapitalize="off"
+          placeholder="Paste your raw JSON payload here..."
+          class="editor-metrics flex-1 w-full h-full p-3.5 bg-transparent text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-600 resize-none focus:outline-none overflow-auto whitespace-pre"></textarea>
+      </div>
+    </section>
+    
+    <!-- RIGHT PANE: Generated Pydantic Models -->
+    <section class="flex flex-col bg-white dark:bg-slate-900 border border-[#e2e8f0] dark:border-slate-800 rounded-xl shadow-sm overflow-hidden min-h-[420px] lg:min-h-[calc(100vh-165px)]">
+      <!-- Pane Header -->
+      <div class="px-3.5 py-2.5 border-b border-[#e2e8f0] dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
+            <svg class="w-3.5 h-3.5 text-brand-600 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
+            </svg>
+            <span id="rightPaneTitle">Pydantic Models</span>
+          </span>
+          <span id="outputStats" class="text-[11px] font-mono text-slate-500 dark:text-slate-400">0 classes · 0 fields</span>
+        </div>
+        
+        <div class="flex items-center flex-wrap gap-1.5">
+          <button id="rightPasteBtn" type="button" title="Paste into editor and switch direction" class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-white dark:bg-slate-800 border border-[#e2e8f0] dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+            <span>Paste</span>
+          </button>
+          <button id="downloadBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-white dark:bg-slate-800 border border-[#e2e8f0] dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span id="downloadBtnText">Download .py</span>
+          </button>
+          <button id="copyBtn" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-brand-600 hover:bg-brand-700 text-white shadow-sm shadow-brand-600/20 transition">
+            <svg id="copyIcon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+            </svg>
+            <span id="copyBtnText">Copy Python</span>
+          </button>
+        </div>
+      </div>
+      
+      <!-- Highlighted Code Output with Line Numbers -->
+      <div class="relative flex-1 flex overflow-auto bg-[#fafbfc] dark:bg-slate-950/60">
+        <div id="pyLineNumbers" aria-hidden="true"
+          class="editor-metrics whitespace-pre select-none py-3.5 pl-3 pr-2.5 text-right text-slate-400 dark:text-slate-600 bg-slate-50/80 dark:bg-slate-950/40 border-r border-slate-100 dark:border-slate-800/80 shrink-0 min-w-[2.75rem]">1</div>
+        <pre id="pythonOutput" class="editor-metrics flex-1 p-3.5 m-0 whitespace-pre overflow-visible text-slate-800 dark:text-slate-200"></pre>
+      </div>
+    </section>
+    
+  </main>
+  
+  <!-- History Slide-Over Drawer Overlay -->
+  <div id="historyOverlay" class="fixed inset-0 z-40 bg-slate-900/30 dark:bg-black/50 backdrop-blur-[1px] opacity-0 pointer-events-none"></div>
+  
+  <!-- History Slide-Over Drawer -->
+  <aside id="historyDrawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-md bg-white dark:bg-slate-900 border-l border-[#e2e8f0] dark:border-slate-800 shadow-2xl transform translate-x-full flex flex-col">
+    <div class="px-4 py-3.5 border-b border-[#e2e8f0] dark:border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-brand-600 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>
+        </svg>
+        <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Conversion History</h2>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="clearHistoryBtn" type="button" class="text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:underline px-1.5 py-0.5 rounded">Clear all</button>
+        <button id="closeHistoryBtn" type="button" class="p-1 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+    
+    <div class="px-4 py-2 bg-slate-50 dark:bg-slate-800/50 border-b border-[#e2e8f0] dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+      <span>Saved locally in your browser</span>
+      <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+        <input id="optAutoSave" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-brand-600" />
+        <span>Auto-save</span>
+      </label>
+    </div>
+    
+    <div id="historyList" class="flex-1 overflow-y-auto p-3 space-y-2.5">
+      <!-- History items rendered dynamically -->
+    </div>
+  </aside>
+  
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  
+  <script>
+    (function () {
+      'use strict';
+      
+      // ============================================================
+      // 1. Sample JSON Presets
+      // ============================================================
+      const SAMPLES = {
+        ai_output: {
+          rootName: 'AnalysisResult',
+          json: {
+            request_id: "550e8400-e29b-41d4-a716-446655440000",
+            model: "claude-sonnet-4-5",
+            created_at: "2026-12-31T12:45:00Z",
+            sentiment: "positive",
+            confidence_score: 0.94,
+            summary: "The customer praised the quick onboarding and clear API documentation, while suggesting dark mode support.",
+            action_items: [
+              {
+                title: "Add dark mode toggle",
+                priority: "high",
+                estimated_hours: 4,
+                assignee_email: "dev@example.com",
+                tags: ["ui", "accessibility"]
+              },
+              {
+                title: "Publish Python SDK quickstart",
+                priority: "medium",
+                estimated_hours: 2,
+                notes: "Include FastAPI example"
+              }
+            ],
+            metadata: {
+              tokens_used: 482,
+              cached: false,
+              warnings: []
+            }
+          }
+        },
+        fastapi_user: {
+          rootName: 'UserProfile',
+          json: {
+            id: 1042,
+            username: "ada_lovelace",
+            email: "ada@analytical.engine",
+            is_active: true,
+            balance: 249.95,
+            created_at: "2025-04-12T09:15:30Z",
+            last_login: null,
+            roles: ["admin", "developer"],
+            recent_orders: [
+              {
+                order_id: "ORD-9001",
+                total: 79.5,
+                items_count: 2,
+                shipped: true
+              },
+              {
+                order_id: "ORD-9002",
+                total: 120.0,
+                items_count: 1,
+                shipped: false,
+                coupon_code: "WELCOME10"
+              }
+            ]
+          }
+        },
+        ecommerce: {
+          rootName: 'OrderPayload',
+          json: {
+            orderId: "ord_8f92k1",
+            customerEmail: "buyer@shop.example.com",
+            currency: "GBP",
+            totalAmount: 184.49,
+            isPaid: true,
+            shippingAddress: {
+              fullName: "Sam Taylor",
+              line1: "42 Deansgate",
+              line2: null,
+              city: "Manchester",
+              postalCode: "M3 2EG",
+              country: "GB"
+            },
+            lineItems: [
+              { sku: "KB-MECH-01", name: "Mechanical Keyboard", qty: 1, unitPrice: 129.99 },
+              { sku: "MC-PAD-XL", name: "Desk Mat XL", qty: 1, unitPrice: 24.5, discount: 5.0 },
+              { sku: "CB-USB-C", name: "Coiled USB-C Cable", qty: 1, unitPrice: 30.0 }
+            ],
+            mixedMeta: ["express", 48, true]
+          }
+        },
+        api_error: {
+          rootName: 'ApiErrorResponse',
+          json: {
+            status: 422,
+            error: "ValidationError",
+            message: "One or more fields failed validation.",
+            trace_id: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+            timestamp: "2026-12-31T12:49:10Z",
+            class: "client_error",
+            details: [
+              {
+                loc: ["body", "email"],
+                msg: "value is not a valid email address",
+                type: "value_error.email"
+              }
+            ]
+          }
+        },
+        pydantic_sample: {
+          mode: 'py-to-json',
+          rootName: 'UserProfile',
+          code: `from datetime import datetime
+from typing import Literal, Optional
+from uuid import UUID
+from pydantic import BaseModel, EmailStr, Field
+
+
+class OrderItem(BaseModel):
+    sku: str = "KB-MECH-01"
+    name: str
+    qty: int = Field(default=1, ge=1)
+    unit_price: float = 49.99
+    
+    
+class UserProfile(BaseModel):
+    id: UUID
+    username: str = "ada_lovelace"
+    email: EmailStr
+    role: Literal["admin", "developer", "viewer"] = "developer"
+    is_active: bool = True
+    created_at: datetime
+    bio: Optional[str] = None
+    tags: list[str]
+    orders: list[OrderItem]`
+        }
+      };
+      
+      const PYTHON_KEYWORDS = new Set([
+        'False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break',
+        'class', 'continue', 'def', 'del', 'elif', 'else', 'except', 'finally',
+        'for', 'from', 'global', 'if', 'import', 'in', 'is', 'lambda', 'nonlocal',
+        'not', 'or', 'pass', 'raise', 'return', 'try', 'while', 'with', 'yield'
+      ]);
+      
+      // ============================================================
+      // 2. State & DOM References
+      // ============================================================
+      const HISTORY_KEY = 'json_to_pydantic_history_v1';
+      const THEME_KEY = 'json_to_pydantic_theme_v1';
+      
+      const state = {
+        mode: 'json-to-py',          // 'json-to-py' | 'py-to-json'
+        pydanticVersion: 'v2',     // 'v2' | 'v1'
+        typingSyntax: 'modern',      // 'modern' (3.10+) | 'legacy' (Optional/List)
+        extraPolicy: 'none',         // 'none' | 'ignore' | 'forbid'
+        snakeCase: true,
+        allOptional: false,
+        smartTypes: false,
+        descriptions: false,
+        futureAnnotations: false,
+        autoSave: true,
+        rootName: 'Payload',
+        lastGeneratedCode: '',
+        history: []
+      };
+      
+      const el = {
+        html: document.documentElement,
+        rootNameInput: document.getElementById('rootNameInput'),
+        extraPolicySelect: document.getElementById('extraPolicySelect'),
+        optSnakeCase: document.getElementById('optSnakeCase'),
+        optAllOptional: document.getElementById('optAllOptional'),
+        optSmartTypes: document.getElementById('optSmartTypes'),
+        optDescriptions: document.getElementById('optDescriptions'),
+        optFutureAnnotations: document.getElementById('optFutureAnnotations'),
+        optAutoSave: document.getElementById('optAutoSave'),
+        jsonInput: document.getElementById('jsonInput'),
+        jsonLineNumbers: document.getElementById('jsonLineNumbers'),
+        jsonStatusDot: document.getElementById('jsonStatusDot'),
+        jsonMetaBadge: document.getElementById('jsonMetaBadge'),
+        errorBanner: document.getElementById('errorBanner'),
+        errorText: document.getElementById('errorText'),
+        detectBanner: document.getElementById('detectBanner'),
+        quickConvertToJsonBtn: document.getElementById('quickConvertToJsonBtn'),
+        leftPaneTitle: document.getElementById('leftPaneTitle'),
+        rightPaneTitle: document.getElementById('rightPaneTitle'),
+        leftPasteBtn: document.getElementById('leftPasteBtn'),
+        leftCopyBtn: document.getElementById('leftCopyBtn'),
+        leftCopyBtnText: document.getElementById('leftCopyBtnText'),
+        rightPasteBtn: document.getElementById('rightPasteBtn'),
+        downloadBtnText: document.getElementById('downloadBtnText'),
+        pythonOutput: document.getElementById('pythonOutput'),
+        pyLineNumbers: document.getElementById('pyLineNumbers'),
+        outputStats: document.getElementById('outputStats'),
+        samplesSelect: document.getElementById('samplesSelect'),
+        formatBtn: document.getElementById('formatBtn'),
+        minifyBtn: document.getElementById('minifyBtn'),
+        clearBtn: document.getElementById('clearBtn'),
+        copyBtn: document.getElementById('copyBtn'),
+        copyBtnText: document.getElementById('copyBtnText'),
+        downloadBtn: document.getElementById('downloadBtn'),
+        themeToggleBtn: document.getElementById('themeToggleBtn'),
+        saveSnapshotBtn: document.getElementById('saveSnapshotBtn'),
+        historyToggleBtn: document.getElementById('historyToggleBtn'),
+        historyBadge: document.getElementById('historyBadge'),
+        historyDrawer: document.getElementById('historyDrawer'),
+        historyOverlay: document.getElementById('historyOverlay'),
+        closeHistoryBtn: document.getElementById('closeHistoryBtn'),
+        clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+        historyList: document.getElementById('historyList'),
+        toastContainer: document.getElementById('toastContainer')
+      };
+      
+      // ============================================================
+      // 3. Utility Helpers
+      // ============================================================
+      function showToast(message, type = 'success') {
+        const toast = document.createElement('div');
+        const colors = type === 'error'
+          ? 'bg-rose-600 text-white'
+          : type === 'info'
+          ? 'bg-slate-800 dark:bg-slate-700 text-white'
+          : 'bg-emerald-600 text-white';
+          
+        toast.className = `toast-enter pointer-events-auto flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium shadow-lg ${colors}`;
+        toast.textContent = message;
+        el.toastContainer.appendChild(toast);
+        
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(6px)';
+          toast.style.transition = 'all 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 2200);
+      }
+      
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+      
+      function toPascalCase(str) {
+        const cleaned = String(str || 'Model')
+          .replace(/[^a-zA-Z0-9]+/g, ' ')
+          .trim();
+        if (!cleaned) return 'Model';
+        let pascal = cleaned
+          .split(/\s+/)
+          .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+          .join('');
+        if (/^[0-9]/.test(pascal)) pascal = 'Model' + pascal;
+        return pascal;
+      }
+      
+      function toSnakeCase(str) {
+        return String(str)
+          .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+          .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
+          .replace(/[^a-zA-Z0-9_]+/g, '_')
+          .replace(/_+/g, '_')
+          .replace(/^_+|_+$/g, '')
+          .toLowerCase();
+      }
+      
+      function singularize(name) {
+        if (name.length > 3 && name.endsWith('ies')) return name.slice(0, -3) + 'y';
+        if (name.length > 3 && name.endsWith('ses')) return name.slice(0, -2);
+        if (name.length > 2 && name.endsWith('s') && !name.endsWith('ss')) return name.slice(0, -1);
+        return name + 'Item';
+      }
+      
+      function sanitizeFieldName(rawKey, useSnake) {
+        let name = useSnake ? toSnakeCase(rawKey) : rawKey.replace(/[^a-zA-Z0-9_]/g, '_');
+        if (!name) name = 'field';
+        if (/^[0-9]/.test(name)) name = 'field_' + name;
+        if (PYTHON_KEYWORDS.has(name)) name = name + '_';
+        return name;
+      }
+      
+      function detectStringFormat(val) {
+        if (!state.smartTypes || typeof val !== 'string') return 'str';
+        // UUID v1-v5
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val)) {
+          return 'UUID';
+        }
+        // ISO 8601 datetime
+        if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/.test(val)) {
+          return 'datetime';
+        }
+        // Email
+        if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val)) {
+          return 'EmailStr';
+        }
+        return 'str';
+      }
+      
+      // ============================================================
+      // 4. JSON -> Pydantic Conversion Engine
+      // ============================================================
+      function convertJsonToPydantic(data, options) {
+        const imports = {
+          future: options.futureAnnotations,
+          typing: new Set(),
+          datetime: false,
+          uuid: false,
+          pydantic: new Set(['BaseModel']),
+        };
+        
+        const models = [];       // Dependency order (children before parent)
+        const modelNames = new Set();
+        const modelSignatures = new Map(); // Deduplicate identical structures
+        let totalFields = 0;
+        
+        function uniqueClassName(base) {
+          const pascal = toPascalCase(base);
+          if (!modelNames.has(pascal)) {
+            modelNames.add(pascal);
+            return pascal;
+          }
+          let i = 2;
+          while (modelNames.has(pascal + i)) i++;
+          modelNames.add(pascal + i);
+          return pascal + i;
+        }
+        
+        function formatUnion(types) {
+          const unique = [...new Set(types)];
+          if (unique.length === 0) {
+            imports.typing.add('Any');
+            return 'Any';
+          }
+          if (unique.length === 1) return unique[0];
+          
+          const hasNone = unique.includes('None');
+          const nonNone = unique.filter(t => t !== 'None');
+          
+          if (options.typingSyntax === 'modern') {
+            return hasNone ? [...nonNone, 'None'].join(' | ') : nonNone.join(' | ');
+          } else {
+            if (nonNone.length === 1 && hasNone) {
+              imports.typing.add('Optional');
+              return `Optional[${nonNone[0]}]`;
+            }
+            imports.typing.add('Union');
+            const joined = nonNone.join(', ');
+            if (hasNone) {
+              imports.typing.add('Optional');
+              return `Optional[${nonNone.length > 1 ? `Union[${joined}]` : joined}]`;
+            }
+            return `Union[${joined}]`;
+          }
+        }
+        
+        function formatList(innerType) {
+          if (options.typingSyntax === 'modern') {
+            return `list[${innerType}]`;
+          } else {
+            imports.typing.add('List');
+            return `List[${innerType}]`;
+          }
+        }
+        
+        function mergeObjects(objects) {
+          const merged = {};
+          const keyPresence = {};
+          const total = objects.length;
+          
+          for (const obj of objects) {
+            for (const [k, v] of Object.entries(obj)) {
+              if (!keyPresence[k]) keyPresence[k] = 0;
+              keyPresence[k]++;
+              if (!(k in merged)) {
+                merged[k] = [];
+              }
+              merged[k].push(v);
+            }
+          }
+          return { merged, keyPresence, total };
+        }
+        
+        function inferType(value, suggestedName) {
+          if (value === null || value === undefined) {
+            return 'None';
+          }
+          if (typeof value === 'boolean') return 'bool';
+          if (typeof value === 'number') {
+            return Number.isInteger(value) ? 'int' : 'float';
+          }
+          if (typeof value === 'string') {
+            const fmt = detectStringFormat(value);
+            if (fmt === 'datetime') imports.datetime = true;
+            if (fmt === 'UUID') imports.uuid = true;
+            if (fmt === 'EmailStr') imports.pydantic.add('EmailStr');
+            return fmt;
+          }
+          if (Array.isArray(value)) {
+            if (value.length === 0) {
+              imports.typing.add('Any');
+              return formatList('Any');
+            }
+            const itemName = singularize(toPascalCase(suggestedName));
+            const allObjects = value.every(v => v !== null && typeof v === 'object' && !Array.isArray(v));
+            
+            if (allObjects) {
+              const clsName = buildModelFromObjectList(value, itemName);
+              return formatList(clsName);
+            }
+            
+            const itemTypes = value.map(v => inferType(v, itemName));
+            return formatList(formatUnion(itemTypes));
+          }
+          if (typeof value === 'object') {
+            return buildModelFromObject(value, toPascalCase(suggestedName));
+          }
+          imports.typing.add('Any');
+          return 'Any';
+        }
+        
+        function buildModelFromObjectList(objects, suggestedName) {
+          const { merged, keyPresence, total } = mergeObjects(objects);
+          const fields = [];
+          const sigParts = [];
+          
+          for (const [key, values] of Object.entries(merged)) {
+            const isOptionalFromArray = keyPresence[key] < total;
+            const inferredTypes = values.map(v => inferType(v, key));
+            if (isOptionalFromArray && !inferredTypes.includes('None')) {
+              inferredTypes.push('None');
+            }
+            const typeStr = formatUnion(inferredTypes);
+            const isNullable = inferredTypes.includes('None');
+            fields.push({ key, typeStr, isNullable });
+            sigParts.push(`${key}:${typeStr}`);
+          }
+          
+          return registerModel(suggestedName, fields, sigParts.join('|'));
+        }
+        
+        function buildModelFromObject(obj, suggestedName) {
+          const fields = [];
+          const sigParts = [];
+          
+          for (const [key, value] of Object.entries(obj)) {
+            const typeStr = inferType(value, key);
+            const isNullable = value === null || typeStr === 'None';
+            fields.push({ key, typeStr, isNullable });
+            sigParts.push(`${key}:${typeStr}`);
+          }
+          
+          return registerModel(suggestedName, fields, sigParts.join('|'));
+        }
+        
+        function registerModel(suggestedName, fields, signature) {
+          // Deduplicate identical schemas
+          if (signature && modelSignatures.has(signature)) {
+            return modelSignatures.get(signature);
+          }
+          
+          const className = uniqueClassName(suggestedName);
+          if (signature) modelSignatures.set(signature, className);
+          
+          const lines = [`class ${className}(BaseModel):`];
+          if (options.descriptions) {
+            lines.push(`    """Model representing ${className}."""`);
+          }
+          
+          if (options.extraPolicy !== 'none') {
+            if (options.pydanticVersion === 'v2') {
+              imports.pydantic.add('ConfigDict');
+              lines.push(`    model_config = ConfigDict(extra="${options.extraPolicy}")`);
+            } else {
+              lines.push(`    class Config:`);
+              lines.push(`        extra = "${options.extraPolicy}"`);
+            }
+            lines.push('');
+          }
+          
+          if (fields.length === 0) {
+            lines.push('    pass');
+          } else {
+            for (const f of fields) {
+              totalFields++;
+              const pyName = sanitizeFieldName(f.key, options.snakeCase);
+              const needsAlias = pyName !== f.key;
+              
+              let finalType = f.typeStr;
+              if (options.allOptional) {
+                if (finalType === 'None') {
+                  imports.typing.add('Any');
+                  finalType = formatUnion(['Any', 'None']);
+                } else if (!finalType.includes('None') && !finalType.startsWith('Optional[')) {
+                  finalType = formatUnion([finalType, 'None']);
+                }
+              }
+              
+              const isDefaultNone = options.allOptional || f.isNullable || finalType === 'None' || finalType.startsWith('Optional[') || finalType.includes(' | None');
+              const fieldArgs = [];
+              
+              if (isDefaultNone) {
+                fieldArgs.push('default=None');
+              } else if (needsAlias) {
+                fieldArgs.push('...');
+              }
+              if (needsAlias) {
+                fieldArgs.push(`alias="${f.key}"`);
+              }
+              
+              if (fieldArgs.length > 0 && (needsAlias || options.descriptions)) {
+                imports.pydantic.add('Field');
+                lines.push(`    ${pyName}: ${finalType} = Field(${fieldArgs.join(', ')})`);
+              } else if (isDefaultNone) {
+                lines.push(`    ${pyName}: ${finalType} = None`);
+              } else {
+                lines.push(`    ${pyName}: ${finalType}`);
+              }
+            }
+          }
+          
+          models.push(lines.join('\n'));
+          return className;
+        }
+        
+        // Handle root JSON being either an object, an array, or a primitive
+        const rootName = toPascalCase(options.rootName || 'Payload');
+        if (Array.isArray(data)) {
+          if (data.length > 0 && data.every(v => v && typeof v === 'object' && !Array.isArray(v))) {
+            buildModelFromObjectList(data, singularize(rootName));
+          } else {
+            const inner = inferType(data, rootName);
+            const cls = uniqueClassName(rootName);
+            models.push(`class ${cls}(BaseModel):\n    items: ${inner}`);
+            totalFields++;
+          }
+        } else if (data !== null && typeof data === 'object') {
+          buildModelFromObject(data, rootName);
+        } else {
+          const t = inferType(data, rootName);
+          const cls = uniqueClassName(rootName);
+          models.push(`class ${cls}(BaseModel):\n    value: ${t}`);
+          totalFields++;
+        }
+        
+        // Assemble clean minimal imports
+        const importLines = [];
+        if (imports.future) importLines.push('from __future__ import annotations');
+        if (imports.datetime) importLines.push('from datetime import datetime');
+        if (imports.typing.size > 0) {
+          importLines.push(`from typing import ${[...imports.typing].sort().join(', ')}`);
+        }
+        if (imports.uuid) importLines.push('from uuid import UUID');
+        if (imports.pydantic.size > 0) {
+          importLines.push(`from pydantic import ${[...imports.pydantic].sort().join(', ')}`);
+        }
+        
+        const code = `${importLines.join('\n')}\n\n\n${models.join('\n\n\n')}\n`;
+        return { code, classCount: models.length, fieldCount: totalFields };
+      }
+      
+      // ============================================================
+      // 5. Lightweight Python Syntax Highlighter
+      // ============================================================
+      function highlightPython(code) {
+        const escaped = escapeHtml(code);
+        const tokenRegex = /("""[\s\S]*?"""|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#[^\n]*|\b(?:from|import|class|pass|True|False|None)\b|\b(?:BaseModel|Field|ConfigDict|Optional|List|Union|Any|UUID|EmailStr|datetime|str|int|float|bool|list|dict)\b|\b\d+(?:\.\d+)?\b)/g;
+        
+        return escaped.replace(tokenRegex, (match) => {
+          if (match.startsWith('#')) return `<span class="tok-cmt">${match}</span>`;
+          if (match.startsWith('"""') || match.startsWith('"') || match.startsWith("'")) {
+            return `<span class="tok-str">${match}</span>`;
+          }
+          if (/^(from|import|class|pass|True|False|None)$/.test(match)) {
+            return `<span class="tok-kw">${match}</span>`;
+          }
+          if (/^(Field|ConfigDict)$/.test(match)) {
+            return `<span class="tok-fn">${match}</span>`;
+          }
+          if (/^(BaseModel|Optional|List|Union|Any|UUID|EmailStr|datetime|str|int|float|bool|list|dict)$/.test(match)) {
+            return `<span class="tok-cls">${match}</span>`;
+          }
+          if (/^\d/.test(match)) {
+            return `<span class="tok-num">${match}</span>`;
+          }
+          return match;
+        });
+      }
+      
+      function updateLineNumbers(text, container) {
+        const lines = (text || '').split('\n').length || 1;
+        let out = '';
+        for (let i = 1; i <= lines; i++) {
+          out += i + (i < lines ? '\n' : '');
+        }
+        container.textContent = out;
+      }
+      
+      function highlightJson(jsonStr) {
+        const escaped = escapeHtml(jsonStr);
+        return escaped.replace(
+          /("(?:\\.|[^"\\])*"\s*:)|("(?:\\.|[^"\\])*")|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g,
+          (match, key, str, bool, num) => {
+            if (key) return `<span class="tok-jkey">${key}</span>`;
+            if (str) return `<span class="tok-jstr">${str}</span>`;
+            if (bool) return `<span class="tok-jbool">${bool}</span>`;
+            if (num) return `<span class="tok-jnum">${num}</span>`;
+            return match;
+          }
+        );
+      }
+      
+      function isLikelyPydantic(text) {
+        return /\bclass\s+[A-Za-z_][A-Za-z0-9_]*\s*\([^)]*BaseModel[^)]*\)\s*:/.test(text);
+      }
+      
+      // ============================================================
+      // 5b. Pydantic -> Sample JSON Converter
+      // ============================================================
+      function convertPydanticToJson(pyCode) {
+        const classRegex = /^class\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)\s*:/gm;
+        const classes = new Map();
+        const matches = [...pyCode.matchAll(classRegex)];
+        
+        if (matches.length === 0) {
+          throw new Error('No Pydantic class definitions found. Expected: class MyModel(BaseModel):');
+        }
+        
+        for (let i = 0; i < matches.length; i++) {
+          const name = matches[i][1];
+          const start = matches[i].index + matches[i][0].length;
+          const end = i + 1 < matches.length ? matches[i + 1].index : pyCode.length;
+          const body = pyCode.slice(start, end);
+          const fields = [];
+          
+          for (const rawLine of body.split('\n')) {
+            const line = rawLine.trim();
+            if (!line || line.startsWith('#') || line.startsWith('"""') || line.startsWith("'''") || line === 'pass') continue;
+            if (line.startsWith('class ') || line.startsWith('def ') || line.startsWith('@') || line.startsWith('model_config')) continue;
+            
+            // Match field_name: Type [= default]
+            const fm = line.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([^=]+?)(?:\s*=\s*(.+))?$/);
+            if (!fm) continue;
+            fields.push({
+              name: fm[1],
+              type: fm[2].trim(),
+              defaultVal: fm[3] ? fm[3].trim() : undefined
+            });
+          }
+          classes.set(name, fields);
+        }
+        
+        function parseDefaultLiteral(expr) {
+          if (!expr) return undefined;
+          let candidate = expr;
+          // Handle Field(default=..., ...)
+          const fieldMatch = expr.match(/^Field\s*\(([\s\S]*)\)$/);
+          if (fieldMatch) {
+            const inner = fieldMatch[1];
+            const defMatch = inner.match(/default\s*=\s*([^,)]+)/);
+            if (defMatch) candidate = defMatch[1].trim();
+            else return undefined;
+          }
+          if (candidate === '...' || candidate === 'Ellipsis') return undefined;
+          if (candidate === 'None') return null;
+          if (candidate === 'True') return true;
+          if (candidate === 'False') return false;
+          if (/^-?\d+$/.test(candidate)) return parseInt(candidate, 10);
+          if (/^-?\d+\.\d+$/.test(candidate)) return parseFloat(candidate);
+          const strM = candidate.match(/^(['"])(.*)\1$/);
+          if (strM) return strM[2];
+          return undefined;
+        }
+        
+        function sampleForType(typeStr, fieldName, depth = 0) {
+          if (depth > 4) return {};
+          const t = typeStr.trim();
+          
+          // Optional[X]
+          const optM = t.match(/^Optional\s*\[\s*(.+)\s*\]$/);
+          if (optM) return sampleForType(optM[1], fieldName, depth);
+          
+          // Union[X, Y] or X | Y
+          const unionM = t.match(/^Union\s*\[\s*(.+)\s*\]$/);
+          if (unionM) {
+            const parts = splitTopLevel(unionM[1], ',').filter(p => p.trim() !== 'None');
+            return parts.length ? sampleForType(parts[0], fieldName, depth) : null;
+          }
+          if (t.includes('|')) {
+            const parts = splitTopLevel(t, '|').filter(p => p.trim() !== 'None');
+            return parts.length ? sampleForType(parts[0], fieldName, depth) : null;
+          }
+          
+          // Literal["a", "b"]
+          const litM = t.match(/^Literal\s*\[\s*(.+)\s*\]$/);
+          if (litM) {
+            const first = splitTopLevel(litM[1], ',')[0].trim();
+            const parsed = parseDefaultLiteral(first);
+            return parsed !== undefined ? parsed : first;
+          }
+          
+          // List[X] / list[X]
+          const listM = t.match(/^(?:List|list)\s*\[\s*(.+)\s*\]$/);
+          if (listM) {
+            return [sampleForType(listM[1], fieldName, depth + 1)];
+          }
+          
+          // Dict[K, V] / dict[K, V]
+          const dictM = t.match(/^(?:Dict|dict)\s*\[\s*([^,]+)\s*,\s*(.+)\s*\]$/);
+          if (dictM) {
+            return { key: sampleForType(dictM[2], 'key', depth + 1) };
+          }
+          
+          // Nested Pydantic class
+          if (classes.has(t)) {
+            const obj = {};
+            for (const f of classes.get(t)) {
+              const def = parseDefaultLiteral(f.defaultVal);
+              obj[f.name] = def !== undefined ? def : sampleForType(f.type, f.name, depth + 1);
+            }
+            return obj;
+          }
+          
+          // Primitives & common formats
+          if (t === 'str') return `example_${fieldName || 'string'}`;
+          if (t === 'int') return 0;
+          if (t === 'float') return 0.0;
+          if (t === 'bool') return true;
+          if (t === 'None') return null;
+          if (t === 'UUID') return '550e8400-e29b-41d4-a716-446655440000';
+          if (t === 'EmailStr') return 'user@example.com';
+          if (t === 'datetime') return '2026-12-31T12:45:00Z';
+          if (t === 'date') return '2026-12-31';
+          if (t === 'Any' || t === 'object') return null;
+          return `example_${t.toLowerCase()}`;
+        }
+        
+        function splitTopLevel(str, sep) {
+          const out = [];
+          let depth = 0, buf = '';
+          for (const ch of str) {
+            if (ch === '[' || ch === '(') depth++;
+            else if (ch === ']' || ch === ')') depth--;
+            if (ch === sep && depth === 0) {
+              out.push(buf);
+              buf = '';
+            } else {
+              buf += ch;
+            }
+          }
+          if (buf) out.push(buf);
+          return out;
+        }
+        
+        // Use the last defined class as the root (standard Pydantic dependency order)
+        const classNames = [...classes.keys()];
+        const rootName = classNames[classNames.length - 1];
+        const sampleObj = sampleForType(rootName, rootName, 0);
+        const jsonStr = JSON.stringify(sampleObj, null, 2);
+        const totalFields = [...classes.values()].reduce((acc, f) => acc + f.length, 0);
+        return { code: jsonStr, classCount: classNames.length, fieldCount: totalFields, rootName };
+      }
+      
+      function setMode(newMode) {
+        state.mode = newMode;
+        const isJsonToPy = newMode === 'json-to-py';
+        
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+          const active = btn.dataset.mode === newMode;
+          btn.className = `mode-btn ${btn.classList.contains('flex-1') ? 'flex-1 ' : ''}px-2.5 py-1 rounded-md text-xs font-medium transition ${
+            active
+              ? 'bg-white dark:bg-slate-700 text-brand-700 dark:text-indigo-300 shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+          }`;
+        });
+        
+        el.leftPaneTitle.textContent = isJsonToPy ? 'JSON Input' : 'Pydantic Input';
+        el.rightPaneTitle.textContent = isJsonToPy ? 'Pydantic Models' : 'Sample JSON';
+        el.jsonInput.placeholder = isJsonToPy
+          ? 'Paste your raw JSON payload here...'
+          : 'Paste your Python Pydantic BaseModel classes here...';
+        el.copyBtnText.textContent = isJsonToPy ? 'Copy Python' : 'Copy JSON';
+        el.downloadBtnText.textContent = isJsonToPy ? 'Download .py' : 'Download .json';
+        el.formatBtn.classList.toggle('hidden', !isJsonToPy);
+        el.minifyBtn.classList.toggle('hidden', !isJsonToPy);
+        el.detectBanner.classList.add('hidden');
+        
+        runConversion(false);
+      }
+      
+      // ============================================================
+      // 6. Core Conversion Runner & UI Sync
+      // ============================================================
+      let autoSaveTimer = null;
+      
+      function runConversion(triggerAutoSave = false) {
+        const raw = el.jsonInput.value;
+        updateLineNumbers(raw, el.jsonLineNumbers);
+        
+        if (!raw.trim()) {
+          el.errorBanner.classList.add('hidden');
+          el.detectBanner.classList.add('hidden');
+          el.jsonStatusDot.className = 'w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600';
+          el.jsonMetaBadge.textContent = 'Empty';
+          el.pythonOutput.innerHTML = state.mode === 'json-to-py'
+            ? `<span class="tok-cmt"># Paste JSON on the left to generate Pydantic models...</span>`
+            : `<span class="tok-cmt">// Paste Pydantic BaseModel code on the left to generate JSON...</span>`;
+          updateLineNumbers('', el.pyLineNumbers);
+          el.outputStats.textContent = '0 classes · 0 fields';
+          state.lastGeneratedCode = '';
+          return;
+        }
+        
+        if (state.mode === 'py-to-json') {
+          el.detectBanner.classList.add('hidden');
+          try {
+            const result = convertPydanticToJson(raw);
+            el.errorBanner.classList.add('hidden');
+            el.jsonStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+            el.jsonMetaBadge.textContent = `${raw.length.toLocaleString()} chars`;
+            state.lastGeneratedCode = result.code;
+            
+            el.pythonOutput.innerHTML = highlightJson(result.code);
+            updateLineNumbers(result.code.trimEnd(), el.pyLineNumbers);
+            el.outputStats.textContent = `${result.classCount} ${result.classCount === 1 ? 'model' : 'models'} · ${result.fieldCount} ${result.fieldCount === 1 ? 'field' : 'fields'}`;
+            
+            if (triggerAutoSave && state.autoSave) {
+              clearTimeout(autoSaveTimer);
+              autoSaveTimer = setTimeout(() => {
+                addToHistory(result.rootName, raw, result.classCount, result.fieldCount, true, 'py-to-json');
+              }, 1800);
+            }
+          } catch (err) {
+            el.errorBanner.classList.remove('hidden');
+            el.errorText.textContent = err.message;
+            el.jsonStatusDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+            el.jsonMetaBadge.textContent = 'Invalid Pydantic';
+          }
+          return;
+        }
+        
+        // JSON -> Pydantic mode
+        if (isLikelyPydantic(raw)) {
+          el.detectBanner.classList.remove('hidden');
+        } else {
+          el.detectBanner.classList.add('hidden');
+        }
+        
+        try {
+          const parsed = JSON.parse(raw);
+          el.errorBanner.classList.add('hidden');
+          el.jsonStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          el.jsonMetaBadge.textContent = `${raw.length.toLocaleString()} chars`;
+          
+          const result = convertJsonToPydantic(parsed, state);
+          state.lastGeneratedCode = result.code;
+          
+          el.pythonOutput.innerHTML = highlightPython(result.code);
+          updateLineNumbers(result.code.trimEnd(), el.pyLineNumbers);
+          el.outputStats.textContent = `${result.classCount} ${result.classCount === 1 ? 'class' : 'classes'} · ${result.fieldCount} ${result.fieldCount === 1 ? 'field' : 'fields'}`;
+          
+          if (triggerAutoSave && state.autoSave) {
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = setTimeout(() => {
+              addToHistory(state.rootName, raw, result.classCount, result.fieldCount, true, 'json-to-py');
+            }, 1800);
+          }
+        } catch (err) {
+          el.errorBanner.classList.remove('hidden');
+          el.errorText.textContent = err.message;
+          el.jsonStatusDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+          el.jsonMetaBadge.textContent = 'Invalid JSON';
+        }
+      }
+      
+      // ============================================================
+      // 7. History Management (localStorage)
+      // ============================================================
+      function loadHistory() {
+        try {
+          const saved = localStorage.getItem(HISTORY_KEY);
+          state.history = saved ? JSON.parse(saved) : [];
+        } catch {
+          state.history = [];
+        }
+        renderHistory();
+      }
+      
+      function saveHistoryToStorage() {
+        try {
+          localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history));
+        } catch {
+          // Ignore quota errors gracefully
+        }
+      }
+      function addToHistory(rootName, json, classCount, fieldCount, silent = false, mode = state.mode) {
+        const trimmed = json.trim();
+        if (!trimmed) return;
+        
+        // Avoid duplicate consecutive entries
+        if (state.history.length > 0 && state.history[0].json.trim() === trimmed && state.history[0].rootName === rootName && (state.history[0].mode || 'json-to-py') === mode) {
+          if (!silent) showToast('Snapshot already up to date', 'info');
+          return;
+        }
+        
+        const item = {
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          rootName: rootName || 'Payload',
+          json: trimmed,
+          mode,
+          classCount,
+          fieldCount,
+          timestamp: Date.now()
+        };
+        
+        state.history.unshift(item);
+        if (state.history.length > 40) state.history.pop();
+        saveHistoryToStorage();
+        renderHistory();
+        if (!silent) showToast('Snapshot saved to history');
+      }
+      
+      function formatRelativeTime(ts) {
+        const diff = Math.floor((Date.now() - ts) / 1000);
+        if (diff < 60) return 'just now';
+        if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+        if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+        return new Date(ts).toLocaleDateString();
+      }
+      
+      function renderHistory() {
+        el.historyBadge.textContent = String(state.history.length);
+        if (state.history.length === 0) {
+          el.historyList.innerHTML = `
+            <div class="text-center py-12 px-4">
+              <p class="text-xs font-medium text-slate-600 dark:text-slate-300">No conversions saved yet</p>
+              <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Valid JSON payloads are automatically saved here so you never lose work.</p>
+            </div>`;
+          return;
+        }
+        
+        el.historyList.innerHTML = state.history.map(item => {
+          const snippet = escapeHtml(item.json.replace(/\s+/g, ' ').slice(0, 90));
+          const isPyToJson = item.mode === 'py-to-json';
+          const badge = isPyToJson
+            ? `<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">PY→JSON</span>`
+            : `<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-brand-50 text-brand-700 dark:bg-indigo-500/20 dark:text-indigo-300">JSON→PY</span>`;
+          return `
+            <div class="group rounded-lg border border-[#e2e8f0] dark:border-slate-800 bg-white dark:bg-slate-800/40 p-3 hover:border-brand-500/50 dark:hover:border-indigo-500/40 transition">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <div class="text-xs font-semibold font-mono text-slate-800 dark:text-slate-100 truncate">${escapeHtml(item.rootName)}</div>
+                    ${badge}
+                  </div>
+                  <div class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">${formatRelativeTime(item.timestamp)} · ${item.classCount} cls · ${item.fieldCount} fields</div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-restore="${item.id}" class="px-2 py-1 rounded text-[11px] font-medium bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-indigo-500/20 dark:text-indigo-300 dark:hover:bg-indigo-500/30 transition">Restore</button>
+                  <button type="button" data-delete="${item.id}" title="Delete" class="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <pre class="mt-2 text-[10px] font-mono text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/60 rounded px-2 py-1.5 overflow-hidden text-ellipsis whitespace-nowrap">${snippet}${item.json.length > 90 ? '…' : ''}</pre>
+            </div>`;
+        }).join('');
+      }
+      
+      function openHistoryDrawer() {
+        el.historyDrawer.classList.remove('translate-x-full');
+        el.historyOverlay.classList.remove('opacity-0', 'pointer-events-none');
+      }
+      
+      function closeHistoryDrawer() {
+        el.historyDrawer.classList.add('translate-x-full');
+        el.historyOverlay.classList.add('opacity-0', 'pointer-events-none');
+      }
+      
+      // ============================================================
+      // 8. Theme Toggle (Light Mode Default)
+      // ============================================================
+      function initTheme() {
+        const saved = localStorage.getItem(THEME_KEY);
+        if (saved === 'dark') {
+          el.html.classList.add('dark');
+        } else {
+          el.html.classList.remove('dark');
+        }
+      }
+      
+      el.themeToggleBtn.addEventListener('click', () => {
+        const isDark = el.html.classList.toggle('dark');
+        localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      });
+      
+      // ============================================================
+      // 9. Event Listeners
+      // ============================================================
+      el.jsonInput.addEventListener('input', () => runConversion(true));
+      el.jsonInput.addEventListener('scroll', () => {
+        el.jsonLineNumbers.scrollTop = el.jsonInput.scrollTop;
+      });
+      
+      el.rootNameInput.addEventListener('input', () => {
+        state.rootName = el.rootNameInput.value.trim() || 'Payload';
+        runConversion(false);
+      });
+      
+      el.extraPolicySelect.addEventListener('change', () => {
+        state.extraPolicy = el.extraPolicySelect.value;
+        runConversion(false);
+      });
+      
+      // Segmented Controls: Pydantic v2/v1
+      document.querySelectorAll('.pydantic-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.pydanticVersion = btn.dataset.pydantic;
+          document.querySelectorAll('.pydantic-btn').forEach(b => {
+            const active = b.dataset.pydantic === state.pydanticVersion;
+            b.className = `pydantic-btn px-2 py-0.5 rounded text-[11px] font-medium transition ${
+              active
+                ? 'bg-white dark:bg-slate-700 text-brand-700 dark:text-indigo-300 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`;
+          });
+          runConversion(false);
+        });
+      });
+      
+      // Segmented Controls: Union Syntax
+      document.querySelectorAll('.syntax-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.typingSyntax = btn.dataset.syntax;
+          document.querySelectorAll('.syntax-btn').forEach(b => {
+            const active = b.dataset.syntax === state.typingSyntax;
+            b.className = `syntax-btn px-2 py-0.5 rounded text-[11px] font-medium font-mono transition ${
+              active
+                ? 'bg-white dark:bg-slate-700 text-brand-700 dark:text-indigo-300 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`;
+          });
+          runConversion(false);
+        });
+      });
+      
+      // Checkboxes
+      el.optSnakeCase.addEventListener('change', () => { state.snakeCase = el.optSnakeCase.checked; runConversion(false); });
+      el.optAllOptional.addEventListener('change', () => { state.allOptional = el.optAllOptional.checked; runConversion(false); });
+      el.optSmartTypes.addEventListener('change', () => { state.smartTypes = el.optSmartTypes.checked; runConversion(false); });
+      el.optDescriptions.addEventListener('change', () => { state.descriptions = el.optDescriptions.checked; runConversion(false); });
+      el.optFutureAnnotations.addEventListener('change', () => { state.futureAnnotations = el.optFutureAnnotations.checked; runConversion(false); });
+      el.optAutoSave.addEventListener('change', () => { state.autoSave = el.optAutoSave.checked; });
+      
+      // Samples Dropdown
+      el.samplesSelect.addEventListener('change', () => {
+        const key = el.samplesSelect.value;
+        if (!key || !SAMPLES[key]) return;
+        const sample = SAMPLES[key];
+        el.rootNameInput.value = sample.rootName;
+        state.rootName = sample.rootName;
+        if (sample.mode === 'py-to-json') {
+          el.jsonInput.value = sample.code;
+          setMode('py-to-json');
+        } else {
+          el.jsonInput.value = JSON.stringify(sample.json, null, 2);
+          setMode('json-to-py');
+        }
+        el.samplesSelect.value = '';
+        showToast(`Loaded "${sample.rootName}" sample`, 'info');
+      });
+      
+      // Mode Switch & Quick Detect Button
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => setMode(btn.dataset.mode));
+      });
+      el.quickConvertToJsonBtn.addEventListener('click', () => setMode('py-to-json'));
+      
+      // Copy & Paste helpers for both editors
+      function copyTextToClipboard(text, labelEl, defaultLabel, successMsg) {
+        if (!text) {
+          showToast('Nothing to copy yet', 'error');
+          return;
+        }
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          if (labelEl) labelEl.textContent = 'Copied!';
+          showToast(successMsg);
+          setTimeout(() => { if (labelEl) labelEl.textContent = defaultLabel; }, 1600);
+        } catch {
+          showToast('Unable to copy automatically', 'error');
+        } finally {
+          document.body.removeChild(textarea);
+        }
+      }
+      
+      async function pasteFromClipboard(onText) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const text = await navigator.clipboard.readText();
+            if (!text) {
+              showToast('Clipboard is empty', 'info');
+              return;
+            }
+            onText(text);
+          } else {
+            showToast('Use Ctrl/Cmd+V to paste (clipboard API unavailable)', 'info');
+            el.jsonInput.focus();
+          }
+        } catch {
+          showToast('Clipboard permission denied — use Ctrl/Cmd+V', 'error');
+          el.jsonInput.focus();
+        }
+      }
+      
+      el.leftCopyBtn.addEventListener('click', () => {
+        copyTextToClipboard(el.jsonInput.value, el.leftCopyBtnText, 'Copy', 'Input copied to clipboard');
+      });
+      
+      el.leftPasteBtn.addEventListener('click', () => {
+        pasteFromClipboard((text) => {
+          el.jsonInput.value = text;
+          runConversion(true);
+          showToast('Pasted into editor', 'info');
+        });
+      });
+      
+      el.rightPasteBtn.addEventListener('click', () => {
+        pasteFromClipboard((text) => {
+          el.jsonInput.value = text;
+          const looksLikePy = isLikelyPydantic(text);
+          setMode(looksLikePy ? 'py-to-json' : 'json-to-py');
+          showToast(looksLikePy ? 'Pasted Pydantic — switched to PY → JSON' : 'Pasted JSON — switched to JSON → PY', 'info');
+        });
+      });
+      
+      // Format / Minify / Clear
+      el.formatBtn.addEventListener('click', () => {
+        try {
+          const parsed = JSON.parse(el.jsonInput.value);
+          el.jsonInput.value = JSON.stringify(parsed, null, 2);
+          runConversion(false);
+          showToast('JSON formatted', 'info');
+        } catch {
+          showToast('Fix JSON syntax before formatting', 'error');
+        }
+      });
+      
+      el.minifyBtn.addEventListener('click', () => {
+        try {
+          const parsed = JSON.parse(el.jsonInput.value);
+          el.jsonInput.value = JSON.stringify(parsed);
+          runConversion(false);
+          showToast('JSON minified', 'info');
+        } catch {
+          showToast('Fix JSON syntax before minifying', 'error');
+        }
+      });
+      
+      el.clearBtn.addEventListener('click', () => {
+        el.jsonInput.value = '';
+        runConversion(false);
+        el.jsonInput.focus();
+      });
+      
+      // Copy Python to Clipboard (iFrame-safe fallback)
+      el.copyBtn.addEventListener('click', () => {
+        const isJsonToPy = state.mode === 'json-to-py';
+        copyTextToClipboard(
+          state.lastGeneratedCode,
+          el.copyBtnText,
+          isJsonToPy ? 'Copy Python' : 'Copy JSON',
+          isJsonToPy ? 'Pydantic models copied to clipboard' : 'Sample JSON copied to clipboard'
+        );
+      });
+      
+      // Download .py / .json file
+      el.downloadBtn.addEventListener('click', () => {
+        if (!state.lastGeneratedCode) {
+          showToast('Nothing to download yet', 'error');
+          return;
+        }
+        const isJsonToPy = state.mode === 'json-to-py';
+        const ext = isJsonToPy ? 'py' : 'json';
+        const mime = isJsonToPy ? 'text/x-python;charset=utf-8' : 'application/json;charset=utf-8';
+        const filename = `${toSnakeCase(state.rootName || 'models') || 'models'}.${ext}`;
+        const blob = new Blob([state.lastGeneratedCode], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Downloaded ${filename}`);
+      });
+      
+      // History Controls
+      el.saveSnapshotBtn.addEventListener('click', () => {
+        if (state.mode === 'py-to-json') {
+          try {
+            const result = convertPydanticToJson(el.jsonInput.value);
+            addToHistory(result.rootName, el.jsonInput.value, result.classCount, result.fieldCount, false, 'py-to-json');
+          } catch {
+            showToast('Enter valid Pydantic code to save a snapshot', 'error');
+          }
+          return;
+        }
+        try {
+          const parsed = JSON.parse(el.jsonInput.value);
+          const result = convertJsonToPydantic(parsed, state);
+          addToHistory(state.rootName, el.jsonInput.value, result.classCount, result.fieldCount, false, 'json-to-py');
+        } catch {
+          showToast('Enter valid JSON to save a snapshot', 'error');
+        }
+      });
+      
+      el.historyToggleBtn.addEventListener('click', openHistoryDrawer);
+      el.closeHistoryBtn.addEventListener('click', closeHistoryDrawer);
+      el.historyOverlay.addEventListener('click', closeHistoryDrawer);
+      
+      el.clearHistoryBtn.addEventListener('click', () => {
+        if (state.history.length === 0) return;
+        state.history = [];
+        saveHistoryToStorage();
+        renderHistory();
+        showToast('History cleared', 'info');
+      });
+      
+      el.historyList.addEventListener('click', (e) => {
+        const restoreBtn = e.target.closest('[data-restore]');
+        if (restoreBtn) {
+          const item = state.history.find(h => h.id === restoreBtn.dataset.restore);
+          if (item) {
+            el.rootNameInput.value = item.rootName;
+            state.rootName = item.rootName;
+            el.jsonInput.value = item.json;
+            setMode(item.mode === 'py-to-json' ? 'py-to-json' : 'json-to-py');
+            closeHistoryDrawer();
+            showToast(`Restored "${item.rootName}"`);
+          }
+          return;
+        }
+        const deleteBtn = e.target.closest('[data-delete]');
+        if (deleteBtn) {
+          state.history = state.history.filter(h => h.id !== deleteBtn.dataset.delete);
+          saveHistoryToStorage();
+          renderHistory();
+        }
+      });
+      
+      // ============================================================
+      // 10. Initialize App with Realistic Pre-loaded Sample
+      // ============================================================
+      initTheme();
+      loadHistory();
+      
+      const initialSample = SAMPLES.ai_output;
+      el.rootNameInput.value = initialSample.rootName;
+      state.rootName = initialSample.rootName;
+      el.jsonInput.value = JSON.stringify(initialSample.json, null, 2);
+      runConversion(false);
+    })();
+  </script>
+  <section class=seo>
+        Build and validate Python schemas faster with our free, browser-based JSON-to-Pydantic
+        & Pydantic-to-JSON Converter. Whether you are wiring up FastAPI endpoints, parsing
+        REST APIs, or handling structured outputs from AI models like OpenAI and Anthropic,
+        the tool defaults to JSON → Pydantic to turn raw payloads into clean, type-safe BaseModel
+        classes—complete with nested objects, typed lists, optional/nullable fields, and Pydantic
+        v2 or v1 support. Need to go the other way? Switch modes or click Convert to JSON when
+        pasting Pydantic models to generate sample JSON payloads on the right. Both panes
+        include one-click copy and paste buttons, syntax highlighting, line numbers,
+        .py/.json downloads, light and dark modes, and local conversion history.
+  </section>
+</body>
+</html>
