@@ -1044,27 +1044,16 @@
               }
               
               var node_list   = $(node,':scope>.tool-calls .list');
+              node_list.remove();
               var item        = $(node_list,'.item');
               item.remove();
               
               if(o.tool_calls?.length){
-                    tool_calls.forEach(call=>{
-                    
-                          var nitem   = item.cloneNode(true);
-                          
-                          $(nitem,'.id').textContent      = call.id;
-                          $(nitem,'.name').textContent    = call.function.name;
-                          $(nitem,'.args').textContent    = call.function.arguments;
-                          
-                          node_list.append(nitem);
-                          
-                    });
-              }else{
-                    node_list.remove();
+                    tool_calls.forEach(add_tool);
               }
               
               
-              return {id,node};
+              return {id,node,add_tool};
               
               
               function click(e){
@@ -1160,6 +1149,20 @@
                     
               }//show
               
+              
+              function add_tool(call){
+              
+                    node.append(node_list);
+                    
+                    var nitem   = item.cloneNode(true);
+                    
+                    $(nitem,'.id').textContent      = call.id;
+                    $(nitem,'.name').textContent    = call.function.name;
+                    $(nitem,'.args').textContent    = call.function.arguments;
+                    
+                    node_list.append(nitem);
+                    
+              }//add_tool
               
         }//assistant
         
@@ -1323,10 +1326,7 @@
   
         obj.send    = function(){
         
-              var {id,node}   = create.assistant();
-              var node_list   = $(node,':scope>.tool-calls>.list');
-              node_list.remove();
-              var item        = $(node_list,'.item');
+              var {id,node,add_tool}   = create.assistant();
               
               server.send(node,{content,tool_calls,complete,error});
               
@@ -1347,22 +1347,8 @@
               function tool_calls(tool_calls){
               
                     if(tool_calls.length==0)return;
-                    
                     list.tool_calls(id,tool_calls);
-                    
-                    node.append(node_list);
-                    
-                    tool_calls.forEach(call=>{
-                    
-                          var nitem   = item.cloneNode(true);
-                          
-                          $(nitem,'.id').textContent      = call.id;
-                          $(nitem,'.name').textContent    = call.function.name;
-                          $(nitem,'.args').textContent    = call.function.arguments;
-                          
-                          node_list.append(nitem);
-                          
-                    });
+                    tool_calls.forEach(add_tool);
                     
               }//tool_call
               
