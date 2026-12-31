@@ -322,6 +322,23 @@
                               </div>
                         </div>
                         
+                        <div class='tools item'>
+                              <div class=icons-left>
+                                    <img class='state icon'>
+                                    <img class=avatar>
+                              </div>
+                              <div class=icons>
+                                    <img class='consolidate icon'>
+                                    <img class='remove icon'>
+                                    <img class='edit icon'>
+                                    <input type=checkbox checked>
+                              </div>
+                              <div class=tool>
+                                    <div class=name></div>
+                                    <div class=desc></div>
+                              </div>
+                        </div>
+                        
                         <div class='log item'>
                               <div class=icons-left>
                                     <img class='state icon'>
@@ -497,6 +514,9 @@
               
               ui.assistant                              = $(shadow,'.assistant');
               ui.assistant.remove();
+              
+              ui.tools                                  = $(shadow,'.tools');
+              ui.tools.remove();
               
               ui.log                                    = $(shadow,'.log');
               ui.log.remove();
@@ -1165,6 +1185,69 @@
               }//add_tool
               
         }//assistant
+        
+        
+        create.tools    = function(o={},{create=true}={}){
+        
+              var {id,tools,status=true}        = o;
+              
+              var node                          = ui.tools.cloneNode(true);
+              
+              $(node,'.state').onclick          = state;
+              node.onclick                      = click;
+              
+              var icons                         = $(node,'.icons');
+              
+              var chk                           = $(node,'[type=checkbox]');
+              chk.onclick                       = e=>list.status(id,chk.checked);
+              chk.checked                       = status;
+              
+              add(node);
+              
+              if(create){
+                    id                          = list.add.tools({id,node,status,tools});
+              }
+              if(o.state){
+                    if(o.state=='hidden')state_hidden();
+                    if(o.state=='show')state_show();
+              }
+              
+              return {id,node};
+              
+              
+              function state(){
+              
+                    if(node.style.height==''){
+                          state_hidden();
+                    }else{
+                          state_show();
+                    }
+                    
+              }//state
+              
+              
+              function state_hidden(){
+              
+                    $(node,'.state').style.transform                    = 'rotate(-90deg)';
+                    $(node,'.content>:first-child').style.marginTop     = '5px';
+                    $(node,'.content>:first-child').style.paddingTop    = 0;
+                    node.style.height                                   = '31px';
+                    list.state(id,'hidden');
+                    
+              }//hidden
+              
+              
+              function state_show(){
+              
+                    $(node,'.state').style.transform                    = '';
+                    $(node,'.content>:first-child').style.marginTop     = '';
+                    $(node,'.content>:first-child').style.paddingTop    = '';
+                    node.style.height                                   = '';
+                    list.state(id,'show');
+                    
+              }//show
+              
+        }//tools
         
         
         create.log    = function(o={},{create=true}={}){
