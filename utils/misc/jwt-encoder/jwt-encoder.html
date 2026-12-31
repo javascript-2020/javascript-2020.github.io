@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JWT Encoder — 100% Local &amp; Private</title>
+  
+  <meta name="description" content="Encode and sign JSON Web Tokens (JWT) directly in your browser using HS256, HS384, or HS512 via Web Crypto API. 100% client-side with local history." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Subtle custom scrollbars matching the Decoder */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .dark ::-webkit-scrollbar-thumb {
+      background: #334155;
+    }
+    @keyframes slideInRight {
+      from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+    .drawer-enter {
+      animation: slideInRight 0.22s ease-out forwards;
+    }
+  </style>
+    <style>
+    
+    
+  .seo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    
+    
+    </style>
+    
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans min-h-screen antialiased transition-colors duration-200 flex flex-col">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Matching 24x24 JWT SVG Icon -->
+        <div class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/60 flex items-center justify-center shadow-sm shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="3" width="20" height="18" rx="4" stroke="#4f46e5" fill="#eef2ff" />
+            <line x1="6" y1="9" x2="10" y2="9" stroke="#0284c7" />
+            <circle cx="12" cy="9" r="0.7" fill="#64748b" stroke="none" />
+            <line x1="14" y1="9" x2="18" y2="9" stroke="#4f46e5" />
+            <line x1="6" y1="13" x2="13" y2="13" stroke="#4f46e5" />
+            <circle cx="15" cy="13" r="0.7" fill="#64748b" stroke="none" />
+            <line x1="17" y1="13" x2="18" y2="13" stroke="#0d9488" />
+            <line x1="6" y1="17" x2="18" y2="17" stroke="#0d9488" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">JWT Encoder</h1>
+            <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              100% Local
+            </span>
+          </div>
+          <p class="hidden sm:block text-xs text-slate-500 dark:text-slate-400">Create &amp; sign JSON Web Tokens privately using the Web Crypto API</p>
+        </div>
+      </div>
+      
+      <!-- Header Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="historyBtn" type="button"
+          class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>History</span>
+          <span id="historyCount" class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-[11px] font-semibold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">0</span>
+        </button>
+        
+        <button id="themeToggle" type="button" aria-label="Toggle dark mode"
+          class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+          <!-- Sun Icon (dark mode) -->
+          <svg class="w-4 h-4 sm:w-5 sm:h-5 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <!-- Moon Icon (light mode) -->
+          <svg class="w-4 h-4 sm:w-5 sm:h-5 block dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- Quick Toolbar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="algSelect" class="text-xs font-semibold text-slate-600 dark:text-slate-400">Algorithm:</label>
+        <select id="algSelect"
+          class="px-3 py-1.5 rounded-xl text-xs font-semibold font-mono bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400 border border-slate-200 dark:border-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer">
+          <option value="HS256" selected>HS256 (HMAC SHA-256)</option>
+          <option value="HS384">HS384 (HMAC SHA-384)</option>
+          <option value="HS512">HS512 (HMAC SHA-512)</option>
+        </select>
+      </div>
+      
+      <div class="flex items-center gap-2">
+        <button id="loadSampleBtn" type="button"
+          class="px-3 py-1.5 rounded-xl text-xs font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 transition cursor-pointer">
+          Load Sample
+        </button>
+        <button id="resetBtn" type="button"
+          class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 dark:bg-slate-800 dark:hover:bg-rose-950/50 dark:text-slate-300 dark:hover:text-rose-300 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+          Reset
+        </button>
+      </div>
+    </div>
+    
+    <!-- Two-Column Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    
+      <!-- LEFT COLUMN: Header, Payload & Secret Editors -->
+      <section class="lg:col-span-6 flex flex-col gap-5">
+      
+        <!-- 1. HEADER CARD -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-sky-50/60 dark:bg-sky-950/20">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+              <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Header</h2>
+              <span class="text-[11px] font-medium text-sky-600 dark:text-sky-400">Algorithm &amp; Token Type</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="prettyHeaderBtn" type="button"
+                class="px-2 py-1 rounded-md text-[11px] font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer">
+                Pretty
+              </button>
+              <button id="compactHeaderBtn" type="button"
+                class="px-2 py-1 rounded-md text-[11px] font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer">
+                Compact
+              </button>
+              <button id="copyHeaderBtn" type="button"
+                class="px-2.5 py-1 rounded-md text-[11px] font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer">
+                Copy
+              </button>
+            </div>
+          </div>
+          <div class="p-0">
+            <textarea
+              id="headerInput"
+              rows="4"
+              spellcheck="false"
+              aria-label="JWT Header JSON"
+              class="w-full p-4 font-mono text-xs sm:text-sm leading-relaxed bg-white dark:bg-slate-950/40 text-sky-700 dark:text-sky-300 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-sky-500/40 resize-y"
+            ></textarea>
+          </div>
+          <div id="headerError" class="hidden px-4 py-2 text-xs font-medium bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-t border-rose-200 dark:border-rose-800/60"></div>
+        </div>
+        
+        <!-- 2. PAYLOAD CARD -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-indigo-50/60 dark:bg-indigo-950/20">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+              <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Payload</h2>
+              <span class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">Data &amp; Claims</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="prettyPayloadBtn" type="button"
+                class="px-2 py-1 rounded-md text-[11px] font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer">
+                Pretty
+              </button>
+              <button id="compactPayloadBtn" type="button"
+                class="px-2 py-1 rounded-md text-[11px] font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer">
+                Compact
+              </button>
+              <button id="copyPayloadBtn" type="button"
+                class="px-2.5 py-1 rounded-md text-[11px] font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer">
+                Copy
+              </button>
+            </div>
+          </div>
+          
+          <!-- Quick Claim Helpers -->
+          <div class="px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mr-1">Quick claims:</span>
+            <button type="button" data-exp-hours="1" class="claim-btn px-2 py-1 rounded-lg text-[11px] font-medium bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-slate-200 dark:border-slate-700 transition cursor-pointer">+1h exp</button>
+            <button type="button" data-exp-hours="24" class="claim-btn px-2 py-1 rounded-lg text-[11px] font-medium bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-slate-200 dark:border-slate-700 transition cursor-pointer">+24h exp</button>
+            <button type="button" data-exp-hours="168" class="claim-btn px-2 py-1 rounded-lg text-[11px] font-medium bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-slate-200 dark:border-slate-700 transition cursor-pointer">+7d exp</button>
+            <button type="button" id="setIatBtn" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer">Set iat = now</button>
+            <button type="button" id="genJtiBtn" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer">Generate jti (UUID)</button>
+          </div>
+          
+          <div class="p-0">
+            <textarea
+              id="payloadInput"
+              rows="10"
+              spellcheck="false"
+              aria-label="JWT Payload JSON"
+              class="w-full p-4 font-mono text-xs sm:text-sm leading-relaxed bg-white dark:bg-slate-950/40 text-indigo-700 dark:text-indigo-300 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500/40 resize-y"
+            ></textarea>
+          </div>
+          <div id="payloadError" class="hidden px-4 py-2 text-xs font-medium bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-t border-rose-200 dark:border-rose-800/60"></div>
+        </div>
+        
+        <!-- 3. SECRET KEY / SIGNING CARD -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-teal-50/60 dark:bg-teal-950/20">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-teal-500"></span>
+              <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Signing Secret</h2>
+              <span id="secretAlgBadge" class="text-[11px] font-mono font-medium text-teal-600 dark:text-teal-400">HMAC-SHA256</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="genSecretBtn" type="button"
+                class="px-2.5 py-1 rounded-md text-[11px] font-medium border border-teal-200 dark:border-teal-800/60 bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 dark:hover:bg-teal-900/60 text-teal-700 dark:text-teal-300 transition cursor-pointer">
+                Generate Random Secret
+              </button>
+              <button id="copySecretBtn" type="button"
+                class="px-2.5 py-1 rounded-md text-[11px] font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer">
+                Copy
+              </button>
+            </div>
+          </div>
+          
+          <div class="p-4 space-y-3">
+            <div class="relative flex items-center">
+              <input
+                id="secretInput"
+                type="password"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Enter your secret key..."
+                aria-label="Signing secret key"
+                class="w-full pr-16 pl-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-mono bg-slate-50 dark:bg-slate-950/50 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              />
+              <button id="toggleSecretBtn" type="button"
+                class="absolute right-2 px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition cursor-pointer">
+                Show
+              </button>
+            </div>
+            
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none">
+                <input id="base64SecretToggle" type="checkbox" class="rounded border-slate-300 dark:border-slate-600 text-teal-600 focus:ring-teal-500" />
+                <span>Secret is Base64 / Base64URL encoded</span>
+              </label>
+              <span id="secretHint" class="text-[11px] text-slate-400">UTF-8 bytes</span>
+            </div>
+            <div id="secretError" class="hidden text-xs font-medium text-rose-600 dark:text-rose-400"></div>
+          </div>
+        </div>
+      </section>
+      
+      <!-- RIGHT COLUMN: Live Encoded JWT Output -->
+      <section class="lg:col-span-6 flex flex-col gap-4 lg:sticky lg:top-20">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <!-- Card Header -->
+          <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/70">
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Encoded JWT</h2>
+              <span id="tokenStatusBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60">
+                Live
+              </span>
+            </div>
+            
+            <div class="flex items-center gap-1.5">
+              <span id="tokenStats" class="font-mono text-[11px] px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">0 chars &middot; 0 B</span>
+              <button id="wrapToggleBtn" type="button"
+                class="px-2 py-1 rounded-md text-[11px] font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer">
+                Wrap: On
+              </button>
+            </div>
+          </div>
+          
+          <!-- Color-Coded Output Area -->
+          <div id="tokenOutputContainer" class="p-4 sm:p-5 bg-white dark:bg-slate-950/40 min-h-[16rem] max-h-[28rem] overflow-auto">
+            <div id="tokenOutput" class="font-mono text-sm leading-relaxed break-all select-all"></div>
+          </div>
+          
+          <!-- Legend & Primary Actions -->
+          <div class="px-4 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 flex flex-col gap-3">
+            <!-- Color Legend -->
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <div class="flex items-center gap-3">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-500"></span>Header</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Payload</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-teal-500"></span>Signature</span>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-[11px] cursor-pointer select-none">
+                <input id="autoSaveToggle" type="checkbox" class="rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500" />
+                <span>Auto-save history</span>
+              </label>
+            </div>
+            
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row gap-2">
+              <button id="copyTokenBtn" type="button"
+                class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                <span id="copyTokenLabel">Copy Token</span>
+              </button>
+              <button id="saveHistoryBtn" type="button"
+                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer shrink-0">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                </svg>
+                <span>Save to History</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Privacy Card -->
+        <div class="px-4 py-3 rounded-xl bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 flex items-start gap-2.5">
+          <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+          <p class="leading-relaxed">
+            <strong class="font-semibold text-slate-800 dark:text-slate-200">100% client-side encoding:</strong>
+            Your header, payload, and secret key are signed locally with your browser's native Web Crypto API. Nothing is ever uploaded or sent to a server.
+          </p>
+        </div>
+      </section>
+    </div>
+  </main>
+  
+  <!-- History Slide-Over Drawer -->
+  <div id="historyOverlay" class="fixed inset-0 z-50 hidden">
+    <div id="historyBackdrop" class="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"></div>
+    <aside class="absolute right-0 top-0 bottom-0 w-full max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col drawer-enter">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900 dark:text-slate-100">Encoded History</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Stored locally in your browser via localStorage</p>
+        </div>
+        <button id="closeHistoryBtn" type="button" aria-label="Close history"
+          class="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      
+      <div id="historyList" class="flex-1 overflow-y-auto p-4 space-y-2.5"></div>
+      
+      <div class="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 flex items-center justify-between gap-3">
+        <span class="text-[11px] text-slate-500 dark:text-slate-400">Never leaves this device</span>
+        <button id="clearHistoryBtn" type="button"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 transition cursor-pointer">
+          Clear All
+        </button>
+      </div>
+    </aside>
+  </div>
+  
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200 translate-y-2">
+    <div class="px-4 py-2 rounded-xl text-xs font-semibold shadow-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900 flex items-center gap-2">
+      <svg class="w-4 h-4 text-emerald-400 dark:text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toastText">Done!</span>
+    </div>
+  </div>
+  
+  <script>
+    (function () {
+      'use strict';
+      
+      // --- Constants ---
+      const STORAGE_KEY_HISTORY = 'jwt_encoder_history_v1';
+      const STORAGE_KEY_THEME = 'jwt_decoder_theme_v1'; // Shared with Decoder companion app
+      const MAX_HISTORY = 25;
+      
+      const ALG_HASH_MAP = {
+        HS256: 'SHA-256',
+        HS384: 'SHA-384',
+        HS512: 'SHA-512',
+      };
+      
+      // --- State ---
+      let state = {
+        encodedToken: '',
+        headerObj: null,
+        payloadObj: null,
+        wordWrap: true,
+        autoSaveTimer: null,
+      };
+      
+      // --- DOM Elements ---
+      const el = {
+        html: document.documentElement,
+        themeToggle: document.getElementById('themeToggle'),
+        algSelect: document.getElementById('algSelect'),
+        loadSampleBtn: document.getElementById('loadSampleBtn'),
+        resetBtn: document.getElementById('resetBtn'),
+        headerInput: document.getElementById('headerInput'),
+        headerError: document.getElementById('headerError'),
+        prettyHeaderBtn: document.getElementById('prettyHeaderBtn'),
+        compactHeaderBtn: document.getElementById('compactHeaderBtn'),
+        copyHeaderBtn: document.getElementById('copyHeaderBtn'),
+        payloadInput: document.getElementById('payloadInput'),
+        payloadError: document.getElementById('payloadError'),
+        prettyPayloadBtn: document.getElementById('prettyPayloadBtn'),
+        compactPayloadBtn: document.getElementById('compactPayloadBtn'),
+        copyPayloadBtn: document.getElementById('copyPayloadBtn'),
+        setIatBtn: document.getElementById('setIatBtn'),
+        genJtiBtn: document.getElementById('genJtiBtn'),
+        secretInput: document.getElementById('secretInput'),
+        secretAlgBadge: document.getElementById('secretAlgBadge'),
+        toggleSecretBtn: document.getElementById('toggleSecretBtn'),
+        base64SecretToggle: document.getElementById('base64SecretToggle'),
+        secretHint: document.getElementById('secretHint'),
+        secretError: document.getElementById('secretError'),
+        genSecretBtn: document.getElementById('genSecretBtn'),
+        copySecretBtn: document.getElementById('copySecretBtn'),
+        tokenStatusBadge: document.getElementById('tokenStatusBadge'),
+        tokenStats: document.getElementById('tokenStats'),
+        wrapToggleBtn: document.getElementById('wrapToggleBtn'),
+        tokenOutput: document.getElementById('tokenOutput'),
+        autoSaveToggle: document.getElementById('autoSaveToggle'),
+        copyTokenBtn: document.getElementById('copyTokenBtn'),
+        copyTokenLabel: document.getElementById('copyTokenLabel'),
+        saveHistoryBtn: document.getElementById('saveHistoryBtn'),
+        historyBtn: document.getElementById('historyBtn'),
+        historyCount: document.getElementById('historyCount'),
+        historyOverlay: document.getElementById('historyOverlay'),
+        historyBackdrop: document.getElementById('historyBackdrop'),
+        closeHistoryBtn: document.getElementById('closeHistoryBtn'),
+        historyList: document.getElementById('historyList'),
+        clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+        toast: document.getElementById('toast'),
+        toastText: document.getElementById('toastText'),
+      };
+      
+      // --- Theme (Light by default) ---
+      function initTheme() {
+        const saved = localStorage.getItem(STORAGE_KEY_THEME);
+        if (saved === 'dark') {
+          el.html.classList.add('dark');
+        } else {
+          el.html.classList.remove('dark');
+        }
+      }
+      
+      el.themeToggle.addEventListener('click', () => {
+        const isDark = el.html.classList.toggle('dark');
+        localStorage.setItem(STORAGE_KEY_THEME, isDark ? 'dark' : 'light');
+      });
+      
+      // --- Toast Notification ---
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toastText.textContent = msg;
+        el.toast.classList.remove('opacity-0', 'translate-y-2');
+        el.toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.remove('opacity-100', 'translate-y-0');
+          el.toast.classList.add('opacity-0', 'translate-y-2');
+        }, 1800);
+      }
+      
+      // --- Safe Clipboard Copy (iframe-safe) ---
+      function copyText(text, label = 'Copied!') {
+        if (!text) return false;
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+          if (ok) showToast(label);
+        } catch {
+          showToast('Copy failed');
+        }
+        document.body.removeChild(ta);
+        return ok;
+      }
+      
+      // --- Escaping ---
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+      
+      // --- Base64 / Base64URL Helpers ---
+      function base64UrlEncodeBytes(bytes) {
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+      
+      function base64UrlEncodeJson(obj) {
+        const bytes = new TextEncoder().encode(JSON.stringify(obj));
+        return base64UrlEncodeBytes(bytes);
+      }
+      
+      function decodeBase64Secret(str) {
+        const cleaned = str.trim().replace(/-/g, '+').replace(/_/g, '/');
+        if (!cleaned) return new Uint8Array(0);
+        const pad = cleaned.length % 4;
+        const padded = pad === 2 ? cleaned + '==' : pad === 3 ? cleaned + '=' : pad === 1 ? null : cleaned;
+        if (padded === null) {
+          throw new Error('Invalid Base64 / Base64URL secret length.');
+        }
+        const binary = atob(padded);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return bytes;
+      }
+      
+      function generateUuid() {
+        if (crypto.randomUUID) return crypto.randomUUID();
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+          const r = (Math.random() * 16) | 0;
+          const v = c === 'x' ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
+      }
+      
+      // --- Default Sample Data ---
+      function getSampleData(alg = 'HS256') {
+        const now = Math.floor(Date.now() / 1000);
+        return {
+          header: { alg, typ: 'JWT' },
+          payload: {
+            sub: 'usr_9f82a1c4-b7d2',
+            name: 'Alex Morgan',
+            email: 'alex.morgan@example.com',
+            role: 'admin',
+            iat: now,
+            exp: now + 3600 * 24,
+          },
+          secret: 'my-demo-secret-key',
+        };
+      }
+      
+      function loadSample() {
+        const sample = getSampleData(el.algSelect.value || 'HS256');
+        el.headerInput.value = JSON.stringify(sample.header, null, 2);
+        el.payloadInput.value = JSON.stringify(sample.payload, null, 2);
+        el.secretInput.value = sample.secret;
+        el.base64SecretToggle.checked = false;
+        el.secretHint.textContent = 'UTF-8 bytes';
+        encodeJWT();
+      }
+      
+      // --- Core Encoding Pipeline ---
+      async function encodeJWT() {
+        let headerObj = null;
+        let payloadObj = null;
+        let hasError = false;
+        
+        // Validate Header JSON
+        try {
+          headerObj = JSON.parse(el.headerInput.value);
+          if (!headerObj || typeof headerObj !== 'object' || Array.isArray(headerObj)) {
+            throw new Error('Header must be a JSON object.');
+          }
+          el.headerError.classList.add('hidden');
+          // Sync algorithm dropdown if valid
+          if (headerObj.alg && ALG_HASH_MAP[headerObj.alg]) {
+            el.algSelect.value = headerObj.alg;
+            el.secretAlgBadge.textContent = `HMAC-${ALG_HASH_MAP[headerObj.alg]}`;
+          }
+        } catch (err) {
+          el.headerError.textContent = `Header JSON error: ${err.message}`;
+          el.headerError.classList.remove('hidden');
+          hasError = true;
+        }
+        
+        // Validate Payload JSON
+        try {
+          payloadObj = JSON.parse(el.payloadInput.value);
+          if (!payloadObj || typeof payloadObj !== 'object' || Array.isArray(payloadObj)) {
+            throw new Error('Payload must be a JSON object.');
+          }
+          el.payloadError.classList.add('hidden');
+        } catch (err) {
+          el.payloadError.textContent = `Payload JSON error: ${err.message}`;
+          el.payloadError.classList.remove('hidden');
+          hasError = true;
+        }
+        
+        // Validate Secret
+        let keyBytes;
+        const secretRaw = el.secretInput.value;
+        try {
+          if (el.base64SecretToggle.checked) {
+            keyBytes = decodeBase64Secret(secretRaw);
+          } else {
+            keyBytes = new TextEncoder().encode(secretRaw);
+          }
+          el.secretError.classList.add('hidden');
+        } catch (err) {
+          el.secretError.textContent = err.message;
+          el.secretError.classList.remove('hidden');
+          hasError = true;
+        }
+        
+        if (hasError) {
+          el.tokenStatusBadge.textContent = 'Invalid Input';
+          el.tokenStatusBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/60';
+          return;
+        }
+        
+        const alg = (headerObj.alg && ALG_HASH_MAP[headerObj.alg]) ? headerObj.alg : el.algSelect.value;
+        const hashName = ALG_HASH_MAP[alg] || 'SHA-256';
+        el.secretAlgBadge.textContent = `HMAC-${hashName}`;
+        
+        try {
+          const encodedHeader = base64UrlEncodeJson(headerObj);
+          const encodedPayload = base64UrlEncodeJson(payloadObj);
+          const signingInput = `${encodedHeader}.${encodedPayload}`;
+          
+          // Web Crypto API requires non-empty key material
+          const usableKeyBytes = keyBytes.length > 0 ? keyBytes : new Uint8Array([0]);
+          const cryptoKey = await crypto.subtle.importKey(
+            'raw',
+            usableKeyBytes,
+            { name: 'HMAC', hash: { name: hashName } },
+            false,
+            ['sign']
+          );
+          
+          const signatureBuffer = await crypto.subtle.sign(
+            'HMAC',
+            cryptoKey,
+            new TextEncoder().encode(signingInput)
+          );
+          const encodedSig = base64UrlEncodeBytes(new Uint8Array(signatureBuffer));
+          const fullToken = `${signingInput}.${encodedSig}`;
+          
+          state.encodedToken = fullToken;
+          state.headerObj = headerObj;
+          state.payloadObj = payloadObj;
+          
+          // Render color-coded token
+          el.tokenOutput.innerHTML =
+            `<span class="text-sky-600 dark:text-sky-400">${escapeHtml(encodedHeader)}</span>` +
+            `<span class="text-slate-400 dark:text-slate-500 font-bold">.</span>` +
+            `<span class="text-indigo-600 dark:text-indigo-400">${escapeHtml(encodedPayload)}</span>` +
+            `<span class="text-slate-400 dark:text-slate-500 font-bold">.</span>` +
+            `<span class="text-teal-600 dark:text-teal-400">${escapeHtml(encodedSig)}</span>`;
+            
+          // Update stats & live status
+          const byteLen = new TextEncoder().encode(fullToken).length;
+          el.tokenStats.textContent = `${fullToken.length} chars · ${byteLen} B`;
+          el.tokenStatusBadge.textContent = 'Live';
+          el.tokenStatusBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60';
+          
+          // Optional debounced auto-save
+          if (el.autoSaveToggle.checked) {
+            clearTimeout(state.autoSaveTimer);
+            state.autoSaveTimer = setTimeout(() => {
+              saveCurrentToHistory(false);
+            }, 1200);
+          }
+        } catch (err) {
+          el.tokenStatusBadge.textContent = 'Signing Error';
+          el.tokenStatusBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/60';
+          el.secretError.textContent = `Signing error: ${err.message}`;
+          el.secretError.classList.remove('hidden');
+        }
+      }
+      
+      // --- Payload Mutation Helper ---
+      function mutatePayload(mutator) {
+        let obj = {};
+        try {
+          const parsed = JSON.parse(el.payloadInput.value || '{}');
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            obj = parsed;
+          }
+        } catch {
+          obj = {};
+        }
+        mutator(obj);
+        el.payloadInput.value = JSON.stringify(obj, null, 2);
+        encodeJWT();
+      }
+      
+      // --- History Management ---
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_HISTORY);
+          return raw ? JSON.parse(raw) : [];
+        } catch {
+          return [];
+        }
+      }
+      
+      function saveHistory(items) {
+        try {
+          localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(items));
+        } catch {
+          // ignore storage quota errors
+        }
+        el.historyCount.textContent = String(items.length);
+      }
+      
+      function saveCurrentToHistory(showFeedback = true) {
+        if (!state.encodedToken || !state.headerObj || !state.payloadObj) {
+          if (showFeedback) showToast('Fix input errors before saving');
+          return;
+        }
+        let items = loadHistory();
+        items = items.filter((item) => item.token !== state.encodedToken);
+        const label =
+          state.payloadObj.name ||
+          state.payloadObj.email ||
+          state.payloadObj.sub ||
+          state.payloadObj.iss ||
+          'Encoded JWT';
+        items.unshift({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          token: state.encodedToken,
+          alg: state.headerObj.alg || el.algSelect.value || 'HS256',
+          header: state.headerObj,
+          payload: state.payloadObj,
+          secret: el.secretInput.value,
+          isBase64Secret: el.base64SecretToggle.checked,
+          label: String(label).slice(0, 40),
+          savedAt: Date.now(),
+        });
+        if (items.length > MAX_HISTORY) {
+          items = items.slice(0, MAX_HISTORY);
+        }
+        saveHistory(items);
+        if (showFeedback) showToast('Saved to history');
+      }
+      
+      function renderHistoryList() {
+        const items = loadHistory();
+        el.historyCount.textContent = String(items.length);
+        
+        if (items.length === 0) {
+          el.historyList.innerHTML = `
+            <div class="text-center py-12 text-slate-400">
+              <p class="text-sm font-medium">No history yet</p>
+              <p class="text-xs mt-1">Click "Save to History" or enable auto-save to store encoded JWTs here.</p>
+            </div>
+          `;
+          return;
+        }
+        
+        el.historyList.innerHTML = items
+          .map(
+            (item) => `
+              <div class="group p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 bg-white dark:bg-slate-900/80 transition">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(item.label)}</span>
+                      <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400">${escapeHtml(item.alg)}</span>
+                    </div>
+                    <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(item.token)}</p>
+                    <p class="text-[10px] text-slate-400 mt-1">${escapeHtml(new Date(item.savedAt).toLocaleString())}</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <button type="button" data-load-id="${escapeHtml(item.id)}"
+                    class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 dark:text-indigo-300 transition cursor-pointer">
+                    Load
+                  </button>
+                  <button type="button" data-copy-token="${escapeHtml(item.token)}"
+                    class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 transition cursor-pointer">
+                    Copy
+                  </button>
+                  <button type="button" data-delete-id="${escapeHtml(item.id)}"
+                    class="ml-auto px-2 py-1 rounded-lg text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer">
+                    Delete
+                  </button>
+                </div>
+              </div>
+            `
+          )
+          .join('');
+      }
+      
+      function openHistory() {
+        renderHistoryList();
+        el.historyOverlay.classList.remove('hidden');
+      }
+      
+      function closeHistory() {
+        el.historyOverlay.classList.add('hidden');
+      }
+      
+      // --- Event Listeners ---
+      el.headerInput.addEventListener('input', encodeJWT);
+      el.payloadInput.addEventListener('input', encodeJWT);
+      el.secretInput.addEventListener('input', encodeJWT);
+      
+      el.algSelect.addEventListener('change', () => {
+        const alg = el.algSelect.value;
+        try {
+          const obj = JSON.parse(el.headerInput.value || '{}');
+          if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+            obj.alg = alg;
+            el.headerInput.value = JSON.stringify(obj, null, 2);
+          }
+        } catch {
+          el.headerInput.value = JSON.stringify({ alg, typ: 'JWT' }, null, 2);
+        }
+        encodeJWT();
+      });
+      
+      el.prettyHeaderBtn.addEventListener('click', () => {
+        try {
+          el.headerInput.value = JSON.stringify(JSON.parse(el.headerInput.value), null, 2);
+          encodeJWT();
+        } catch {
+          showToast('Invalid Header JSON');
+        }
+      });
+      el.compactHeaderBtn.addEventListener('click', () => {
+        try {
+          el.headerInput.value = JSON.stringify(JSON.parse(el.headerInput.value));
+          encodeJWT();
+        } catch {
+          showToast('Invalid Header JSON');
+        }
+      });
+      el.copyHeaderBtn.addEventListener('click', () => copyText(el.headerInput.value, 'Header JSON copied!'));
+      
+      el.prettyPayloadBtn.addEventListener('click', () => {
+        try {
+          el.payloadInput.value = JSON.stringify(JSON.parse(el.payloadInput.value), null, 2);
+          encodeJWT();
+        } catch {
+          showToast('Invalid Payload JSON');
+        }
+      });
+      el.compactPayloadBtn.addEventListener('click', () => {
+        try {
+          el.payloadInput.value = JSON.stringify(JSON.parse(el.payloadInput.value));
+          encodeJWT();
+        } catch {
+          showToast('Invalid Payload JSON');
+        }
+      });
+      el.copyPayloadBtn.addEventListener('click', () => copyText(el.payloadInput.value, 'Payload JSON copied!'));
+      
+      // Quick claim buttons
+      document.querySelectorAll('.claim-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const hours = Number(btn.getAttribute('data-exp-hours'));
+          const now = Math.floor(Date.now() / 1000);
+          mutatePayload((obj) => {
+            obj.exp = now + hours * 3600;
+          });
+          showToast(`Set exp to +${hours === 168 ? '7d' : hours + 'h'}`);
+        });
+      });
+      
+      el.setIatBtn.addEventListener('click', () => {
+        const now = Math.floor(Date.now() / 1000);
+        mutatePayload((obj) => {
+          obj.iat = now;
+        });
+        showToast('Set iat = now');
+      });
+      
+      el.genJtiBtn.addEventListener('click', () => {
+        mutatePayload((obj) => {
+          obj.jti = generateUuid();
+        });
+        showToast('Generated jti UUID');
+      });
+      
+      // Secret controls
+      el.toggleSecretBtn.addEventListener('click', () => {
+        const isPw = el.secretInput.type === 'password';
+        el.secretInput.type = isPw ? 'text' : 'password';
+        el.toggleSecretBtn.textContent = isPw ? 'Hide' : 'Show';
+      });
+      
+      el.base64SecretToggle.addEventListener('change', () => {
+        el.secretHint.textContent = el.base64SecretToggle.checked ? 'Base64 / Base64URL decoded' : 'UTF-8 bytes';
+        encodeJWT();
+      });
+      
+      el.genSecretBtn.addEventListener('click', () => {
+        const bytes = new Uint8Array(32);
+        crypto.getRandomValues(bytes);
+        el.secretInput.value = base64UrlEncodeBytes(bytes);
+        el.secretInput.type = 'text';
+        el.toggleSecretBtn.textContent = 'Hide';
+        el.base64SecretToggle.checked = true;
+        el.secretHint.textContent = 'Base64 / Base64URL decoded';
+        encodeJWT();
+        showToast('Random 256-bit secret generated');
+      });
+      
+      el.copySecretBtn.addEventListener('click', () => copyText(el.secretInput.value, 'Secret copied!'));
+      
+      // Toolbar buttons
+      el.loadSampleBtn.addEventListener('click', () => {
+        loadSample();
+        showToast('Sample JWT loaded');
+      });
+      
+      el.resetBtn.addEventListener('click', () => {
+        el.algSelect.value = 'HS256';
+        el.headerInput.value = JSON.stringify({ alg: 'HS256', typ: 'JWT' }, null, 2);
+        el.payloadInput.value = JSON.stringify({}, null, 2);
+        el.secretInput.value = '';
+        el.base64SecretToggle.checked = false;
+        el.secretHint.textContent = 'UTF-8 bytes';
+        encodeJWT();
+        showToast('Editors reset');
+      });
+      
+      // Output controls
+      el.wrapToggleBtn.addEventListener('click', () => {
+        state.wordWrap = !state.wordWrap;
+        el.tokenOutput.classList.toggle('break-all', state.wordWrap);
+        el.tokenOutput.classList.toggle('whitespace-nowrap', !state.wordWrap);
+        el.wrapToggleBtn.textContent = `Wrap: ${state.wordWrap ? 'On' : 'Off'}`;
+      });
+      
+      el.copyTokenBtn.addEventListener('click', () => {
+        if (!state.encodedToken) return;
+        const ok = copyText(state.encodedToken, 'JWT copied to clipboard!');
+        if (ok) {
+          el.copyTokenLabel.textContent = 'Copied!';
+          setTimeout(() => {
+            el.copyTokenLabel.textContent = 'Copy Token';
+          }, 1500);
+        }
+      });
+      
+      el.saveHistoryBtn.addEventListener('click', () => saveCurrentToHistory(true));
+      
+      // History drawer events
+      el.historyBtn.addEventListener('click', openHistory);
+      el.closeHistoryBtn.addEventListener('click', closeHistory);
+      el.historyBackdrop.addEventListener('click', closeHistory);
+      
+      el.historyList.addEventListener('click', (e) => {
+        const loadBtn = e.target.closest('[data-load-id]');
+        if (loadBtn) {
+          const id = loadBtn.getAttribute('data-load-id');
+          const item = loadHistory().find((i) => i.id === id);
+          if (item) {
+            el.headerInput.value = JSON.stringify(item.header, null, 2);
+            el.payloadInput.value = JSON.stringify(item.payload, null, 2);
+            el.secretInput.value = item.secret || '';
+            el.base64SecretToggle.checked = Boolean(item.isBase64Secret);
+            el.secretHint.textContent = item.isBase64Secret ? 'Base64 / Base64URL decoded' : 'UTF-8 bytes';
+            if (item.alg && ALG_HASH_MAP[item.alg]) el.algSelect.value = item.alg;
+            encodeJWT();
+            closeHistory();
+            showToast('Loaded from history');
+          }
+          return;
+        }
+        const copyBtn = e.target.closest('[data-copy-token]');
+        if (copyBtn) {
+          copyText(copyBtn.getAttribute('data-copy-token'), 'Token copied!');
+          return;
+        }
+        const delBtn = e.target.closest('[data-delete-id]');
+        if (delBtn) {
+          const id = delBtn.getAttribute('data-delete-id');
+          const items = loadHistory().filter((i) => i.id !== id);
+          saveHistory(items);
+          renderHistoryList();
+        }
+      });
+      
+      el.clearHistoryBtn.addEventListener('click', () => {
+        saveHistory([]);
+        renderHistoryList();
+        showToast('History cleared');
+      });
+      
+      // --- Init ---
+      initTheme();
+      el.historyCount.textContent = String(loadHistory().length);
+      loadSample();
+    })();
+  </script>
+  <section class=seo>
+        Build and sign JSON Web Tokens right in your browser with this free, client-side JWT Encoder.
+        Edit your Header and Payload JSON with live syntax validation, use one-click claim helpers
+        (+1h exp, +24h exp, +7d exp, Set iat = now, and UUID jti generation), and sign tokens using
+        HS256, HS384, or HS512 via the native Web Crypto API—without ever sending secrets or payloads
+        to a server. Featuring a calm sky-blue header accent, color-coded live token output,
+        Base64/Base64URL secret support, a random 256-bit secret generator, local history, and
+        light/dark mode support, it is a fast, private companion for everyday API development
+        and debugging.
+  </section>
+</body>
+</html>
