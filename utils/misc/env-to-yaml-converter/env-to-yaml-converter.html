@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>.env to Docker Compose / Kubernetes Secret Converter</title>
+  
+  <meta name="description" content="Convert .env files to Docker Compose YAML and Base64-encoded Kubernetes Secrets instantly. 100% client-side, private, with copy, import/export, and history." />
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom subtle scrollbars for code editors */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.65);
+    }
+    .yaml-key { color: #0284c7; }
+    .dark .yaml-key { color: #38bdf8; }
+    .yaml-str { color: #059669; }
+    .dark .yaml-str { color: #34d399; }
+    .yaml-comment { color: #64748b; font-style: italic; }
+    .dark .yaml-comment { color: #94a3b8; font-style: italic; }
+    .yaml-dash { color: #d97706; font-weight: 600; }
+    .dark .yaml-dash { color: #fbbf24; font-weight: 600; }
+  </style>
+  
+    <style>
+    
+    
+  .seo {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    
+    
+    </style>
+    
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-sky-500 flex items-center justify-center text-white shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight truncate">
+            .env Converter
+          </h1>
+          <p class="hidden sm:block text-xs text-slate-500 dark:text-slate-400 truncate">
+            Docker Compose &amp; Kubernetes Secret YAML Generator
+          </p>
+        </div>
+      </div>
+      
+      <!-- Trust Badge (Desktop) -->
+      <div class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/80 text-emerald-700 dark:text-emerald-300 text-xs font-medium shadow-sm">
+        <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+        <span>100% client-side — nothing leaves your machine</span>
+      </div>
+      
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="historyToggleBtn" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>History</span>
+          <span id="historyCountBadge" class="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/70 dark:text-indigo-300">0</span>
+        </button>
+        
+        <button id="themeToggleBtn" type="button" aria-label="Toggle dark mode"
+          class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+          <!-- Sun icon (shown in dark mode) -->
+          <svg id="sunIcon" class="w-4 h-4 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <!-- Moon icon (shown in light mode) -->
+          <svg id="moonIcon" class="w-4 h-4 block dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    
+    <!-- Trust Badge (Mobile) -->
+    <div class="md:hidden px-4 pb-2.5">
+      <div class="inline-flex w-full items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/80 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium">
+        <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+        <span>100% client-side — nothing leaves your machine</span>
+      </div>
+    </div>
+  </header>
+  
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+    
+      <!-- LEFT PANEL: .env Input -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden">
+        <!-- Panel Header -->
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/60">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+            <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-100">.env Input</h2>
+          </div>
+          
+          <!-- Input Action Toolbar -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="pasteBtn" type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+              </svg>
+              Paste
+            </button>
+            
+            <label class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              Import .env
+              <input id="importFileInput" type="file" accept=".env,.txt,text/plain" class="hidden" />
+            </label>
+            
+            <button id="sampleBtn" type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/80 transition-colors cursor-pointer">
+              Load Sample
+            </button>
+            
+            <button id="clearBtn" type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-transparent hover:border-rose-200 dark:hover:border-rose-900/60 transition-colors cursor-pointer">
+              Clear
+            </button>
+          </div>
+        </div>
+        
+        <!-- Textarea Container (supports drag & drop) -->
+        <div id="dropZone" class="relative flex-1 flex flex-col min-h-[380px] lg:min-h-[500px]">
+          <textarea id="envInput" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"
+            placeholder="# Paste your .env variables here or drag & drop a .env file&#10;API_KEY=12345&#10;DATABASE_URL=&quot;postgres://user:pass@localhost:5432/app&quot;&#10;DEBUG=false"
+            class="flex-1 w-full p-4 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-mono text-[13px] leading-6 resize-none focus:outline-none placeholder:text-slate-400 dark:placeholder:text-slate-600"></textarea>
+        </div>
+        
+        <!-- Input Status Footer -->
+        <div class="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span id="parsedCountBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">
+              0 variables
+            </span>
+            <span id="warningCountBadge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
+              0 skipped
+            </span>
+          </div>
+          <span class="text-slate-400 dark:text-slate-500">Supports quotes, comments, export prefix &amp; "=" in values</span>
+        </div>
+      </section>
+      
+      <!-- RIGHT PANEL: Formatted Output -->
+      <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden">
+        <!-- Tab Switcher & Primary Output Actions -->
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/60">
+          <!-- Tabs -->
+          <div class="inline-flex p-0.5 rounded-xl bg-slate-200/70 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <button id="tabCompose" type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm">
+              Docker Compose
+            </button>
+            <button id="tabK8s" type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100">
+              Kubernetes Secret
+            </button>
+          </div>
+          
+          <!-- Output Action Buttons -->
+          <div class="flex items-center gap-1.5">
+            <button id="saveHistoryBtn" type="button" title="Save snapshot to history"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+              </svg>
+              <span class="hidden sm:inline">Save</span>
+            </button>
+            
+            <button id="exportBtn" type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span class="hidden sm:inline">Export</span>
+            </button>
+            
+            <button id="copyBtn" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition-colors cursor-pointer">
+              <svg id="copyIcon" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span id="copyBtnText">Copy YAML</span>
+            </button>
+          </div>
+        </div>
+        
+        <!-- Format-Specific Options Bar -->
+        <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/30 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+          <!-- Docker Compose Options -->
+          <div id="composeOptions" class="flex flex-wrap items-center gap-x-4 gap-y-2 w-full">
+            <div class="flex items-center gap-2">
+              <span class="text-slate-500 dark:text-slate-400 font-medium">Format:</span>
+              <div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
+                <button id="composeArrayBtn" type="button"
+                  class="px-2.5 py-1 font-medium bg-indigo-600 text-white cursor-pointer transition-colors">
+                  Array (- K=V)
+                </button>
+                <button id="composeMapBtn" type="button"
+                  class="px-2.5 py-1 font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer transition-colors">
+                  Map (K: "V")
+                </button>
+              </div>
+            </div>
+            
+            <label class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+              <input id="preserveCommentsToggle" type="checkbox" checked class="rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500" />
+              <span>Preserve comments</span>
+            </label>
+          </div>
+          
+          <!-- Kubernetes Secret Options -->
+          <div id="k8sOptions" class="hidden flex-wrap items-center gap-x-3 gap-y-2 w-full">
+            <div class="flex items-center gap-1.5">
+              <label for="k8sSecretName" class="text-slate-500 dark:text-slate-400 font-medium">Name:</label>
+              <input id="k8sSecretName" type="text" value="my-app-secret"
+                class="w-36 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            
+            <div class="flex items-center gap-1.5">
+              <label for="k8sNamespace" class="text-slate-500 dark:text-slate-400 font-medium">Namespace:</label>
+              <input id="k8sNamespace" type="text" value="default"
+                class="w-28 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            
+            <div class="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden ml-auto">
+              <button id="k8sBase64Btn" type="button"
+                class="px-2.5 py-1 font-medium bg-indigo-600 text-white cursor-pointer transition-colors">
+                data (Base64)
+              </button>
+              <button id="k8sStringDataBtn" type="button"
+                class="px-2.5 py-1 font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer transition-colors">
+                stringData
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Syntax-Highlighted Output Area -->
+        <div class="relative flex-1 flex bg-slate-50/60 dark:bg-slate-950/60 min-h-[380px] lg:min-h-[500px] overflow-auto">
+          <pre id="lineNumbers" aria-hidden="true"
+            class="py-4 pl-3 pr-2.5 text-right select-none font-mono text-[13px] leading-6 text-slate-400 dark:text-slate-600 border-r border-slate-200/80 dark:border-slate-800/80 shrink-0"></pre>
+          <pre id="yamlOutput"
+            class="flex-1 py-4 px-4 font-mono text-[13px] leading-6 text-slate-800 dark:text-slate-100 whitespace-pre overflow-x-auto"></pre>
+        </div>
+        
+        <!-- Output Footer -->
+        <div class="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span id="outputFilenameHint" class="font-mono">docker-compose.env.yml</span>
+          <span id="outputStats">0 lines</span>
+        </div>
+      </section>
+      
+    </div>
+  </main>
+  
+  <!-- History Slide-over Drawer -->
+  <div id="historyOverlay" class="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] hidden transition-opacity"></div>
+  <aside id="historyDrawer"
+    class="fixed top-0 right-0 z-50 h-full w-full max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl transform translate-x-full transition-transform duration-200 flex flex-col">
+    <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-indigo-600 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <h2 class="text-sm font-semibold">Conversion History</h2>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="clearHistoryBtn" type="button"
+          class="text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer">
+          Clear All
+        </button>
+        <button id="closeHistoryBtn" type="button" aria-label="Close history"
+          class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    
+    <div id="historyList" class="flex-1 overflow-y-auto p-4 space-y-3">
+      <!-- Populated dynamically -->
+    </div>
+    
+    <div class="px-5 py-3 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-400 dark:text-slate-500 bg-slate-50/70 dark:bg-slate-900/60">
+      Stored locally in your browser's <code class="font-mono">localStorage</code>. Nothing is ever sent to a server.
+    </div>
+  </aside>
+  
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  
+  <script>
+    (function () {
+      'use strict';
+      
+      const STORAGE_KEY_HISTORY = 'env_converter_history_v1';
+      const STORAGE_KEY_THEME = 'env_converter_theme_v1';
+      const MAX_HISTORY = 25;
+      
+      const SAMPLE_ENV = `# Application Settings
+NODE_ENV=production
+PORT=8080
+APP_URL="https://app.example.com"
+
+# Database & Cache
+DATABASE_URL="postgres://admin:s3cr3t@db.internal:5432/prod_db?sslmode=require"
+REDIS_URL=redis://cache.internal:6379/0
+
+# Third-Party API Keys
+export STRIPE_API_KEY="sk_live_51ExampleKey==WithEquals"
+SENDGRID_KEY='SG.mock-key-12345'
+FEATURE_FLAG_BETA=true
+EMPTY_VAR=`;
+
+      // State
+      const state = {
+        activeTab: 'compose',        // 'compose' | 'k8s'
+        composeFormat: 'array',      // 'array' | 'map'
+        preserveComments: true,
+        k8sMode: 'data',             // 'data' | 'stringData'
+        k8sSecretName: 'my-app-secret',
+        k8sNamespace: 'default',
+        rawOutput: '',
+        parsedCount: 0,
+      };
+      
+      // DOM References
+      const envInput = document.getElementById('envInput');
+      const yamlOutput = document.getElementById('yamlOutput');
+      const lineNumbers = document.getElementById('lineNumbers');
+      const parsedCountBadge = document.getElementById('parsedCountBadge');
+      const warningCountBadge = document.getElementById('warningCountBadge');
+      const outputFilenameHint = document.getElementById('outputFilenameHint');
+      const outputStats = document.getElementById('outputStats');
+      
+      const tabCompose = document.getElementById('tabCompose');
+      const tabK8s = document.getElementById('tabK8s');
+      const composeOptions = document.getElementById('composeOptions');
+      const k8sOptions = document.getElementById('k8sOptions');
+      const composeArrayBtn = document.getElementById('composeArrayBtn');
+      const composeMapBtn = document.getElementById('composeMapBtn');
+      const preserveCommentsToggle = document.getElementById('preserveCommentsToggle');
+      const k8sSecretNameInput = document.getElementById('k8sSecretName');
+      const k8sNamespaceInput = document.getElementById('k8sNamespace');
+      const k8sBase64Btn = document.getElementById('k8sBase64Btn');
+      const k8sStringDataBtn = document.getElementById('k8sStringDataBtn');
+      
+      const pasteBtn = document.getElementById('pasteBtn');
+      const importFileInput = document.getElementById('importFileInput');
+      const sampleBtn = document.getElementById('sampleBtn');
+      const clearBtn = document.getElementById('clearBtn');
+      const copyBtn = document.getElementById('copyBtn');
+      const copyBtnText = document.getElementById('copyBtnText');
+      const exportBtn = document.getElementById('exportBtn');
+      const saveHistoryBtn = document.getElementById('saveHistoryBtn');
+      const dropZone = document.getElementById('dropZone');
+      
+      const historyToggleBtn = document.getElementById('historyToggleBtn');
+      const historyCountBadge = document.getElementById('historyCountBadge');
+      const historyOverlay = document.getElementById('historyOverlay');
+      const historyDrawer = document.getElementById('historyDrawer');
+      const closeHistoryBtn = document.getElementById('closeHistoryBtn');
+      const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+      const historyList = document.getElementById('historyList');
+      
+      const themeToggleBtn = document.getElementById('themeToggleBtn');
+      const toastContainer = document.getElementById('toastContainer');
+      
+      // ---------- Theme Management ----------
+      function initTheme() {
+        const saved = localStorage.getItem(STORAGE_KEY_THEME);
+        if (saved === 'dark') {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      }
+      
+      themeToggleBtn.addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem(STORAGE_KEY_THEME, isDark ? 'dark' : 'light');
+      });
+      
+      // ---------- Toast Notifications ----------
+      function showToast(message, type = 'success') {
+        const toast = document.createElement('div');
+        const styles = {
+          success: 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-slate-700 dark:border-slate-200',
+          error: 'bg-rose-600 text-white border-rose-500',
+          info: 'bg-indigo-600 text-white border-indigo-500',
+        };
+        toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl text-xs font-medium shadow-lg border flex items-center gap-2 transition-all duration-200 transform translate-y-2 opacity-0 ${styles[type] || styles.success}`;
+        toast.textContent = message;
+        toastContainer.appendChild(toast);
+        
+        requestAnimationFrame(() => {
+          toast.classList.remove('translate-y-2', 'opacity-0');
+        });
+        
+        setTimeout(() => {
+          toast.classList.add('translate-y-2', 'opacity-0');
+          setTimeout(() => toast.remove(), 200);
+        }, 2400);
+      }
+      
+      // ---------- UTF-8 Safe Base64 Encoding ----------
+      function utf8ToBase64(str) {
+        try {
+          const bytes = new TextEncoder().encode(str);
+          let binary = '';
+          for (let i = 0; i < bytes.length; i++) {
+            binary += String.fromCharCode(bytes[i]);
+          }
+          return btoa(binary);
+        } catch (err) {
+          return btoa(unescape(encodeURIComponent(str)));
+        }
+      }
+      
+      // ---------- .env Parser ----------
+      function parseEnv(rawText) {
+        const lines = rawText.split(/\r?\n/);
+        const entries = [];
+        let varCount = 0;
+        let warningCount = 0;
+        
+        for (let i = 0; i < lines.length; i++) {
+          const rawLine = lines[i];
+          const trimmed = rawLine.trim();
+          
+          if (!trimmed) {
+            entries.push({ type: 'blank' });
+            continue;
+          }
+          
+          if (trimmed.startsWith('#')) {
+            entries.push({ type: 'comment', text: trimmed });
+            continue;
+          }
+          
+          // Remove optional leading "export "
+          let workLine = trimmed;
+          if (/^export\s+/.test(workLine)) {
+            workLine = workLine.replace(/^export\s+/, '');
+          }
+          
+          const eqIndex = workLine.indexOf('=');
+          if (eqIndex <= 0) {
+            warningCount++;
+            entries.push({ type: 'warning', text: trimmed });
+            continue;
+          }
+          
+          const key = workLine.slice(0, eqIndex).trim();
+          if (!key) {
+            warningCount++;
+            continue;
+          }
+          
+          let value = workLine.slice(eqIndex + 1).trim();
+          
+          // Handle quoted values
+          if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+            value = value.slice(1, -1)
+              .replace(/\\n/g, '\n')
+              .replace(/\\r/g, '\r')
+              .replace(/\\"/g, '"')
+              .replace(/\\\\/g, '\\');
+          } else if (value.length >= 2 && value.startsWith("'") && value.endsWith("'")) {
+            value = value.slice(1, -1)
+              .replace(/\\'/g, "'");
+          } else {
+            // Strip inline comments only if preceded by whitespace
+            const inlineCommentIdx = value.search(/\s+#/);
+            if (inlineCommentIdx !== -1) {
+              value = value.slice(0, inlineCommentIdx).trim();
+            }
+          }
+          
+          varCount++;
+          entries.push({ type: 'pair', key, value });
+        }
+        
+        return { entries, varCount, warningCount };
+      }
+      
+      // ---------- YAML Formatting Helpers ----------
+      function escapeYamlDoubleQuoted(str) {
+        return str
+          .replace(/\\/g, '\\\\')
+          .replace(/"/g, '\\"')
+          .replace(/\n/g, '\\n')
+          .replace(/\r/g, '\\r');
+      }
+      
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+      
+      function generateOutput() {
+        const { entries, varCount, warningCount } = parseEnv(envInput.value);
+        state.parsedCount = varCount;
+        
+        // Update input badges
+        parsedCountBadge.textContent = `${varCount} ${varCount === 1 ? 'variable' : 'variables'}`;
+        if (warningCount > 0) {
+          warningCountBadge.textContent = `${warningCount} skipped`;
+          warningCountBadge.classList.remove('hidden');
+        } else {
+          warningCountBadge.classList.add('hidden');
+        }
+        
+        const lines = [];
+        
+        if (state.activeTab === 'compose') {
+          outputFilenameHint.textContent = 'docker-compose.env.yml';
+          lines.push('environment:');
+          if (varCount === 0 && !entries.some((e) => e.type === 'comment' && state.preserveComments)) {
+            lines.push('  # Add .env variables on the left to generate YAML');
+          } else {
+            for (const entry of entries) {
+              if (entry.type === 'comment' && state.preserveComments) {
+                lines.push(`  ${entry.text}`);
+              } else if (entry.type === 'pair') {
+                if (state.composeFormat === 'array') {
+                  lines.push(`  - ${entry.key}=${entry.value}`);
+                } else {
+                  lines.push(`  ${entry.key}: "${escapeYamlDoubleQuoted(entry.value)}"`);
+                }
+              }
+            }
+          }
+        } else {
+          outputFilenameHint.textContent = 'k8s-secret.yaml';
+          const secretName = (k8sSecretNameInput.value || 'my-app-secret').trim() || 'my-app-secret';
+          const namespace = (k8sNamespaceInput.value || 'default').trim() || 'default';
+          
+          lines.push('apiVersion: v1');
+          lines.push('kind: Secret');
+          lines.push('metadata:');
+          lines.push(`  name: ${secretName}`);
+          lines.push(`  namespace: ${namespace}`);
+          lines.push('type: Opaque');
+          lines.push(state.k8sMode === 'data' ? 'data:' : 'stringData:');
+          
+          if (varCount === 0) {
+            lines.push('  # Add .env variables on the left to generate Secret entries');
+          } else {
+            for (const entry of entries) {
+              if (entry.type === 'pair') {
+                if (state.k8sMode === 'data') {
+                  lines.push(`  ${entry.key}: ${utf8ToBase64(entry.value)}`);
+                } else {
+                  lines.push(`  ${entry.key}: "${escapeYamlDoubleQuoted(entry.value)}"`);
+                }
+              }
+            }
+          }
+        }
+        
+        const raw = lines.join('\n');
+        state.rawOutput = raw;
+        
+        // Render line numbers
+        lineNumbers.textContent = lines.map((_, idx) => idx + 1).join('\n');
+        outputStats.textContent = `${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`;
+        
+        // Lightweight syntax highlighting
+        const highlighted = lines.map((line) => {
+          const escaped = escapeHtml(line);
+          if (/^\s*#/.test(line)) {
+            return `<span class="yaml-comment">${escaped}</span>`;
+          }
+          if (/^\s*-\s+/.test(line)) {
+            return escaped.replace(/^(\s*)(-)(\s+)([^=]*)(=)(.*)$/, '$1<span class="yaml-dash">$2</span>$3<span class="yaml-key">$4</span>$5<span class="yaml-str">$6</span>');
+          }
+          if (/^(\s*)([^:\s]+):(.*)$/.test(line)) {
+            return escaped.replace(/^(\s*)([^:\s]+)(:)(.*)$/, '$1<span class="yaml-key">$2</span>$3<span class="yaml-str">$4</span>');
+          }
+          return escaped;
+        });
+        
+        yamlOutput.innerHTML = highlighted.join('\n');
+      }
+      
+      // ---------- UI Tab / Toggle Sync ----------
+      function updateTabUI() {
+        const isCompose = state.activeTab === 'compose';
+        tabCompose.className = isCompose
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100';
+        tabK8s.className = !isCompose
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100';
+          
+        composeOptions.classList.toggle('hidden', !isCompose);
+        k8sOptions.classList.toggle('hidden', isCompose);
+        k8sOptions.classList.toggle('flex', !isCompose);
+        generateOutput();
+      }
+      
+      function updateComposeFormatUI() {
+        const isArray = state.composeFormat === 'array';
+        composeArrayBtn.className = isArray
+          ? 'px-2.5 py-1 font-medium bg-indigo-600 text-white cursor-pointer transition-colors'
+          : 'px-2.5 py-1 font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer transition-colors';
+        composeMapBtn.className = !isArray
+          ? 'px-2.5 py-1 font-medium bg-indigo-600 text-white cursor-pointer transition-colors'
+          : 'px-2.5 py-1 font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer transition-colors';
+        generateOutput();
+      }
+      
+      function updateK8sModeUI() {
+        const isData = state.k8sMode === 'data';
+        k8sBase64Btn.className = isData
+          ? 'px-2.5 py-1 font-medium bg-indigo-600 text-white cursor-pointer transition-colors'
+          : 'px-2.5 py-1 font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer transition-colors';
+        k8sStringDataBtn.className = !isData
+          ? 'px-2.5 py-1 font-medium bg-indigo-600 text-white cursor-pointer transition-colors'
+          : 'px-2.5 py-1 font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer transition-colors';
+        generateOutput();
+      }
+      
+      // ---------- Clipboard Copy (with iFrame-safe fallback) ----------
+      function copyToClipboard(text) {
+        if (!text) return false;
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (e) {
+          ok = false;
+        }
+        document.body.removeChild(temp);
+        return ok;
+      }
+      
+      copyBtn.addEventListener('click', () => {
+        if (state.parsedCount === 0) {
+          showToast('Add some .env variables first', 'info');
+          return;
+        }
+        const ok = copyToClipboard(state.rawOutput);
+        if (ok) {
+          copyBtnText.textContent = 'Copied!';
+          saveToHistory(true);
+          showToast('YAML copied to clipboard', 'success');
+          setTimeout(() => { copyBtnText.textContent = 'Copy YAML'; }, 1600);
+        } else {
+          showToast('Copy failed — please select and copy manually', 'error');
+        }
+      });
+      
+      // ---------- Paste / Import / Export / Clear ----------
+      pasteBtn.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const text = await navigator.clipboard.readText();
+            if (text) {
+              envInput.value = text;
+              generateOutput();
+              showToast('Pasted from clipboard', 'success');
+              return;
+            }
+          }
+          envInput.focus();
+          showToast('Press Ctrl+V / ⌘+V to paste into the editor', 'info');
+        } catch (e) {
+          envInput.focus();
+          showToast('Clipboard access blocked — press Ctrl+V / ⌘+V', 'info');
+        }
+      });
+      
+      function handleFileImport(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          envInput.value = String(e.target.result || '');
+          generateOutput();
+          showToast(`Imported ${file.name}`, 'success');
+        };
+        reader.onerror = () => showToast('Failed to read file', 'error');
+        reader.readAsText(file);
+      }
+      
+      importFileInput.addEventListener('change', (e) => {
+        handleFileImport(e.target.files[0]);
+        e.target.value = '';
+      });
+      
+      // Drag and drop on input area
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('ring-2', 'ring-indigo-500', 'ring-inset');
+      });
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('ring-2', 'ring-indigo-500', 'ring-inset');
+      });
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('ring-2', 'ring-indigo-500', 'ring-inset');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleFileImport(e.dataTransfer.files[0]);
+        }
+      });
+      
+      sampleBtn.addEventListener('click', () => {
+        envInput.value = SAMPLE_ENV;
+        generateOutput();
+        showToast('Sample .env loaded', 'info');
+      });
+      
+      clearBtn.addEventListener('click', () => {
+        envInput.value = '';
+        generateOutput();
+        showToast('Input cleared', 'info');
+      });
+      
+      exportBtn.addEventListener('click', () => {
+        if (state.parsedCount === 0) {
+          showToast('Nothing to export yet', 'info');
+          return;
+        }
+        const filename = state.activeTab === 'compose' ? 'docker-compose.env.yml' : 'k8s-secret.yaml';
+        const blob = new Blob([state.rawOutput + '\n'], { type: 'text/yaml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        saveToHistory(true);
+        showToast(`Downloaded ${filename}`, 'success');
+      });
+      
+      // ---------- History Management ----------
+      function loadHistory() {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY) || '[]');
+        } catch (e) {
+          return [];
+        }
+      }
+      
+      function persistHistory(items) {
+        try {
+          localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(items.slice(0, MAX_HISTORY)));
+        } catch (e) {
+          // ignore storage quota errors
+        }
+        renderHistory();
+      }
+      
+      function saveToHistory(silent = false) {
+        const input = envInput.value.trim();
+        if (!input || state.parsedCount === 0) {
+          if (!silent) showToast('Add .env variables before saving', 'info');
+          return;
+        }
+        const items = loadHistory();
+        const previewLine = input.split(/\r?\n/).find((l) => l.trim() && !l.trim().startsWith('#')) || input.slice(0, 40);
+        
+        // Avoid duplicate top entry
+        if (items[0] && items[0].input === input && items[0].target === state.activeTab) {
+          if (!silent) showToast('Already saved at top of history', 'info');
+          return;
+        }
+        
+        items.unshift({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          timestamp: new Date().toISOString(),
+          target: state.activeTab,
+          varCount: state.parsedCount,
+          input,
+          preview: previewLine.slice(0, 56),
+          k8sSecretName: k8sSecretNameInput.value,
+          k8sNamespace: k8sNamespaceInput.value,
+        });
+        
+        persistHistory(items);
+        if (!silent) showToast('Saved to history', 'success');
+      }
+      
+      function renderHistory() {
+        const items = loadHistory();
+        historyCountBadge.textContent = String(items.length);
+        
+        if (items.length === 0) {
+          historyList.innerHTML = `
+            <div class="text-center py-12 text-slate-400 dark:text-slate-500 text-xs">
+              No saved conversions yet.<br/>Copy, export, or click <strong>Save</strong> to add an entry.
+            </div>
+          `;
+          return;
+        }
+        
+        historyList.innerHTML = items.map((item) => {
+          const date = new Date(item.timestamp);
+          const timeStr = date.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+          const badge = item.target === 'compose'
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300">Docker Compose</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">K8s Secret</span>';
+            
+          return `
+            <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <div class="flex items-center gap-2">
+                  ${badge}
+                  <span class="text-[11px] text-slate-500 dark:text-slate-400">${item.varCount} vars</span>
+                </div>
+                <span class="text-[10px] text-slate-400 dark:text-slate-500">${timeStr}</span>
+              </div>
+              <div class="font-mono text-[11px] text-slate-700 dark:text-slate-300 truncate mb-2.5">${escapeHtml(item.preview)}</div>
+              <div class="flex items-center justify-end gap-2">
+                <button data-action="delete" data-id="${item.id}" type="button"
+                  class="px-2 py-1 rounded-md text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer">
+                  Delete
+                </button>
+                <button data-action="restore" data-id="${item.id}" type="button"
+                  class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">
+                  Restore
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+      
+      historyList.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const action = btn.dataset.action;
+        const items = loadHistory();
+        
+        if (action === 'delete') {
+          persistHistory(items.filter((i) => i.id !== id));
+          showToast('History entry deleted', 'info');
+        } else if (action === 'restore') {
+          const found = items.find((i) => i.id === id);
+          if (found) {
+            envInput.value = found.input;
+            state.activeTab = found.target || 'compose';
+            if (found.k8sSecretName) k8sSecretNameInput.value = found.k8sSecretName;
+            if (found.k8sNamespace) k8sNamespaceInput.value = found.k8sNamespace;
+            updateTabUI();
+            closeHistoryDrawer();
+            showToast('Restored from history', 'success');
+          }
+        }
+      });
+      
+      function openHistoryDrawer() {
+        historyOverlay.classList.remove('hidden');
+        historyDrawer.classList.remove('translate-x-full');
+      }
+      
+      function closeHistoryDrawer() {
+        historyOverlay.classList.add('hidden');
+        historyDrawer.classList.add('translate-x-full');
+      }
+      
+      historyToggleBtn.addEventListener('click', openHistoryDrawer);
+      closeHistoryBtn.addEventListener('click', closeHistoryDrawer);
+      historyOverlay.addEventListener('click', closeHistoryDrawer);
+      saveHistoryBtn.addEventListener('click', () => saveToHistory(false));
+      clearHistoryBtn.addEventListener('click', () => {
+        persistHistory([]);
+        showToast('History cleared', 'info');
+      });
+      
+      // ---------- Event Wiring ----------
+      envInput.addEventListener('input', generateOutput);
+      tabCompose.addEventListener('click', () => { state.activeTab = 'compose'; updateTabUI(); });
+      tabK8s.addEventListener('click', () => { state.activeTab = 'k8s'; updateTabUI(); });
+      composeArrayBtn.addEventListener('click', () => { state.composeFormat = 'array'; updateComposeFormatUI(); });
+      composeMapBtn.addEventListener('click', () => { state.composeFormat = 'map'; updateComposeFormatUI(); });
+      preserveCommentsToggle.addEventListener('change', (e) => { state.preserveComments = e.target.checked; generateOutput(); });
+      k8sBase64Btn.addEventListener('click', () => { state.k8sMode = 'data'; updateK8sModeUI(); });
+      k8sStringDataBtn.addEventListener('click', () => { state.k8sMode = 'stringData'; updateK8sModeUI(); });
+      k8sSecretNameInput.addEventListener('input', generateOutput);
+      k8sNamespaceInput.addEventListener('input', generateOutput);
+      
+      // ---------- Initialize ----------
+      initTheme();
+      envInput.value = SAMPLE_ENV;
+      renderHistory();
+      generateOutput();
+    })();
+  </script>
+  
+  <section class=seo>
+        Stop manually reformatting environment variables when moving from local development to production. Our free, 100% client-side .env
+        to Docker Compose & Kubernetes Secret Converter instantly transforms standard .env files into ready-to-use YAML arrays and maps for
+        docker-compose.yml, as well as Base64-encoded Kubernetes Secret manifests. Everything runs directly in your browser with zero server
+        uploads, keeping your API keys, tokens, and database credentials completely private. Paste your variables or drag and drop a .env file,
+        toggle between output formats, review syntax-highlighted YAML with line numbers, and copy or export your production-ready config in one
+        click—complete with UTF-8 safe Base64 encoding, local conversion history, and light/dark mode support.
+  </section>
+</body>
+</html>
