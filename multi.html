@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Multi-Row Resizable Iframes (Light Mode)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: system-ui, sans-serif; background: #f3f4f6; color: #1f2937; overflow: hidden; }
+  
+  /* App shell: switches between top bar and side bar */
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+  }
+  #app.tabs-side {
+    flex-direction: row;
+  }
+  
+  /* Tab Bar */
+  #tabbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    background: #ffffff;
+    border-bottom: 1px solid #d1d5db;
+    flex-shrink: 0;
+    overflow: visible;
+    position: relative;
+    z-index: 20;
+  }
+  #app.tabs-side #tabbar {
+    flex-direction: column;
+    align-items: stretch;
+    width: 195px;
+    border-bottom: none;
+    border-right: 1px solid #d1d5db;
+  }
+  
+  /* Split button + popover */
+  .split-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: stretch;
+    flex-shrink: 0;
+  }
+  .btn {
+    background: #f9fafb;
+    color: #111827;
+    border: 1px solid #cbd5e1;
+    padding: 4px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .btn:hover { background: #eef2f6; }
+  .btn.primary {
+    background: #2563eb;
+    color: #ffffff;
+    border-color: #1d4ed8;
+  }
+  .btn.primary:hover { background: #1d4ed8; }
+  .split-btn .btn-main {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+    border-right: none;
+  }
+  .split-btn .btn-arrow {
+    padding: 4px 7px;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    font-size: 11px;
+  }
+  
+  .popover {
+    margin: 0;
+    inset: auto;
+    position: fixed;
+    min-width: 280px;
+    max-width: 360px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+    padding: 4px;
+  }
+  .popover-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-radius: 4px;
+    padding: 7px 9px;
+    cursor: pointer;
+    color: #111827;
+  }
+  .popover-item:hover {
+    background: #eff6ff;
+  }
+  .popover-icon {
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .popover-icon img {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+    border-radius: 2px;
+  }
+  .popover-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .popover-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #1e293b;
+  }
+  .popover-url {
+    font-size: 11px;
+    color: #475569;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .popover-divider {
+    height: 1px;
+    background: #e2e8f0;
+    margin: 4px 0;
+  }
+  .popover-manage {
+    width: 100%;
+    text-align: left;
+    background: #f8fafc;
+    border: none;
+    border-radius: 4px;
+    padding: 6px 9px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #1d4ed8;
+    cursor: pointer;
+  }
+  .popover-manage:hover { background: #eff6ff; }
+  
+  .tabs-list {
+    display: flex;
+    gap: 4px;
+    flex: 1;
+    overflow: auto;
+    min-height: 0;
+  }
+  #app.tabs-side .tabs-list {
+    flex-direction: column;
+  }
+  
+  .tab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tab.active {
+    background: #eff6ff;
+    border-color: #2563eb;
+    color: #1d4ed8;
+  }
+  .tab-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+  .tab .close {
+    color: #64748b;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .tab .close:hover { color: #dc2626; }
+  
+  /* Workspace holding rows */
+  #workspace {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: #e5e7eb;
+  }
+  
+  .row {
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    min-height: 80px;
+    overflow: hidden;
+  }
+  
+  .pane {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 80px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    overflow: hidden;
+  }
+  
+  .pane-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #f1f5f9;
+    color: #334155;
+    padding: 2px 6px;
+    font-size: 11px;
+    border-bottom: 1px solid #cbd5e1;
+    flex-shrink: 0;
+    user-select: none;
+  }
+  .pane-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pane-header .close {
+    cursor: pointer;
+    color: #64748b;
+    padding: 0 4px;
+  }
+  .pane-header .close:hover { color: #dc2626; }
+  
+  .pane iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background: #ffffff;
+    flex: 1;
+  }
+  
+  /* Splitters */
+  .splitter-v {
+    width: 6px;
+    background: #e2e8f0;
+    cursor: col-resize;
+    flex-shrink: 0;
+    border-left: 1px solid #cbd5e1;
+    border-right: 1px solid #cbd5e1;
+  }
+  .splitter-v:hover, .splitter-v.dragging { background: #2563eb; }
+  
+  .splitter-h {
+    height: 6px;
+    background: #e2e8f0;
+    cursor: row-resize;
+    flex-shrink: 0;
+    border-top: 1px solid #cbd5e1;
+    border-bottom: 1px solid #cbd5e1;
+  }
+  .splitter-h:hover, .splitter-h.dragging { background: #2563eb; }
+  
+  /* Glass overlay shown during drag so iframes never swallow pointer events */
+  #glass {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(255, 255, 255, 0.02);
+  }
+  #glass.active {
+    display: block;
+  }
+  
+  /* Preset Manager Dialog */
+  dialog#presetDialog {
+    margin: auto;
+    width: min(540px, calc(100vw - 24px));
+    max-height: calc(100vh - 32px);
+    background: #ffffff;
+    color: #1f2937;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+    padding: 0;
+    overflow: hidden;
+  }
+  dialog::backdrop { background: rgba(15, 23, 42, 0.35); }
+  .dialog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .dialog-body {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow: auto;
+    max-height: 70vh;
+  }
+  .preset-form {
+    display: grid;
+    grid-template-columns: 70px 1fr 1.4fr auto;
+    gap: 8px;
+  }
+  .preset-form input {
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-size: 12px;
+    color: #111827;
+    background: #ffffff;
+    min-width: 0;
+  }
+  .preset-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .preset-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #f8fafc;
+  }
+  .preset-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 12px;
+  }
+  .preset-url {
+    color: #475569;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dialog-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="tabbar">
+    <div class="split-btn">
+      <button class="btn btn-main" id="btnAddPane">+ Pane</button>
+      <button class="btn btn-arrow" id="btnPaneMenu" aria-label="Pane presets" title="Choose page for new pane">▾</button>
+    </div>
+    
+    <div class="split-btn">
+      <button class="btn btn-main" id="btnAddRow">+ Row</button>
+      <button class="btn btn-arrow" id="btnRowMenu" aria-label="Row presets" title="Choose page for new row">▾</button>
+    </div>
+    
+    <button class="btn" id="btnManagePresets">Presets</button>
+    <button class="btn" id="btnToggleTabs">Tabs: Top</button>
+    <div class="tabs-list" id="tabsList"></div>
+  </div>
+  
+  <div id="workspace"></div>
+</div>
+
+<!-- Native Popovers -->
+<div class="popover" id="panePopover" popover="auto" role="menu"></div>
+<div class="popover" id="rowPopover" popover="auto" role="menu"></div>
+
+<!-- Manage Presets Dialog -->
+<dialog id="presetDialog">
+  <div class="dialog-head">
+    <span>Manage Page Presets</span>
+    <button class="btn" id="btnCloseDialog" type="button">Close</button>
+  </div>
+  <form class="dialog-body" id="presetForm">
+    <div class="preset-form">
+      <input id="presetIcon" type="text" placeholder="Icon" maxlength="200" title="Emoji or image URL/path" />
+      <input id="presetLabel" type="text" placeholder="Label (e.g. Billing)" required />
+      <input id="presetUrl" type="text" placeholder="URL (e.g. /app/billing)" required />
+      <button class="btn primary" type="submit">Add</button>
+    </div>
+    <div class="preset-list" id="presetList"></div>
+  </form>
+  <div class="dialog-foot">
+    <button class="btn" id="btnResetPresets" type="button">Reset Defaults</button>
+    <span style="font-size:11px;color:#64748b;">Saved in localStorage</span>
+  </div>
+</dialog>
+
+<!-- Glass panel for dragging -->
+<div id="glass"></div>
+
+<script>
+  const STORAGE_KEY = 'iframe_grid_page_presets_v1';
+  
+  const DEFAULT_PRESETS = [
+        {
+              id      : 'ext-code.com',
+              label   : 'ext-code.com',
+              url     : '/',
+              icon    : '📊',
+        },
+        {
+              id: 'html-editor',
+              label: 'html editor',
+              url: '/utils/editors/html-editor/html-editor.html' ,
+              icon: '📦',
+        },
+        {
+              id: 'js-console',
+              label: 'js console',
+              url: '/utils/editors/js-console/js-console.html',
+              icon: '👥',
+        },
+        {
+              id: 'html-editor-v6',
+              label: 'html editor v6.0',
+              url: '/utils/editors/html-editor/v6.0/html-editor-v6.0.html',
+              icon: '📡',
+        },
+        {
+              id: 'js-console-v3',
+              label: 'js console v3.0',
+              url: '/utils/editors/js-console/v3.0/js-console-v3.0.html',
+              icon: '🧾',
+        }
+  ];
+  
+  function loadPresets() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return structuredClone(DEFAULT_PRESETS);
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed) || parsed.length === 0) return structuredClone(DEFAULT_PRESETS);
+      return parsed;
+    } catch (_) {
+      return structuredClone(DEFAULT_PRESETS);
+    }
+  }
+  
+  function savePresets(presets) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(presets));
+  }
+  
+  let pagePresets = loadPresets();
+  
+  function renderIconHtml(icon) {
+    const val = (icon || '📄').trim();
+    if (/^(https?:\/\/|\/|\.\/|\.\.\/|data:image\/)/i.test(val)) {
+      return `<img src="${escapeAttr(val)}" alt="" />`;
+    }
+    return escapeHtml(val);
+  }
+  
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+  function escapeAttr(str) {
+    return escapeHtml(str);
+  }
+  
+  const app = document.getElementById('app');
+  const workspace = document.getElementById('workspace');
+  const tabsList = document.getElementById('tabsList');
+  const glass = document.getElementById('glass');
+  
+  const btnAddPane = document.getElementById('btnAddPane');
+  const btnPaneMenu = document.getElementById('btnPaneMenu');
+  const panePopover = document.getElementById('panePopover');
+  
+  const btnAddRow = document.getElementById('btnAddRow');
+  const btnRowMenu = document.getElementById('btnRowMenu');
+  const rowPopover = document.getElementById('rowPopover');
+  
+  const btnManagePresets = document.getElementById('btnManagePresets');
+  const presetDialog = document.getElementById('presetDialog');
+  const presetForm = document.getElementById('presetForm');
+  const presetIcon = document.getElementById('presetIcon');
+  const presetLabel = document.getElementById('presetLabel');
+  const presetUrl = document.getElementById('presetUrl');
+  const presetList = document.getElementById('presetList');
+  const btnCloseDialog = document.getElementById('btnCloseDialog');
+  const btnResetPresets = document.getElementById('btnResetPresets');
+  
+  const btnToggleTabs = document.getElementById('btnToggleTabs');
+  
+  let paneCounter = 0;
+  let activeRow = null;
+  let activePaneId = null;
+  let prevWorkspaceW = 0;
+  let prevWorkspaceH = 0;
+  
+  const MIN_PANE_W = 80;
+  const MIN_ROW_H = 80;
+  const SPLITTER_SIZE = 6;
+  
+  // --- Native Popovers ---
+  function rebuildAllPopovers() {
+    buildPopover(panePopover, (preset) => addPane(activeRow, preset));
+    buildPopover(rowPopover, (preset) => addRow(preset, true));
+    renderPresetManagerList();
+  }
+  
+  function buildPopover(popoverEl, onSelect) {
+    popoverEl.innerHTML = '';
+    pagePresets.forEach((preset, idx) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'popover-item';
+      item.innerHTML = `
+        <span class="popover-icon">${renderIconHtml(preset.icon)}</span>
+        <span class="popover-text">
+          <span class="popover-title">${escapeHtml(preset.label)}</span>
+          <span class="popover-url">${escapeHtml(preset.url)}</span>
+        </span>
+      `;
+      item.addEventListener('click', () => {
+        closePopovers();
+        onSelect(preset, idx);
+      });
+      popoverEl.appendChild(item);
+    });
+    
+    const divider = document.createElement('div');
+    divider.className = 'popover-divider';
+    popoverEl.appendChild(divider);
+    
+    const manageBtn = document.createElement('button');
+    manageBtn.type = 'button';
+    manageBtn.className = 'popover-manage';
+    manageBtn.textContent = 'Manage presets…';
+    manageBtn.addEventListener('click', () => {
+      closePopovers();
+      openPresetDialog();
+    });
+    popoverEl.appendChild(manageBtn);
+  }
+  
+  function closePopovers() {
+    [panePopover, rowPopover].forEach(p => {
+      if (p.matches(':popover-open')) p.hidePopover();
+    });
+  }
+  
+  function positionPopover(anchorEl, popoverEl) {
+    const rect = anchorEl.getBoundingClientRect();
+    const isSide = app.classList.contains('tabs-side');
+    
+    popoverEl.style.left = isSide ? `${rect.right + 6}px` : `${rect.left}px`;
+    popoverEl.style.top = isSide ? `${rect.top}px` : `${rect.bottom + 4}px`;
+    
+    const popRect = popoverEl.getBoundingClientRect();
+    if (popRect.right > window.innerWidth - 8) {
+      popoverEl.style.left = `${Math.max(8, window.innerWidth - popRect.width - 8)}px`;
+    }
+    if (popRect.bottom > window.innerHeight - 8) {
+      popoverEl.style.top = `${Math.max(8, rect.top - popRect.height - 4)}px`;
+    }
+  }
+  
+  function togglePopover(anchorEl, popoverEl) {
+    const wasOpen = popoverEl.matches(':popover-open');
+    closePopovers();
+    if (wasOpen) return;
+    
+    popoverEl.showPopover();
+    positionPopover(anchorEl, popoverEl);
+  }
+  
+  // --- Preset Manager Dialog ---
+  function renderPresetManagerList() {
+    presetList.innerHTML = '';
+    pagePresets.forEach((preset, idx) => {
+      const row = document.createElement('div');
+      row.className = 'preset-row';
+      row.innerHTML = `
+        <div class="preset-info">
+          <span class="popover-icon">${renderIconHtml(preset.icon)}</span>
+          <strong>${escapeHtml(preset.label)}</strong>
+          <span class="preset-url">${escapeHtml(preset.url)}</span>
+        </div>
+        <button class="btn" type="button" data-remove="${idx}" ${pagePresets.length <= 1 ? 'disabled title="Keep at least one preset"' : ''}>Remove</button>
+      `;
+      row.querySelector('[data-remove]')?.addEventListener('click', () => {
+        if (pagePresets.length <= 1) return;
+        pagePresets.splice(idx, 1);
+        savePresets(pagePresets);
+        rebuildAllPopovers();
+      });
+      presetList.appendChild(row);
+    });
+  }
+  
+  function openPresetDialog() {
+    renderPresetManagerList();
+    presetDialog.showModal();
+    presetLabel.focus();
+  }
+  
+  presetForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const label = presetLabel.value.trim();
+    const url = presetUrl.value.trim();
+    const icon = presetIcon.value.trim() || '📄';
+    if (!label || !url) return;
+    
+    pagePresets.push({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      icon,
+      label,
+      url
+    });
+    savePresets(pagePresets);
+    rebuildAllPopovers();
+    
+    presetIcon.value = '';
+    presetLabel.value = '';
+    presetUrl.value = '';
+    presetLabel.focus();
+  });
+  
+  btnCloseDialog.addEventListener('click', () => presetDialog.close());
+  btnResetPresets.addEventListener('click', () => {
+    pagePresets = structuredClone(DEFAULT_PRESETS);
+    savePresets(pagePresets);
+    rebuildAllPopovers();
+  });
+  
+  // Same-origin iframe click/focus dismisses open native popovers
+  window.addEventListener('blur', () => {
+    requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
+        closePopovers();
+      }
+    });
+  });
+  
+  // --- Glass helper ---
+  function showGlass(cursor) {
+    glass.style.cursor = cursor;
+    glass.classList.add('active');
+  }
+  function hideGlass() {
+    glass.classList.remove('active');
+  }
+  
+  // --- Tabs ---
+  function renderTabs() {
+    tabsList.innerHTML = '';
+    document.querySelectorAll('.pane').forEach(pane => {
+      const id = pane.dataset.id;
+      const tab = document.createElement('div');
+      tab.className = 'tab' + (id === activePaneId ? ' active' : '');
+      tab.title = pane.dataset.url;
+      tab.innerHTML = `
+        <span class="tab-main">
+          <span class="popover-icon">${renderIconHtml(pane.dataset.icon)}</span>
+          <span>${escapeHtml(pane.dataset.title)}</span>
+        </span>
+        <span class="close" data-id="${id}">×</span>
+      `;
+      tab.addEventListener('click', (e) => {
+        if (e.target.classList.contains('close')) {
+          removePane(pane);
+        } else {
+          setActivePane(pane);
+        }
+      });
+      tabsList.appendChild(tab);
+    });
+  }
+  
+  function setActivePane(pane) {
+    activePaneId = pane.dataset.id;
+    activeRow = pane.closest('.row');
+    document.querySelectorAll('.row').forEach(r => r.style.outline = r === activeRow ? '1px solid #2563eb66' : 'none');
+    renderTabs();
+  }
+  
+  // --- Scaling helpers (offsetWidth / offsetHeight based) ---
+  function getPanes(row) {
+    return Array.from(row.querySelectorAll(':scope > .pane'));
+  }
+  
+  function getRows() {
+    return Array.from(workspace.querySelectorAll(':scope > .row'));
+  }
+  
+  function availableRowWidth(row) {
+    const panes = getPanes(row);
+    const splitters = Math.max(0, panes.length - 1);
+    return Math.max(0, row.clientWidth - splitters * SPLITTER_SIZE);
+  }
+  
+  function availableWorkspaceHeight() {
+    const rows = getRows();
+    const splitters = Math.max(0, rows.length - 1);
+    return Math.max(0, workspace.clientHeight - splitters * SPLITTER_SIZE);
+  }
+  
+  function scaleRowOnAdd(row, newPane) {
+    const existing = getPanes(row).filter(p => p !== newPane);
+    const availW = availableRowWidth(row);
+    
+    if (existing.length === 0) {
+      newPane.style.width = `${availW}px`;
+      return;
+    }
+    
+    const totalExisting = existing.reduce((sum, p) => sum + p.offsetWidth, 0);
+    const newWidth = availW / (existing.length + 1);
+    const factor = (availW - newWidth) / (totalExisting || 1);
+    
+    existing.forEach(p => {
+      p.style.width = `${Math.max(MIN_PANE_W, p.offsetWidth * factor)}px`;
+    });
+    newPane.style.width = `${newWidth}px`;
+  }
+  
+  function scaleRowToFill(row) {
+    const panes = getPanes(row);
+    if (!panes.length) return;
+    const availW = availableRowWidth(row);
+    const total = panes.reduce((sum, p) => sum + p.offsetWidth, 0);
+    const factor = availW / (total || 1);
+    panes.forEach(p => {
+      p.style.width = `${p.offsetWidth * factor}px`;
+    });
+  }
+  
+  function scaleRowsOnAdd(newRow) {
+    const existing = getRows().filter(r => r !== newRow);
+    const availH = availableWorkspaceHeight();
+    
+    if (existing.length === 0) {
+      newRow.style.height = `${availH}px`;
+      return;
+    }
+    
+    const totalExisting = existing.reduce((sum, r) => sum + r.offsetHeight, 0);
+    const newHeight = availH / (existing.length + 1);
+    const factor = (availH - newHeight) / (totalExisting || 1);
+    
+    existing.forEach(r => {
+      r.style.height = `${Math.max(MIN_ROW_H, r.offsetHeight * factor)}px`;
+    });
+    newRow.style.height = `${newHeight}px`;
+  }
+  
+  function scaleRowsToFill() {
+    const rows = getRows();
+    if (!rows.length) return;
+    const availH = availableWorkspaceHeight();
+    const total = rows.reduce((sum, r) => sum + r.offsetHeight, 0);
+    const factor = availH / (total || 1);
+    rows.forEach(r => {
+      r.style.height = `${r.offsetHeight * factor}px`;
+    });
+  }
+  
+  // --- Create Row / Pane / Splitters ---
+  function addRow(preset = pagePresets[0], initialPane = true) {
+    const rows = getRows();
+    let pendingSplitter = null;
+    if (rows.length > 0) {
+      pendingSplitter = createHorizontalSplitter(rows[rows.length - 1], null);
+      workspace.appendChild(pendingSplitter);
+    }
+    
+    const row = document.createElement('div');
+    row.className = 'row';
+    workspace.appendChild(row);
+    
+    if (pendingSplitter) {
+      pendingSplitter._nextRow = row;
+    }
+    
+    scaleRowsOnAdd(row);
+    if (initialPane) {
+      addPane(row, preset);
+    }
+    return row;
+  }
+  
+  function addPane(targetRow, preset = pagePresets[0]) {
+    const row = targetRow || activeRow || getRows()[0] || addRow(preset, false);
+    
+    paneCounter++;
+    const id = `pane-${paneCounter}`;
+    const title = `${preset.label} ${paneCounter}`;
+    const icon = preset.icon || '📄';
+    
+    const existingPanes = getPanes(row);
+    let pendingVSplit = null;
+    if (existingPanes.length > 0) {
+      pendingVSplit = createVerticalSplitter(existingPanes[existingPanes.length - 1], null);
+      row.appendChild(pendingVSplit);
+    }
+    
+    const pane = document.createElement('div');
+    pane.className = 'pane';
+    pane.dataset.id = id;
+    pane.dataset.title = title;
+    pane.dataset.icon = icon;
+    pane.dataset.url = preset.url;
+    
+    pane.innerHTML = `
+      <div class="pane-header">
+        <span class="pane-meta">
+          <span class="popover-icon">${renderIconHtml(icon)}</span>
+          <span>${escapeHtml(title)} — ${escapeHtml(preset.url)}</span>
+        </span>
+        <span class="close">×</span>
+      </div>
+      <iframe srcdoc="
+        <style>
+          body { font-family: system-ui; margin: 16px; color: #1f2937; background: hsl(${(paneCounter * 47) % 360}, 70%, 96%); }
+          code { background: rgba(0,0,0,0.06); padding: 2px 6px; border-radius: 4px; }
+        </style>
+        <h3>${escapeHtml(icon)} ${escapeHtml(title)}</h3>
+        <p>Target URL: <code>${escapeHtml(preset.url)}</code></p>
+      "></iframe>
+    `;
+    
+    const iframe = pane.querySelector('iframe');
+    iframe.addEventListener('load', () => {
+      try {
+        iframe.contentWindow.addEventListener('pointerdown', closePopovers);
+      } catch (_) {}
+    });
+    
+    pane.querySelector('.pane-header .close').addEventListener('click', (e) => {
+      e.stopPropagation();
+      removePane(pane);
+    });
+    pane.querySelector('.pane-header').addEventListener('click', () => setActivePane(pane));
+    
+    row.appendChild(pane);
+    if (pendingVSplit) {
+      pendingVSplit._nextPane = pane;
+    }
+    
+    scaleRowOnAdd(row, pane);
+    setActivePane(pane);
+    return pane;
+  }
+  
+  function removePane(pane) {
+    const row = pane.closest('.row');
+    const prev = pane.previousElementSibling;
+    const next = pane.nextElementSibling;
+    
+    if (prev && prev.classList.contains('splitter-v')) {
+      prev.remove();
+    } else if (next && next.classList.contains('splitter-v')) {
+      next.remove();
+    }
+    
+    pane.remove();
+    
+    const remaining = getPanes(row);
+    if (remaining.length === 0) {
+      removeRow(row);
+    } else {
+      scaleRowToFill(row);
+      setActivePane(remaining[0]);
+    }
+    renderTabs();
+  }
+  
+  function removeRow(row) {
+    const prev = row.previousElementSibling;
+    const next = row.nextElementSibling;
+    
+    if (prev && prev.classList.contains('splitter-h')) {
+      prev.remove();
+    } else if (next && next.classList.contains('splitter-h')) {
+      next.remove();
+    }
+    
+    row.remove();
+    const remainingRows = getRows();
+    if (remainingRows.length > 0) {
+      scaleRowsToFill();
+      activeRow = remainingRows[0];
+    } else {
+      activeRow = null;
+      activePaneId = null;
+    }
+  }
+  
+  // --- Dragging: Horizontal (resizing panes inside a row) ---
+  function createVerticalSplitter(leftPane, rightPane) {
+    const splitter = document.createElement('div');
+    splitter.className = 'splitter-v';
+    splitter._prevPane = leftPane;
+    splitter._nextPane = rightPane;
+    
+    splitter.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      const pLeft = splitter.previousElementSibling;
+      const pRight = splitter.nextElementSibling;
+      if (!pLeft || !pRight) return;
+      
+      const startX = e.clientX;
+      const startLeftW = pLeft.offsetWidth;
+      const startRightW = pRight.offsetWidth;
+      const combinedW = startLeftW + startRightW;
+      
+      splitter.classList.add('dragging');
+      showGlass('col-resize');
+      
+      function onMove(ev) {
+        const dx = ev.clientX - startX;
+        let newLeft = startLeftW + dx;
+        let newRight = combinedW - newLeft;
+        
+        if (newLeft < MIN_PANE_W) {
+          newLeft = MIN_PANE_W;
+          newRight = combinedW - newLeft;
+        } else if (newRight < MIN_PANE_W) {
+          newRight = MIN_PANE_W;
+          newLeft = combinedW - newRight;
+        }
+        
+        pLeft.style.width = `${newLeft}px`;
+        pRight.style.width = `${newRight}px`;
+      }
+      
+      function onUp() {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        splitter.classList.remove('dragging');
+        hideGlass();
+      }
+      
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    });
+    
+    return splitter;
+  }
+  
+  // --- Dragging: Vertical (resizing rows) ---
+  function createHorizontalSplitter(topRow, bottomRow) {
+    const splitter = document.createElement('div');
+    splitter.className = 'splitter-h';
+    splitter._prevRow = topRow;
+    splitter._nextRow = bottomRow;
+    
+    splitter.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      const rTop = splitter.previousElementSibling;
+      const rBottom = splitter.nextElementSibling;
+      if (!rTop || !rBottom) return;
+      
+      const startY = e.clientY;
+      const startTopH = rTop.offsetHeight;
+      const startBottomH = rBottom.offsetHeight;
+      const combinedH = startTopH + startBottomH;
+      
+      splitter.classList.add('dragging');
+      showGlass('row-resize');
+      
+      function onMove(ev) {
+        const dy = ev.clientY - startY;
+        let newTop = startTopH + dy;
+        let newBottom = combinedH - newTop;
+        
+        if (newTop < MIN_ROW_H) {
+          newTop = MIN_ROW_H;
+          newBottom = combinedH - newTop;
+        } else if (newBottom < MIN_ROW_H) {
+          newBottom = MIN_ROW_H;
+          newTop = combinedH - newBottom;
+        }
+        
+        rTop.style.height = `${newTop}px`;
+        rBottom.style.height = `${newBottom}px`;
+      }
+      
+      function onUp() {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        splitter.classList.remove('dragging');
+        hideGlass();
+      }
+      
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    });
+    
+    return splitter;
+  }
+  
+  // --- Keep proportions on window / tabbar resize ---
+  function handleResize() {
+    closePopovers();
+    const w = workspace.clientWidth;
+    const h = workspace.clientHeight;
+    if (prevWorkspaceW && w !== prevWorkspaceW) {
+      getRows().forEach(row => scaleRowToFill(row));
+    }
+    if (prevWorkspaceH && h !== prevWorkspaceH) {
+      scaleRowsToFill();
+    }
+    prevWorkspaceW = w;
+    prevWorkspaceH = h;
+  }
+  
+  window.addEventListener('resize', handleResize);
+  
+  // --- Controls ---
+  rebuildAllPopovers();
+  
+  btnAddPane.addEventListener('click', () => addPane(activeRow, pagePresets[0]));
+  btnPaneMenu.addEventListener('click', (e) => {
+    e.stopPropagation();
+    togglePopover(btnPaneMenu, panePopover);
+  });
+  
+  btnAddRow.addEventListener('click', () => addRow(pagePresets[1] || pagePresets[0], true));
+  btnRowMenu.addEventListener('click', (e) => {
+    e.stopPropagation();
+    togglePopover(btnRowMenu, rowPopover);
+  });
+  
+  btnManagePresets.addEventListener('click', openPresetDialog);
+  
+  btnToggleTabs.addEventListener('click', () => {
+    closePopovers();
+    const isSide = app.classList.toggle('tabs-side');
+    btnToggleTabs.textContent = isSide ? 'Tabs: Side' : 'Tabs: Top';
+    requestAnimationFrame(handleResize);
+  });
+  
+  // --- Init: start with 1 row, 1 pane, and pane popover open ---
+  addRow(pagePresets[0], true);
+  prevWorkspaceW = workspace.clientWidth;
+  prevWorkspaceH = workspace.clientHeight;
+  requestAnimationFrame(() => {
+    panePopover.showPopover();
+    positionPopover(btnPaneMenu, panePopover);
+  });
+</script>
+</body>
+</html>
