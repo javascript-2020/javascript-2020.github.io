@@ -143,9 +143,16 @@
     font-weight: 600;
     color: #1e293b;
   }
-  .popover-url {
+  .popover-desc {
     font-size: 11px;
     color: #475569;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .popover-url {
+    font-size: 11px;
+    color: #64748b;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -421,6 +428,7 @@
     
     <button class="btn" id="btnHistoryMenu" aria-label="Layout history" title="Save & restore layouts">History ▾</button>
     <button class="btn" id="btnToggleTabs">Tabs: Top</button>
+    <button class="btn" id="btnHome" title="Navigate active pane to default preset">Home</button>
     <div class="tabs-list" id="tabsList"></div>
   </div>
   
@@ -487,6 +495,7 @@
         }
   ];
   
+  
   // --- Security helpers ---
   function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, c => ({
@@ -523,11 +532,16 @@
       id: String(p.id || `preset-${i}`),
       icon: String(p.icon || '📄'),
       label: String(p.label || `Page ${i + 1}`),
+      desc: String(p.desc || ''),
       url: safePageUrl(p.url)
     }))
     .filter(p => p.url);
     
-  const fallbackPreset = pagePresets[0] || { id: 'default', icon: '📄', label: 'Page', url: '/app/overview' };
+  const fallbackPreset = pagePresets[0] || { id: 'default', icon: '📄', label: 'Page', desc: '', url: '/app/overview' };
+  
+  // Active iframe registry — addressable on `window` for cross-frame coordination
+  const activeIframes = new Map();
+  window.activeIframes = activeIframes;
   
   // --- Storage helpers ---
   function loadJson(key, fallback) {
@@ -568,6 +582,7 @@
   const historyList = document.getElementById('historyList');
   
   const btnToggleTabs = document.getElementById('btnToggleTabs');
+  const btnHome = document.getElementById('btnHome');
   
   let paneCounter = 0;
   let activeRow = null;
@@ -665,6 +680,7 @@
         <span class="popover-icon">${renderIconHtml(preset.icon)}</span>
         <span class="popover-text">
           <span class="popover-title">${escapeHtml(preset.label)}</span>
+          ${preset.desc ? `<span class="popover-desc">${escapeHtml(preset.desc)}</span>` : ''}
           <span class="popover-url">${escapeHtml(preset.url)}</span>
         </span>
       `;
@@ -693,6 +709,7 @@
           panes: panes.map(p => ({
             title: p.dataset.title,
             label: p.dataset.label,
+            desc: p.dataset.desc,
             icon: p.dataset.icon,
             url: p.dataset.url,
             widthRatio: p.offsetWidth / totalW
@@ -710,6 +727,7 @@
     btnToggleTabs.textContent = wantSide ? 'Tabs: Side' : 'Tabs: Top';
     
     workspace.innerHTML = '';
+    activeIframes.clear();
     activeRow = null;
     activePaneId = null;
     
@@ -736,6 +754,7 @@
         const pane = createPaneElement({
           icon: pData.icon || '📄',
           label: pData.label || pData.title || 'Page',
+          desc: pData.desc || '',
           url: validUrl
         }, pData.title);
         pane.style.width = `${Math.max(MIN_PANE_W, availW * (pData.widthRatio || 1 / panes.length))}px`;
@@ -824,7 +843,7 @@
       const id = pane.dataset.id;
       const tab = document.createElement('div');
       tab.className = 'tab' + (id === activePaneId ? ' active' : '');
-      tab.title = pane.dataset.url;
+      tab.title = pane.dataset.desc ? `${pane.dataset.desc} (${pane.dataset.url})` : pane.dataset.url;
       tab.innerHTML = `
         <span class="tab-main">
           <span class="popover-icon">${renderIconHtml(pane.dataset.icon)}</span>
@@ -847,6 +866,47 @@
     activePaneId = pane.dataset.id;
     activeRow = pane.closest('.row');
     document.querySelectorAll('.row').forEach(r => r.style.outline = r === activeRow ? '1px solid #2563eb66' : 'none');
+    renderTabs();
+  }
+  
+  function navigatePaneToPreset(pane, preset) {
+    if (!pane || !preset) return;
+    const url = safePageUrl(preset.url) || fallbackPreset.url;
+    const icon = preset.icon || '📄';
+    const label = preset.label || 'Page';
+    const desc = preset.desc || '';
+    const id = pane.dataset.id;
+    const title = `${label} (${id.replace('pane-', '')})`;
+    
+    pane.dataset.title = title;
+    pane.dataset.label = label;
+    pane.dataset.desc = desc;
+    pane.dataset.icon = icon;
+    pane.dataset.url = url;
+    
+    const meta = pane.querySelector('.pane-meta');
+    if (meta) {
+      meta.innerHTML = `
+        <span class="popover-icon">${renderIconHtml(icon)}</span>
+        <span>${escapeHtml(title)} — ${escapeHtml(url)}</span>
+      `;
+      meta.title = desc;
+    }
+    
+    const iframe = pane.querySelector('iframe');
+    if (iframe) {
+      iframe.src = url;
+    }
+    
+    const entry = activeIframes.get(id);
+    if (entry) {
+      entry.title = title;
+      entry.label = label;
+      entry.desc = desc;
+      entry.icon = icon;
+      entry.url = url;
+    }
+    
     renderTabs();
   }
   
@@ -937,6 +997,7 @@
     const id = `pane-${paneCounter}`;
     const url = safePageUrl(preset.url) || fallbackPreset.url;
     const icon = preset.icon || '📄';
+    const desc = preset.desc || '';
     const title = customTitle || `${preset.label} ${paneCounter}`;
     
     const pane = document.createElement('div');
@@ -944,12 +1005,13 @@
     pane.dataset.id = id;
     pane.dataset.title = title;
     pane.dataset.label = preset.label;
+    pane.dataset.desc = desc;
     pane.dataset.icon = icon;
     pane.dataset.url = url;
     
     pane.innerHTML = `
       <div class="pane-header">
-        <span class="pane-meta">
+        <span class="pane-meta" title="${escapeAttr(desc)}">
           <span class="popover-icon">${renderIconHtml(icon)}</span>
           <span>${escapeHtml(title)} — ${escapeHtml(url)}</span>
         </span>
@@ -963,6 +1025,18 @@
       try {
         iframe.contentWindow.addEventListener('pointerdown', closePopovers);
       } catch (_) {}
+    });
+    
+    activeIframes.set(id, {
+      id,
+      title,
+      label: preset.label,
+      desc,
+      icon,
+      url,
+      paneEl: pane,
+      iframe,
+      getWindow: () => iframe.contentWindow
     });
     
     pane.querySelector('.pane-header .close').addEventListener('click', (e) => {
@@ -1017,6 +1091,7 @@
       next.remove();
     }
     
+    activeIframes.delete(pane.dataset.id);
     pane.remove();
     
     const remaining = getPanes(row);
@@ -1039,6 +1114,7 @@
       next.remove();
     }
     
+    getPanes(row).forEach(p => activeIframes.delete(p.dataset.id));
     row.remove();
     const remainingRows = getRows();
     if (remainingRows.length > 0) {
@@ -1195,6 +1271,14 @@
     const isSide = app.classList.toggle('tabs-side');
     btnToggleTabs.textContent = isSide ? 'Tabs: Side' : 'Tabs: Top';
     requestAnimationFrame(handleResize);
+  });
+  
+  btnHome.addEventListener('click', () => {
+    closePopovers();
+    const activePane = activePaneId
+      ? workspace.querySelector(`.pane[data-id="${CSS.escape(activePaneId)}"]`)
+      : workspace.querySelector('.pane');
+    navigatePaneToPreset(activePane, fallbackPreset);
   });
   
   // --- Init: start with 1 row, 1 pane, all popovers closed ---
