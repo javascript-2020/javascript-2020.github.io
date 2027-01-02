@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RegexLab — Interactive Regex Tester & AI Explainer</title>
+  
+  <!-- Google Fonts: Inter for UI, JetBrains Mono for Regex & Code -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          boxShadow: {
+            soft: '0 2px 12px -2px rgba(15, 23, 42, 0.06), 0 1px 4px -1px rgba(15, 23, 42, 0.04)',
+            popover: '0 20px 40px -8px rgba(15, 23, 42, 0.14), 0 4px 12px -2px rgba(15, 23, 42, 0.06)',
+          }
+        }
+      }
+    };
+  </script>
+  
+  <style>
+    /* Synchronized textarea & backdrop highlight layer */
+    .editor-layer {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.9rem;
+      line-height: 1.7;
+      letter-spacing: 0;
+      tab-size: 2;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      padding: 1rem;
+      margin: 0;
+      border: 0;
+    }
+    
+    #sampleInput {
+      color: transparent;
+      background: transparent;
+      caret-color: #0f172a;
+      resize: none;
+    }
+    
+    .dark #sampleInput {
+      caret-color: #f8fafc;
+    }
+    
+    /* Pastel highlight cycles (Light Mode) */
+    .hl-0 { background-color: #dbeafe; color: #1e3a8a; border-bottom: 2px solid #3b82f6; border-radius: 3px; }
+    .hl-1 { background-color: #d1fae5; color: #064e3b; border-bottom: 2px solid #10b981; border-radius: 3px; }
+    .hl-2 { background-color: #fef3c7; color: #78350f; border-bottom: 2px solid #f59e0b; border-radius: 3px; }
+    .hl-3 { background-color: #f3e8ff; color: #581c87; border-bottom: 2px solid #a855f7; border-radius: 3px; }
+    .hl-4 { background-color: #ffe4e6; color: #881337; border-bottom: 2px solid #f43f5e; border-radius: 3px; }
+    
+    /* Highlight cycles (Dark Mode) */
+    .dark .hl-0 { background-color: rgba(59, 130, 246, 0.28); color: #bfdbfe; border-bottom: 2px solid #60a5fa; }
+    .dark .hl-1 { background-color: rgba(16, 185, 129, 0.28); color: #a7f3d0; border-bottom: 2px solid #34d399; }
+    .dark .hl-2 { background-color: rgba(245, 158, 11, 0.28); color: #fde68a; border-bottom: 2px solid #fbbf24; }
+    .dark .hl-3 { background-color: rgba(168, 85, 247, 0.28); color: #e9d5ff; border-bottom: 2px solid #c084fc; }
+    .dark .hl-4 { background-color: rgba(244, 63, 94, 0.28); color: #fecdd3; border-bottom: 2px solid #fb7185; }
+    
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .dark ::-webkit-scrollbar-thumb { background: #334155; }
+    
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-popover { animation: fadeSlideIn 0.16s ease-out; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- ================= HEADER ================= -->
+  <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <span class="font-mono font-bold text-sm">/.*/</span>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-tight">RegexLab</h1>
+          <p class="hidden sm:block text-[11px] text-slate-500 dark:text-slate-400 leading-none">Tester, Explainer &amp; AI Generator</p>
+        </div>
+      </div>
+      
+      <!-- Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2 relative">
+        <!-- History Popover Trigger -->
+        <div class="relative">
+          <button
+            id="historyToggleBtn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 transition shadow-sm"
+            aria-expanded="false"
+            aria-controls="historyPopover"
+          >
+            <svg class="w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span class="hidden sm:inline">History</span>
+            <span id="historyCountBadge" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300">0</span>
+          </button>
+          
+          <!-- HISTORY POPOVER -->
+          <div
+            id="historyPopover"
+            class="hidden animate-popover absolute right-0 mt-2 w-[92vw] sm:w-[440px] max-h-[80vh] flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-popover z-50 overflow-hidden"
+          >
+            <!-- Popover Header -->
+            <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-800/50">
+              <div>
+                <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Saved Regex History</h2>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Click any item to load it into the tester</p>
+              </div>
+              <button id="closeHistoryBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition" title="Close">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+              </button>
+            </div>
+            
+            <!-- Save Current Inline Form -->
+            <div class="p-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">Save Current Pattern</span>
+                  <span id="savePreviewPill" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 max-w-[200px] truncate"></span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input id="saveNameInput" type="text" placeholder="Name (e.g., UK Phone)" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input id="saveDescInput" type="text" placeholder="Short description..." class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <button id="saveHistoryBtn" type="button" class="w-full py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">
+                  + Save to History
+                </button>
+              </div>
+            </div>
+            
+            <!-- History List -->
+            <div id="historyList" class="flex-1 overflow-y-auto p-2 space-y-1.5 max-h-[340px]"></div>
+            
+            <!-- Popover Footer (Import/Export shortcuts) -->
+            <div class="px-3 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <button id="popoverImportBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition">Import JSON</button>
+                <button id="popoverExportBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition">Export JSON</button>
+              </div>
+              <button id="resetDefaultsBtn" type="button" class="text-[11px] font-medium text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition">Restore defaults</button>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Import JSON Header Button -->
+        <button id="headerImportBtn" type="button" title="Import History JSON" class="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 transition shadow-sm">
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+          Import
+        </button>
+        
+        <!-- Export JSON Header Button -->
+        <button id="headerExportBtn" type="button" title="Export History JSON" class="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 transition shadow-sm">
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+          Export
+        </button>
+        
+        <!-- Clear Button -->
+        <button id="clearBtn" type="button" title="Clear Pattern & Sample Text" class="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg text-sm font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 text-slate-600 dark:text-slate-300 transition shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+          </svg>
+          <span class="hidden sm:inline">Clear</span>
+        </button>
+        
+        <!-- Light / Dark Toggle -->
+        <button id="themeToggleBtn" type="button" title="Toggle light/dark theme" class="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-600 dark:text-slate-300 transition shadow-sm">
+          <svg id="iconSun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+          </svg>
+          <svg id="iconMoon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  
+  <!-- ================= MAIN CONTENT ================= -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+  
+    <!-- 1. PLAIN ENGLISH -> REGEX (REVERSE MODE) -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-soft p-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+          </span>
+          <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Plain English &rarr; Regex</h2>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-medium">AI Powered</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5 text-[11px]">
+          <button type="button" class="quick-ai-chip px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition" data-prompt="Match UK postcodes (case insensitive)">UK postcodes</button>
+          <button type="button" class="quick-ai-chip px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition" data-prompt="Find URLs starting with https://">HTTPS URLs</button>
+          <button type="button" class="quick-ai-chip px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition" data-prompt="Extract hex color codes like #fff or #1a2b3c">Hex colors</button>
+        </div>
+      </div>
+      
+      <form id="aiGenerateForm" class="flex flex-col sm:flex-row gap-2">
+        <input
+          id="aiPromptInput"
+          type="text"
+          placeholder="Describe what you want to match (e.g., match UK postcodes, extract email addresses, find ISO dates)..."
+          class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-slate-800 transition"
+        />
+        <button
+          id="aiGenerateBtn"
+          type="submit"
+          class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm transition shrink-0"
+        >
+          <svg id="aiGenIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+          </svg>
+          <svg id="aiGenSpinner" class="w-4 h-4 animate-spin hidden" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+          </svg>
+          <span id="aiGenLabel">Generate Regex</span>
+        </button>
+      </form>
+      <p id="aiErrorBanner" class="hidden mt-2 text-xs text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-lg px-3 py-2"></p>
+    </section>
+    
+    <!-- 2. WORKSPACE GRID -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    
+      <!-- LEFT COLUMN: Pattern + Sample Text Editor -->
+      <div class="lg:col-span-7 space-y-4">
+      
+        <!-- REGEX PATTERN CARD -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-soft p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <label for="regexInput" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Regular Expression</label>
+              <span id="matchStatsBadge" class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-900">
+                0 matches &middot; 0.0ms
+              </span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button id="pasteRegexBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Paste pattern">
+                Paste
+              </button>
+              <button id="copyRegexBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-950/80 transition" title="Copy pattern with delimiters">
+                Copy
+              </button>
+            </div>
+          </div>
+          
+          <!-- Input with / delimiters -->
+          <div id="patternBox" class="flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 focus-within:ring-2 focus-within:ring-indigo-500 focus-within:bg-white dark:focus-within:bg-slate-800 transition px-3 py-2.5">
+            <span class="font-mono text-lg text-slate-400 dark:text-slate-500 select-none mr-1">/</span>
+            <input
+              id="regexInput"
+              type="text"
+              spellcheck="false"
+              autocomplete="off"
+              placeholder="Enter regex pattern..."
+              class="flex-1 bg-transparent font-mono text-sm sm:text-base text-slate-900 dark:text-slate-100 focus:outline-none min-w-0"
+            />
+            <span class="font-mono text-lg text-slate-400 dark:text-slate-500 select-none ml-1">/</span>
+            <span id="activeFlagsDisplay" class="font-mono text-sm font-semibold text-indigo-600 dark:text-indigo-400 ml-0.5 select-none">g</span>
+          </div>
+          
+          <!-- Flag Pills -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5" id="flagsContainer">
+              <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mr-1">Flags:</span>
+              <button type="button" data-flag="g" title="Global — find all matches" class="flag-btn px-2.5 py-1 rounded-lg font-mono text-xs font-semibold border transition">g</button>
+              <button type="button" data-flag="i" title="Case-insensitive" class="flag-btn px-2.5 py-1 rounded-lg font-mono text-xs font-semibold border transition">i</button>
+              <button type="button" data-flag="m" title="Multiline — ^ and $ match line boundaries" class="flag-btn px-2.5 py-1 rounded-lg font-mono text-xs font-semibold border transition">m</button>
+              <button type="button" data-flag="s" title="DotAll — dot matches newlines" class="flag-btn px-2.5 py-1 rounded-lg font-mono text-xs font-semibold border transition">s</button>
+              <button type="button" data-flag="u" title="Unicode" class="flag-btn px-2.5 py-1 rounded-lg font-mono text-xs font-semibold border transition">u</button>
+              <button type="button" data-flag="y" title="Sticky — match at lastIndex only" class="flag-btn px-2.5 py-1 rounded-lg font-mono text-xs font-semibold border transition">y</button>
+            </div>
+            <span id="patternDescHint" class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-full sm:max-w-[260px]"></span>
+          </div>
+          
+          <!-- Live Syntax Error -->
+          <div id="regexErrorBox" class="hidden rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 px-3 py-2 text-xs font-mono text-rose-700 dark:text-rose-300"></div>
+        </section>
+        
+        <!-- SAMPLE TEXT CARD -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-soft overflow-hidden flex flex-col">
+          <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-800/40">
+            <div class="flex items-center gap-2">
+              <label for="sampleInput" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sample Text</label>
+              <span class="hidden sm:inline text-[11px] text-slate-400 dark:text-slate-500">Live color-coded highlights &middot; Hover any match for details</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button id="pasteSampleBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition">Paste</button>
+              <button id="copySampleBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition">Copy</button>
+            </div>
+          </div>
+          
+          <!-- Synchronized Highlight Editor Container -->
+          <div class="relative min-h-[280px] sm:min-h-[340px] w-full">
+            <div id="highlightLayer" class="editor-layer absolute inset-0 overflow-auto pointer-events-none text-slate-800 dark:text-slate-200" aria-hidden="true"></div>
+            <textarea
+              id="sampleInput"
+              spellcheck="false"
+              placeholder="Paste or type your test string here..."
+              class="editor-layer absolute inset-0 w-full h-full overflow-auto focus:outline-none"
+            ></textarea>
+          </div>
+          
+          <!-- Interactive Tooltip Bar on Hover -->
+          <div id="hoverInspector" class="px-4 py-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between min-h-[32px]">
+            <span id="hoverInspectorText">Move cursor over a highlighted match to inspect index &amp; capture groups.</span>
+            <span id="hoverInspectorBadge" class="hidden font-mono font-semibold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300"></span>
+          </div>
+        </section>
+      </div>
+      
+      <!-- RIGHT COLUMN: Side Panel Tabs -->
+      <aside class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-soft overflow-hidden flex flex-col">
+        <!-- Tabs Header -->
+        <div class="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-2 pt-2 gap-1" role="tablist">
+          <button type="button" role="tab" data-tab="explain" class="tab-btn flex-1 px-3 py-2 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 transition">
+            Token Breakdown
+          </button>
+          <button type="button" role="tab" data-tab="matches" class="tab-btn flex-1 px-3 py-2 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 transition">
+            Matches &amp; Groups
+            <span id="tabMatchCount" class="ml-1 text-[11px] px-1.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200">0</span>
+          </button>
+          <button type="button" role="tab" data-tab="export" class="tab-btn flex-1 px-3 py-2 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 transition">
+            Export Code
+          </button>
+        </div>
+        
+        <!-- Tab 1: Token Breakdown + AI Explain -->
+        <div id="panel-explain" class="tab-panel p-4 space-y-4 max-h-[540px] overflow-y-auto">
+          <!-- Explain with AI Action -->
+          <div class="rounded-xl border border-indigo-100 dark:border-indigo-900/60 bg-indigo-50/60 dark:bg-indigo-950/30 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-xs font-semibold text-indigo-900 dark:text-indigo-200">Natural-Language Summary</h3>
+                <p class="text-[11px] text-indigo-700/80 dark:text-indigo-300/80">Get a plain-English walkthrough of the full pattern.</p>
+              </div>
+              <button id="aiExplainBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold transition shrink-0">
+                <svg id="aiExplainSpinner" class="w-3.5 h-3.5 animate-spin hidden" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                </svg>
+                Explain with AI
+              </button>
+            </div>
+            <div id="aiExplainResult" class="hidden text-xs leading-relaxed text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 rounded-lg border border-indigo-100 dark:border-indigo-900/60 p-3 whitespace-pre-wrap"></div>
+          </div>
+          
+          <!-- Instant Client-side Token Breakdown -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Token-by-Token Breakdown</h3>
+              <span id="tokenCountLabel" class="text-[11px] text-slate-400">0 tokens</span>
+            </div>
+            <div id="tokenList" class="space-y-2"></div>
+          </div>
+        </div>
+        
+        <!-- Tab 2: Matches & Groups -->
+        <div id="panel-matches" class="tab-panel hidden p-4 max-h-[540px] overflow-y-auto space-y-2.5"></div>
+        
+        <!-- Tab 3: Export Code Snippets -->
+        <div id="panel-export" class="tab-panel hidden p-4 max-h-[540px] overflow-y-auto space-y-4">
+          <p class="text-xs text-slate-500 dark:text-slate-400">One-click copy ready-to-paste escaped regex snippets for your codebase.</p>
+          
+          <!-- JavaScript -->
+          <div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div class="px-3 py-2 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">JavaScript (RegExp)</span>
+              <button type="button" data-copy-target="snippetJs" class="copy-snippet-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/50 transition">Copy</button>
+            </div>
+            <pre id="snippetJs" class="p-3 bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto leading-relaxed"></pre>
+          </div>
+          
+          <!-- Python -->
+          <div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div class="px-3 py-2 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Python (<code class="font-mono">re</code> raw string)</span>
+              <button type="button" data-copy-target="snippetPy" class="copy-snippet-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/50 transition">Copy</button>
+            </div>
+            <pre id="snippetPy" class="p-3 bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto leading-relaxed"></pre>
+          </div>
+          
+          <!-- Go -->
+          <div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div class="px-3 py-2 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Go (<code class="font-mono">regexp</code>)</span>
+              <button type="button" data-copy-target="snippetGo" class="copy-snippet-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/50 transition">Copy</button>
+            </div>
+            <pre id="snippetGo" class="p-3 bg-slate-900 text-slate-100 font-mono text-xs overflow-x-auto leading-relaxed"></pre>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+  
+  <!-- ================= IMPORT JSON MODAL ================= -->
+  <div id="importModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-popover overflow-hidden animate-popover">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white">Import History JSON</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Upload a JSON file or paste an array of regex entries.</p>
+        </div>
+        <button id="closeImportModalBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div class="flex items-center gap-3">
+          <label class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+            </svg>
+            Choose .json File
+            <input id="importFileInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <span id="importFileName" class="text-xs text-slate-500 dark:text-slate-400 truncate">No file selected</span>
+        </div>
+        
+        <textarea
+          id="importJsonTextarea"
+          rows="7"
+          placeholder='[{"name": "Example", "pattern": "\\d+", "flags": "g", "description": "Matches digits", "sampleText": "Order 12345"}]'
+          class="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        ></textarea>
+        
+        <div id="importErrorBox" class="hidden text-xs text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-lg px-3 py-2"></div>
+        
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="cancelImportBtn" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+          <button id="confirmImportBtn" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">Import Entries</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- ================= TOAST NOTIFICATION ================= -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+    <div id="toastInner" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-lg flex items-center gap-2">
+      <svg class="w-4 h-4 text-emerald-400 dark:text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+      </svg>
+      <span id="toastText">Copied!</span>
+    </div>
+  </div>
+  
+  <!-- ================= APPLICATION SCRIPT ================= -->
+  <script>
+    (() => {
+      // ---------- Default History Entries ----------
+      const STORAGE_KEY = 'regexlab_history_v1';
+      const THEME_KEY = 'regexlab_theme_v1';
+      
+      const DEFAULT_HISTORY = [
+        {
+          id: 'def-email',
+          name: 'Email Address',
+          pattern: '([a-zA-Z0-9._%+-]+)@([a-zA-Z0-9.-]+\\.[a-zA-Z]{2,})',
+          flags: 'g',
+          description: 'Matches standard email addresses with username & domain capture groups.',
+          sampleText: 'Reach out to hello@regexlab.dev, support.team@example.co.uk, or invalid@email.'
+        },
+        {
+          id: 'def-uk-postcode',
+          name: 'UK Postcode',
+          pattern: '\\b([A-Z]{1,2}\\d[A-Z\\d]?)\\s*(\\d[A-Z]{2})\\b',
+          flags: 'gi',
+          description: 'Matches UK postcodes capturing outward and inward codes.',
+          sampleText: 'Offices in Manchester M1 1AE, London SW1A 1AA, and Edinburgh eh1 2ng. Not a postcode: 12345.'
+        },
+        {
+          id: 'def-url',
+          name: 'HTTPS URL',
+          pattern: 'https://([\\w.-]+)(:[0-9]+)?(/[^\\s]*)?',
+          flags: 'g',
+          description: 'Extracts HTTPS URLs capturing host, optional port, and path.',
+          sampleText: 'Docs: https://developer.mozilla.org/en-US/docs/Web/JavaScript\nAPI: https://api.example.com:8443/v2/users\nIgnore: http://insecure.local'
+        },
+        {
+          id: 'def-iso-date',
+          name: 'ISO Date (YYYY-MM-DD)',
+          pattern: '(?<year>\\d{4})-(?<month>0[1-9]|1[0-2])-(?<day>0[1-9]|[12]\\d|3[01])',
+          flags: 'g',
+          description: 'Matches valid-looking ISO 8601 dates with named capture groups.',
+          sampleText: 'Launch: 2026-12-31\nRetrospective: 2027-01-15\nInvalid month: 2026-13-01'
+        },
+        {
+          id: 'def-password',
+          name: 'Strong Password',
+          pattern: '^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z\\d]).{8,}$',
+          flags: 'gm',
+          description: '8+ chars with upper, lower, digit, and special character (multiline).',
+          sampleText: 'weakpass\nStrongP@ss1\nNoSymbol123\nV3ry$ecure!'
+        }
+      ];
+      
+      // ---------- State ----------
+      let historyItems = [];
+      let activeFlags = new Set(['g']);
+      let currentMatches = [];
+      let currentDescription = '';
+      
+      // ---------- DOM References ----------
+      const regexInput = document.getElementById('regexInput');
+      const sampleInput = document.getElementById('sampleInput');
+      const highlightLayer = document.getElementById('highlightLayer');
+      const activeFlagsDisplay = document.getElementById('activeFlagsDisplay');
+      const patternDescHint = document.getElementById('patternDescHint');
+      const regexErrorBox = document.getElementById('regexErrorBox');
+      const patternBox = document.getElementById('patternBox');
+      const matchStatsBadge = document.getElementById('matchStatsBadge');
+      const tabMatchCount = document.getElementById('tabMatchCount');
+      const hoverInspectorText = document.getElementById('hoverInspectorText');
+      const hoverInspectorBadge = document.getElementById('hoverInspectorBadge');
+      
+      const tokenList = document.getElementById('tokenList');
+      const tokenCountLabel = document.getElementById('tokenCountLabel');
+      const matchesPanel = document.getElementById('panel-matches');
+      
+      const snippetJs = document.getElementById('snippetJs');
+      const snippetPy = document.getElementById('snippetPy');
+      const snippetGo = document.getElementById('snippetGo');
+      
+      const historyToggleBtn = document.getElementById('historyToggleBtn');
+      const historyPopover = document.getElementById('historyPopover');
+      const historyList = document.getElementById('historyList');
+      const historyCountBadge = document.getElementById('historyCountBadge');
+      const savePreviewPill = document.getElementById('savePreviewPill');
+      const saveNameInput = document.getElementById('saveNameInput');
+      const saveDescInput = document.getElementById('saveDescInput');
+      
+      const aiGenerateForm = document.getElementById('aiGenerateForm');
+      const aiPromptInput = document.getElementById('aiPromptInput');
+      const aiGenerateBtn = document.getElementById('aiGenerateBtn');
+      const aiGenIcon = document.getElementById('aiGenIcon');
+      const aiGenSpinner = document.getElementById('aiGenSpinner');
+      const aiGenLabel = document.getElementById('aiGenLabel');
+      const aiErrorBanner = document.getElementById('aiErrorBanner');
+      
+      const aiExplainBtn = document.getElementById('aiExplainBtn');
+      const aiExplainSpinner = document.getElementById('aiExplainSpinner');
+      const aiExplainResult = document.getElementById('aiExplainResult');
+      
+      const importModal = document.getElementById('importModal');
+      const importFileInput = document.getElementById('importFileInput');
+      const importFileName = document.getElementById('importFileName');
+      const importJsonTextarea = document.getElementById('importJsonTextarea');
+      const importErrorBox = document.getElementById('importErrorBox');
+      
+      // ---------- Utility: Toast ----------
+      let toastTimer = null;
+      function showToast(message) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toastText').textContent = message;
+        toast.classList.remove('opacity-0', 'translate-y-2');
+        toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.remove('opacity-100', 'translate-y-0');
+          toast.classList.add('opacity-0', 'translate-y-2');
+        }, 2000);
+      }
+      
+      // ---------- Utility: Copy text (iFrame-safe) ----------
+      function copyText(text, label = 'Copied to clipboard!') {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast(label);
+        } catch (err) {
+          showToast('Copy failed');
+        }
+      }
+      
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+      
+      function getFlagsString() {
+        return ['g', 'i', 'm', 's', 'u', 'y'].filter(f => activeFlags.has(f)).join('');
+      }
+      
+      function syncFlagButtons() {
+        document.querySelectorAll('.flag-btn').forEach(btn => {
+          const flag = btn.dataset.flag;
+          if (activeFlags.has(flag)) {
+            btn.className = 'flag-btn px-2.5 py-1 rounded-lg font-mono text-xs font-semibold border transition bg-indigo-600 text-white border-indigo-600 shadow-xs';
+          } else {
+            btn.className = 'flag-btn px-2.5 py-1 rounded-lg font-mono text-xs font-semibold border transition bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400';
+          }
+        });
+        activeFlagsDisplay.textContent = getFlagsString();
+      }
+      
+      // ---------- Theme Management (Light mode by default) ----------
+      function applyTheme(theme) {
+        const html = document.documentElement;
+        if (theme === 'dark') {
+          html.classList.add('dark');
+        } else {
+          html.classList.remove('dark');
+        }
+        try { localStorage.setItem(THEME_KEY, theme); } catch {}
+      }
+      
+      function initTheme() {
+        let saved = 'light';
+        try { saved = localStorage.getItem(THEME_KEY) || 'light'; } catch {}
+        applyTheme(saved);
+      }
+      
+      // ---------- Client-side Regex Tokenizer ----------
+      function tokenizeRegex(pattern) {
+        const tokens = [];
+        let i = 0;
+        
+        const escapeDescriptions = {
+          '\\d': ['Class', 'Matches any digit (0-9).'],
+          '\\D': ['Class', 'Matches any non-digit character.'],
+          '\\w': ['Class', 'Matches any word character (letter, digit, underscore).'],
+          '\\W': ['Class', 'Matches any non-word character.'],
+          '\\s': ['Class', 'Matches any whitespace character (space, tab, newline).'],
+          '\\S': ['Class', 'Matches any non-whitespace character.'],
+          '\\b': ['Anchor', 'Matches a word boundary.'],
+          '\\B': ['Anchor', 'Matches a non-word boundary.'],
+          '\\n': ['Escape', 'Matches a newline character.'],
+          '\\r': ['Escape', 'Matches a carriage return character.'],
+          '\\t': ['Escape', 'Matches a tab character.'],
+          '\\0': ['Escape', 'Matches a null character.'],
+        };
+        
+        while (i < pattern.length) {
+          const ch = pattern[i];
+          
+          // Escaped sequences
+          if (ch === '\\' && i + 1 < pattern.length) {
+            const pair = pattern.slice(i, i + 2);
+            if (escapeDescriptions[pair]) {
+              tokens.push({ token: pair, type: escapeDescriptions[pair][0], desc: escapeDescriptions[pair][1] });
+            } else if (/^\\[1-9]$/.test(pair)) {
+              tokens.push({ token: pair, type: 'Backref', desc: `Matches the same text as capture group ${pair[1]}.` });
+            } else {
+              tokens.push({ token: pair, type: 'Escape', desc: `Matches the literal character "${pair[1]}".` });
+            }
+            i += 2;
+            continue;
+          }
+          
+          // Character class [...]
+          if (ch === '[') {
+            let j = i + 1;
+            if (j < pattern.length && pattern[j] === '^') j++;
+            if (j < pattern.length && pattern[j] === ']') j++;
+            while (j < pattern.length && pattern[j] !== ']') {
+              if (pattern[j] === '\\' && j + 1 < pattern.length) j += 2;
+              else j++;
+            }
+            const end = j < pattern.length ? j + 1 : j;
+            const raw = pattern.slice(i, end);
+            const negated = raw.startsWith('[^');
+            tokens.push({
+              token: raw,
+              type: 'Char Set',
+              desc: negated ? 'Matches any single character NOT in this set.' : 'Matches any single character in this set.'
+            });
+            i = end;
+            continue;
+          }
+          
+          // Groups & Lookarounds
+          if (ch === '(') {
+            if (pattern.startsWith('(?:', i)) {
+              tokens.push({ token: '(?:', type: 'Group', desc: 'Starts a non-capturing group.' });
+              i += 3;
+            } else if (pattern.startsWith('(?=', i)) {
+              tokens.push({ token: '(?=', type: 'Lookahead', desc: 'Positive lookahead: asserts what follows matches without consuming it.' });
+              i += 3;
+            } else if (pattern.startsWith('(?!', i)) {
+              tokens.push({ token: '(?!', type: 'Lookahead', desc: 'Negative lookahead: asserts what follows does NOT match.' });
+              i += 3;
+            } else if (pattern.startsWith('(?<=', i)) {
+              tokens.push({ token: '(?<=', type: 'Lookbehind', desc: 'Positive lookbehind: asserts what precedes matches.' });
+              i += 4;
+            } else if (pattern.startsWith('(?<!', i)) {
+              tokens.push({ token: '(?<!', type: 'Lookbehind', desc: 'Negative lookbehind: asserts what precedes does NOT match.' });
+              i += 4;
+            } else if (pattern.startsWith('(?<', i)) {
+              const closeIdx = pattern.indexOf('>', i + 3);
+              if (closeIdx !== -1) {
+                const name = pattern.slice(i + 3, closeIdx);
+                tokens.push({ token: `(?<${name}>`, type: 'Named Group', desc: `Starts a named capture group "${name}".` });
+                i = closeIdx + 1;
+              } else {
+                tokens.push({ token: '(', type: 'Group', desc: 'Starts a capturing group.' });
+                i++;
+              }
+            } else {
+              tokens.push({ token: '(', type: 'Group', desc: 'Starts a capturing group.' });
+              i++;
+            }
+            continue;
+          }
+          
+          if (ch === ')') {
+            tokens.push({ token: ')', type: 'Group', desc: 'Ends the current group.' });
+            i++;
+            continue;
+          }
+          
+          // Quantifier {m,n}
+          if (ch === '{') {
+            const match = pattern.slice(i).match(/^\{\d+(,\d*)?\}\??/);
+            if (match) {
+              const q = match[0];
+              const lazy = q.endsWith('?');
+              const core = lazy ? q.slice(1, -2) : q.slice(1, -1);
+              let desc = `Repeats the preceding token ${core} times.`;
+              if (core.includes(',')) {
+                const [min, max] = core.split(',');
+                desc = max
+                  ? `Repeats between ${min} and ${max} times${lazy ? ' (lazy)' : ''}.`
+                  : `Repeats ${min} or more times${lazy ? ' (lazy)' : ''}.`;
+              }
+              tokens.push({ token: q, type: 'Quantifier', desc });
+              i += q.length;
+              continue;
+            }
+          }
+          
+          // Simple quantifiers
+          if (ch === '+' || ch === '*' || ch === '?') {
+            const isLazy = pattern[i + 1] === '?';
+            const tok = isLazy ? ch + '?' : ch;
+            let desc = '';
+            if (ch === '+') desc = `Matches 1 or more of the preceding token${isLazy ? ' (lazy/fewest possible)' : ''}.`;
+            if (ch === '*') desc = `Matches 0 or more of the preceding token${isLazy ? ' (lazy/fewest possible)' : ''}.`;
+            if (ch === '?') desc = `Matches 0 or 1 of the preceding token (optional)${isLazy ? ' (lazy)' : ''}.`;
+            tokens.push({ token: tok, type: 'Quantifier', desc });
+            i += tok.length;
+            continue;
+          }
+          
+          // Anchors & Alternation & Dot
+          if (ch === '^') {
+            tokens.push({ token: '^', type: 'Anchor', desc: 'Matches the start of the string (or line with m flag).' });
+            i++; continue;
+          }
+          if (ch === '$') {
+            tokens.push({ token: '$', type: 'Anchor', desc: 'Matches the end of the string (or line with m flag).' });
+            i++; continue;
+          }
+          if (ch === '|') {
+            tokens.push({ token: '|', type: 'Alternation', desc: 'Acts like a boolean OR between alternatives.' });
+            i++; continue;
+          }
+          if (ch === '.') {
+            tokens.push({ token: '.', type: 'Wildcard', desc: 'Matches any single character (except newline unless s flag is set).' });
+            i++; continue;
+          }
+          
+          // Literal characters (group consecutive literals)
+          let lit = ch;
+          i++;
+          while (i < pattern.length && !'\\[]()+*?{}.^$|'.includes(pattern[i])) {
+            lit += pattern[i];
+            i++;
+          }
+          tokens.push({ token: lit, type: 'Literal', desc: `Matches the exact text "${lit}".` });
+        }
+        
+        return tokens;
+      }
+      
+      const TOKEN_BADGE_CLASSES = {
+        'Anchor': 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
+        'Class': 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
+        'Char Set': 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300',
+        'Quantifier': 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-300',
+        'Group': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300',
+        'Named Group': 'bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300',
+        'Lookahead': 'bg-pink-100 text-pink-800 dark:bg-pink-900/50 dark:text-pink-300',
+        'Lookbehind': 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300',
+        'Alternation': 'bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300',
+        'Wildcard': 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300',
+        'Escape': 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200',
+        'Backref': 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/50 dark:text-cyan-300',
+        'Literal': 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+      };
+      
+      function renderTokens(pattern) {
+        if (!pattern) {
+          tokenList.innerHTML = `<div class="text-xs text-slate-400 italic py-4 text-center">Enter a regex pattern to see its token breakdown.</div>`;
+          tokenCountLabel.textContent = '0 tokens';
+          return;
+        }
+        const tokens = tokenizeRegex(pattern);
+        tokenCountLabel.textContent = `${tokens.length} token${tokens.length === 1 ? '' : 's'}`;
+        tokenList.innerHTML = tokens.map(t => {
+          const badgeCls = TOKEN_BADGE_CLASSES[t.type] || TOKEN_BADGE_CLASSES['Literal'];
+          return `
+            <div class="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
+              <code class="font-mono text-xs font-semibold px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 shrink-0 max-w-[130px] truncate" title="${escapeHtml(t.token)}">${escapeHtml(t.token)}</code>
+              <div class="min-w-0 flex-1">
+                <span class="inline-block text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded ${badgeCls} mb-1">${escapeHtml(t.type)}</span>
+                <p class="text-xs text-slate-600 dark:text-slate-300 leading-snug">${escapeHtml(t.desc)}</p>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+      
+      // ---------- Code Snippet Generators ----------
+      function updateCodeSnippets(pattern, flags) {
+        const jsPattern = pattern.replace(/\\/g, '\\'); // literal form
+        const pyPattern = pattern.replace(/'/g, "\\'");
+        const pyFlags = [];
+        if (flags.includes('i')) pyFlags.push('re.IGNORECASE');
+        if (flags.includes('m')) pyFlags.push('re.MULTILINE');
+        if (flags.includes('s')) pyFlags.push('re.DOTALL');
+        const pyFlagArg = pyFlags.length ? `, ${pyFlags.join(' | ')}` : '';
+        
+        const goPrefix = [];
+        if (flags.includes('i')) goPrefix.push('i');
+        if (flags.includes('m')) goPrefix.push('m');
+        if (flags.includes('s')) goPrefix.push('s');
+        const goInlineFlags = goPrefix.length ? `(?${goPrefix.join('')})` : '';
+        const goPattern = `${goInlineFlags}${pattern}`;
+        const goLiteral = pattern.includes('`')
+          ? `"${goPattern.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+          : `\`${goPattern}\``;
+          
+        snippetJs.textContent = `const regex = /${jsPattern || '(?:)'}/${flags};\nconst matches = [...text.matchAll(regex)];`;
+        snippetPy.textContent = `import re\n\npattern = re.compile(r'${pyPattern}'${pyFlagArg})\nmatches = list(pattern.finditer(text))`;
+        snippetGo.textContent = `package main\n\nimport "regexp"\n\nre := regexp.MustCompile(${goLiteral})\nmatches := re.FindAllStringSubmatch(text, -1)`;
+      }
+      
+      // ---------- Main Evaluation & Highlight Engine ----------
+      function evaluate() {
+        const pattern = regexInput.value;
+        const text = sampleInput.value;
+        const flags = getFlagsString();
+        
+        savePreviewPill.textContent = pattern ? `/${pattern}/${flags}` : '(empty)';
+        renderTokens(pattern);
+        updateCodeSnippets(pattern, flags);
+        
+        if (!pattern) {
+          regexErrorBox.classList.add('hidden');
+          patternBox.classList.remove('border-rose-400', 'dark:border-rose-500');
+          highlightLayer.innerHTML = escapeHtml(text) + '\n';
+          currentMatches = [];
+          matchStatsBadge.textContent = '0 matches · 0.0ms';
+          tabMatchCount.textContent = '0';
+          renderMatchesPanel();
+          return;
+        }
+        
+        let regex;
+        try {
+          regex = new RegExp(pattern, flags);
+          regexErrorBox.classList.add('hidden');
+          patternBox.classList.remove('border-rose-400', 'dark:border-rose-500');
+        } catch (err) {
+          regexErrorBox.textContent = `SyntaxError: ${err.message}`;
+          regexErrorBox.classList.remove('hidden');
+          patternBox.classList.add('border-rose-400', 'dark:border-rose-500');
+          highlightLayer.innerHTML = escapeHtml(text) + '\n';
+          currentMatches = [];
+          matchStatsBadge.textContent = 'Invalid pattern';
+          tabMatchCount.textContent = '!';
+          renderMatchesPanel();
+          return;
+        }
+        
+        const startTime = performance.now();
+        const matches = [];
+        const MAX_MATCHES = 500;
+        
+        if (regex.global) {
+          let m;
+          let guard = 0;
+          while ((m = regex.exec(text)) !== null && guard < MAX_MATCHES) {
+            matches.push({
+              index: m.index,
+              end: m.index + m[0].length,
+              text: m[0],
+              groups: m.slice(1),
+              namedGroups: m.groups || null
+            });
+            if (m[0].length === 0) regex.lastIndex++;
+            guard++;
+          }
+        } else {
+          const m = regex.exec(text);
+          if (m) {
+            matches.push({
+              index: m.index,
+              end: m.index + m[0].length,
+              text: m[0],
+              groups: m.slice(1),
+              namedGroups: m.groups || null
+            });
+          }
+        }
+        
+        const elapsed = (performance.now() - startTime).toFixed(2);
+        currentMatches = matches;
+        
+        matchStatsBadge.textContent = `${matches.length} match${matches.length === 1 ? '' : 'es'} · ${elapsed}ms`;
+        tabMatchCount.textContent = String(matches.length);
+        
+        // Build Highlight HTML
+        if (matches.length === 0) {
+          highlightLayer.innerHTML = escapeHtml(text) + '\n';
+        } else {
+          let html = '';
+          let cursor = 0;
+          matches.forEach((m, idx) => {
+            if (m.index > cursor) {
+              html += escapeHtml(text.slice(cursor, m.index));
+            }
+            const cls = `hl-${idx % 5}`;
+            const chunk = text.slice(m.index, m.end);
+            if (chunk.length > 0) {
+              html += `<mark class="${cls}">${escapeHtml(chunk)}</mark>`;
+            }
+            cursor = Math.max(cursor, m.end);
+          });
+          if (cursor < text.length) {
+            html += escapeHtml(text.slice(cursor));
+          }
+          highlightLayer.innerHTML = html + '\n';
+        }
+        
+        renderMatchesPanel();
+      }
+      
+      function renderMatchesPanel() {
+        if (!currentMatches.length) {
+          matchesPanel.innerHTML = `<div class="text-xs text-slate-400 italic py-8 text-center">No matches found for the current pattern and sample text.</div>`;
+          return;
+        }
+        
+        matchesPanel.innerHTML = currentMatches.map((m, idx) => {
+          const colorDot = ['bg-blue-500', 'bg-emerald-500', 'bg-amber-500', 'bg-purple-500', 'bg-rose-500'][idx % 5];
+          const hasGroups = m.groups.some(g => g !== undefined) || (m.namedGroups && Object.keys(m.namedGroups).length > 0);
+          const groupsHtml = hasGroups
+            ? `<div class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1">
+                ${m.groups.map((g, gi) => `
+                  <div class="flex items-center justify-between gap-2 text-[11px]">
+                    <span class="font-mono text-slate-500 dark:text-slate-400">$${gi + 1}</span>
+                    <code class="font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 truncate max-w-[75%]">${g === undefined ? 'undefined' : escapeHtml(g)}</code>
+                  </div>
+                `).join('')}
+                ${m.namedGroups ? Object.entries(m.namedGroups).map(([k, v]) => `
+                  <div class="flex items-center justify-between gap-2 text-[11px]">
+                    <span class="font-mono text-indigo-600 dark:text-indigo-400">&lt;${escapeHtml(k)}&gt;</span>
+                    <code class="font-mono px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200 truncate max-w-[75%]">${v === undefined ? 'undefined' : escapeHtml(v)}</code>
+                  </div>
+                `).join('') : ''}
+              </div>`
+            : `<p class="mt-1.5 text-[11px] text-slate-400">No capture groups</p>`;
+            
+          return `
+            <details class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden" ${idx < 3 ? 'open' : ''}>
+              <summary class="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition list-none">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0 ${colorDot}"></span>
+                  <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Match ${idx + 1}</span>
+                  <code class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 truncate max-w-[160px]">${escapeHtml(m.text || '(empty)')}</code>
+                </div>
+                <span class="font-mono text-[10px] text-slate-400 shrink-0">[${m.index}..${m.end}]</span>
+              </summary>
+              <div class="px-3 pb-2.5 text-xs">${groupsHtml}</div>
+            </details>
+          `;
+        }).join('');
+      }
+      
+      // Sync scroll between textarea and highlight backdrop
+      sampleInput.addEventListener('scroll', () => {
+        highlightLayer.scrollTop = sampleInput.scrollTop;
+        highlightLayer.scrollLeft = sampleInput.scrollLeft;
+      });
+      
+      // Live hover/caret inspector for match details
+      function updateInspectorFromCaret() {
+        const pos = sampleInput.selectionStart;
+        const foundIdx = currentMatches.findIndex(m => pos >= m.index && pos <= m.end);
+        if (foundIdx !== -1) {
+          const m = currentMatches[foundIdx];
+          const groupSummary = m.groups.length
+            ? ` | Groups: ${m.groups.map((g, i) => `$${i + 1}="${g ?? ''}"`).join(', ')}`
+            : '';
+          hoverInspectorText.textContent = `Match #${foundIdx + 1} at [${m.index}–${m.end}]${groupSummary}`;
+          hoverInspectorBadge.textContent = m.text || '(empty)';
+          hoverInspectorBadge.classList.remove('hidden');
+        } else {
+          hoverInspectorText.textContent = 'Move cursor over a highlighted match to inspect index & capture groups.';
+          hoverInspectorBadge.classList.add('hidden');
+        }
+      }
+      sampleInput.addEventListener('click', updateInspectorFromCaret);
+      sampleInput.addEventListener('keyup', updateInspectorFromCaret);
+      
+      // ---------- History Management ----------
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              historyItems = parsed;
+              return;
+            }
+          }
+        } catch {}
+        historyItems = DEFAULT_HISTORY.map(item => ({ ...item }));
+        persistHistory();
+      }
+      
+      function persistHistory() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(historyItems)); } catch {}
+        renderHistory();
+      }
+      
+      function loadEntryIntoTester(entry) {
+        regexInput.value = entry.pattern || '';
+        sampleInput.value = entry.sampleText || '';
+        activeFlags = new Set((entry.flags || 'g').split('').filter(f => 'gimsuy'.includes(f)));
+        currentDescription = entry.description || '';
+        patternDescHint.textContent = currentDescription;
+        syncFlagButtons();
+        evaluate();
+        historyPopover.classList.add('hidden');
+        historyToggleBtn.setAttribute('aria-expanded', 'false');
+        showToast(`Loaded "${entry.name}"`);
+      }
+      
+      function renderHistory() {
+        historyCountBadge.textContent = String(historyItems.length);
+        if (!historyItems.length) {
+          historyList.innerHTML = `<div class="text-xs text-slate-400 text-center py-6 italic">No saved entries yet.</div>`;
+          return;
+        }
+        historyList.innerHTML = historyItems.map(item => `
+          <div class="history-row group flex items-start justify-between gap-2 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-800 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/20 cursor-pointer transition" data-id="${escapeHtml(item.id)}">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(item.name)}</span>
+              </div>
+              <code class="inline-block font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 max-w-full truncate">/${escapeHtml(item.pattern)}/${escapeHtml(item.flags || '')}</code>
+              ${item.description ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-snug">${escapeHtml(item.description)}</p>` : ''}
+            </div>
+            <button type="button" class="delete-history-btn p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition shrink-0" data-delete-id="${escapeHtml(item.id)}" title="Delete entry">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+              </svg>
+            </button>
+          </div>
+        `).join('');
+        
+        historyList.querySelectorAll('.history-row').forEach(row => {
+          row.addEventListener('click', (e) => {
+            if (e.target.closest('.delete-history-btn')) return;
+            const entry = historyItems.find(h => h.id === row.dataset.id);
+            if (entry) loadEntryIntoTester(entry);
+          });
+        });
+        
+        historyList.querySelectorAll('.delete-history-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const id = btn.dataset.deleteId;
+            historyItems = historyItems.filter(h => h.id !== id);
+            persistHistory();
+            showToast('Entry deleted');
+          });
+        });
+      }
+      
+      // ---------- Import / Export JSON ----------
+      function exportHistoryJson() {
+        const blob = new Blob([JSON.stringify(historyItems, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `regexlab-history-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Exported history JSON');
+      }
+      
+      function openImportModal() {
+        importErrorBox.classList.add('hidden');
+        importJsonTextarea.value = '';
+        importFileName.textContent = 'No file selected';
+        importModal.classList.remove('hidden');
+      }
+      
+      function closeImportModal() {
+        importModal.classList.add('hidden');
+      }
+      
+      // ---------- Gemini API Integration (with exponential backoff) ----------
+      const apiKey = '';
+      const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      
+      async function callGeminiWithBackoff(payload, retries = 3) {
+        let delay = 1000;
+        for (let attempt = 0; attempt <= retries; attempt++) {
+          const response = await fetch(GEMINI_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (response.status === 429 && attempt < retries) {
+            await new Promise(res => setTimeout(res, delay));
+            delay *= 2;
+            continue;
+          }
+          if (!response.ok) {
+            throw new Error(`API request failed (${response.status})`);
+          }
+          return await response.json();
+        }
+      }
+      
+      // Plain English -> Regex
+      aiGenerateForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const prompt = aiPromptInput.value.trim();
+        if (!prompt) {
+          aiPromptInput.focus();
+          return;
+        }
+        
+        aiErrorBanner.classList.add('hidden');
+        aiGenerateBtn.disabled = true;
+        aiGenIcon.classList.add('hidden');
+        aiGenSpinner.classList.remove('hidden');
+        aiGenLabel.textContent = 'Generating...';
+        
+        try {
+          const payload = {
+            systemInstruction: {
+              parts: [{ text: 'You are an expert regex engineer. Convert the user plain-English description into a clean, accurate JavaScript-compatible regular expression without surrounding slashes. Provide flags (subset of gimsuy), a short name, a concise description, and realistic multi-line sampleText containing both matching and non-matching examples.' }]
+            },
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: 'OBJECT',
+                properties: {
+                  name: { type: 'STRING' },
+                  pattern: { type: 'STRING' },
+                  flags: { type: 'STRING' },
+                  description: { type: 'STRING' },
+                  sampleText: { type: 'STRING' }
+                },
+                required: ['name', 'pattern', 'flags', 'description', 'sampleText']
+              }
+            }
+          };
+          
+          const result = await callGeminiWithBackoff(payload);
+          const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error('Unexpected empty response from AI.');
+          
+          const parsed = JSON.parse(text);
+          regexInput.value = parsed.pattern || '';
+          sampleInput.value = parsed.sampleText || '';
+          activeFlags = new Set((parsed.flags || 'g').split('').filter(f => 'gimsuy'.includes(f)));
+          currentDescription = parsed.description || '';
+          patternDescHint.textContent = currentDescription;
+          saveNameInput.value = parsed.name || '';
+          saveDescInput.value = parsed.description || '';
+          
+          syncFlagButtons();
+          evaluate();
+          showToast(`Generated "${parsed.name || 'Regex'}"`);
+        } catch (err) {
+          aiErrorBanner.textContent = `Could not generate regex: ${err.message}`;
+          aiErrorBanner.classList.remove('hidden');
+        } finally {
+          aiGenerateBtn.disabled = false;
+          aiGenIcon.classList.remove('hidden');
+          aiGenSpinner.classList.add('hidden');
+          aiGenLabel.textContent = 'Generate Regex';
+        }
+      });
+      
+      // Explain with AI
+      aiExplainBtn.addEventListener('click', async () => {
+        const pattern = regexInput.value.trim();
+        if (!pattern) {
+          showToast('Enter a regex pattern first');
+          return;
+        }
+        const flags = getFlagsString();
+        aiExplainBtn.disabled = true;
+        aiExplainSpinner.classList.remove('hidden');
+        aiExplainResult.classList.remove('hidden');
+        aiExplainResult.textContent = 'Analyzing pattern with AI...';
+        
+        try {
+          const payload = {
+            systemInstruction: {
+              parts: [{ text: 'Explain the given regular expression clearly in plain English. Keep it concise, structured with short bullet points, and easy for a developer to scan.' }]
+            },
+            contents: [{ parts: [{ text: `Explain this regex: /${pattern}/${flags}` }] }]
+          };
+          const result = await callGeminiWithBackoff(payload);
+          const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error('Empty response');
+          aiExplainResult.textContent = text;
+        } catch (err) {
+          aiExplainResult.textContent = `Failed to explain pattern: ${err.message}`;
+        } finally {
+          aiExplainBtn.disabled = false;
+          aiExplainSpinner.classList.add('hidden');
+        }
+      });
+      
+      // ---------- Event Wiring ----------
+      regexInput.addEventListener('input', evaluate);
+      sampleInput.addEventListener('input', evaluate);
+      
+      document.querySelectorAll('.flag-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const f = btn.dataset.flag;
+          if (activeFlags.has(f)) activeFlags.delete(f);
+          else activeFlags.add(f);
+          syncFlagButtons();
+          evaluate();
+        });
+      });
+      
+      // Tabs switching
+      function setActiveTab(tabName) {
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const isActive = btn.dataset.tab === tabName;
+          if (isActive) {
+            btn.className = 'tab-btn flex-1 px-3 py-2 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 transition border-indigo-600 text-indigo-700 dark:text-indigo-300 bg-white dark:bg-slate-900';
+          } else {
+            btn.className = 'tab-btn flex-1 px-3 py-2 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 transition border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200';
+          }
+        });
+        document.querySelectorAll('.tab-panel').forEach(panel => {
+          panel.classList.toggle('hidden', panel.id !== `panel-${tabName}`);
+        });
+      }
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+      });
+      
+      // Copy / Paste buttons
+      document.getElementById('copyRegexBtn').addEventListener('click', () => {
+        copyText(`/${regexInput.value}/${getFlagsString()}`, 'Copied regex pattern!');
+      });
+      document.getElementById('copySampleBtn').addEventListener('click', () => {
+        copyText(sampleInput.value, 'Copied sample text!');
+      });
+      document.getElementById('pasteRegexBtn').addEventListener('click', async () => {
+        try {
+          const txt = await navigator.clipboard.readText();
+          if (txt) { regexInput.value = txt; evaluate(); showToast('Pasted pattern'); }
+        } catch { showToast('Use Ctrl/Cmd+V to paste'); regexInput.focus(); }
+      });
+      document.getElementById('pasteSampleBtn').addEventListener('click', async () => {
+        try {
+          const txt = await navigator.clipboard.readText();
+          if (txt) { sampleInput.value = txt; evaluate(); showToast('Pasted sample text'); }
+        } catch { showToast('Use Ctrl/Cmd+V to paste'); sampleInput.focus(); }
+      });
+      
+      document.querySelectorAll('.copy-snippet-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = document.getElementById(btn.dataset.copyTarget);
+          if (target) copyText(target.textContent, 'Snippet copied!');
+        });
+      });
+      
+      // Quick AI chips
+      document.querySelectorAll('.quick-ai-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          aiPromptInput.value = chip.dataset.prompt;
+          aiPromptInput.focus();
+        });
+      });
+      
+      // History popover toggle
+      historyToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isHidden = historyPopover.classList.contains('hidden');
+        historyPopover.classList.toggle('hidden', !isHidden);
+        historyToggleBtn.setAttribute('aria-expanded', String(isHidden));
+      });
+      document.getElementById('closeHistoryBtn').addEventListener('click', () => {
+        historyPopover.classList.add('hidden');
+        historyToggleBtn.setAttribute('aria-expanded', 'false');
+      });
+      document.addEventListener('click', (e) => {
+        if (!historyPopover.classList.contains('hidden') && !historyPopover.contains(e.target) && !historyToggleBtn.contains(e.target)) {
+          historyPopover.classList.add('hidden');
+          historyToggleBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+      
+      // Save current pattern to history
+      document.getElementById('saveHistoryBtn').addEventListener('click', () => {
+        const pattern = regexInput.value.trim();
+        if (!pattern) { showToast('Enter a regex pattern first'); return; }
+        const name = saveNameInput.value.trim() || `Pattern ${historyItems.length + 1}`;
+        const description = saveDescInput.value.trim() || 'Saved from RegexLab workspace.';
+        historyItems.unshift({
+          id: `custom-${Date.now()}`,
+          name,
+          pattern,
+          flags: getFlagsString(),
+          description,
+          sampleText: sampleInput.value
+        });
+        saveNameInput.value = '';
+        saveDescInput.value = '';
+        persistHistory();
+        showToast(`Saved "${name}"`);
+      });
+      
+      document.getElementById('resetDefaultsBtn').addEventListener('click', () => {
+        historyItems = DEFAULT_HISTORY.map(item => ({ ...item }));
+        persistHistory();
+        showToast('Default presets restored');
+      });
+      
+      // Export & Import triggers
+      document.getElementById('headerExportBtn').addEventListener('click', exportHistoryJson);
+      document.getElementById('popoverExportBtn').addEventListener('click', exportHistoryJson);
+      document.getElementById('headerImportBtn').addEventListener('click', openImportModal);
+      document.getElementById('popoverImportBtn').addEventListener('click', openImportModal);
+      document.getElementById('closeImportModalBtn').addEventListener('click', closeImportModal);
+      document.getElementById('cancelImportBtn').addEventListener('click', closeImportModal);
+      
+      importFileInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        importFileName.textContent = file.name;
+        const reader = new FileReader();
+        reader.onload = () => { importJsonTextarea.value = String(reader.result || ''); };
+        reader.readAsText(file);
+      });
+      
+      document.getElementById('confirmImportBtn').addEventListener('click', () => {
+        try {
+          const parsed = JSON.parse(importJsonTextarea.value.trim());
+          if (!Array.isArray(parsed)) throw new Error('JSON must be an array of objects.');
+          const valid = parsed.filter(item => item && typeof item.pattern === 'string').map((item, idx) => ({
+            id: item.id || `imp-${Date.now()}-${idx}`,
+            name: String(item.name || `Imported ${idx + 1}`),
+            pattern: item.pattern,
+            flags: String(item.flags ?? 'g'),
+            description: String(item.description || ''),
+            sampleText: String(item.sampleText || '')
+          }));
+          if (!valid.length) throw new Error('No valid entries with a "pattern" field found.');
+          historyItems = [...valid, ...historyItems];
+          persistHistory();
+          closeImportModal();
+          showToast(`Imported ${valid.length} entr${valid.length === 1 ? 'y' : 'ies'}`);
+        } catch (err) {
+          importErrorBox.textContent = `Import error: ${err.message}`;
+          importErrorBox.classList.remove('hidden');
+        }
+      });
+      
+      // Clear workspace
+      document.getElementById('clearBtn').addEventListener('click', () => {
+        regexInput.value = '';
+        sampleInput.value = '';
+        patternDescHint.textContent = '';
+        aiExplainResult.classList.add('hidden');
+        evaluate();
+        showToast('Cleared workspace');
+      });
+      
+      // Theme toggle
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.contains('dark');
+        applyTheme(isDark ? 'light' : 'dark');
+      });
+      
+      // ---------- Initialize ----------
+      initTheme();
+      loadHistory();
+      setActiveTab('explain');
+      if (historyItems.length > 0) {
+        const first = historyItems[0];
+        regexInput.value = first.pattern;
+        sampleInput.value = first.sampleText;
+        activeFlags = new Set((first.flags || 'g').split(''));
+        patternDescHint.textContent = first.description;
+      }
+      syncFlagButtons();
+      evaluate();
+    })();
+  </script>
+  
+  <section class=seo>
+        RegexLab is a free, browser-based interactive regular expression tester, debugger, and AI-powered explainer built
+        for developers who want to write, test, and ship regex patterns without the guesswork. Test patterns against sample
+        text in real time with color-coded match highlighting, inspect capture groups, and explore an instant token-by-token
+        breakdown in plain English—or describe what you need and let the built-in AI generator write the regex for you.
+        With one-click escaped code exports for JavaScript, Python, and Go, plus a searchable local history with JSON import/export,
+        RegexLab streamlines every step from quick prototyping to production-ready code.
+  </section>
+  
+</body>
+</html>
