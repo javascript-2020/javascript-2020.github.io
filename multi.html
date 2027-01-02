@@ -6,7 +6,13 @@
 <title>Multi-Row Resizable Iframes (Light Mode)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; font-family: system-ui, sans-serif; background: #f3f4f6; color: #1f2937; overflow: hidden; }
+  html, body {
+    height: 100%;
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #f3f4f6;
+    color: #1f2937;
+    overflow: hidden;
+  }
   
   /* App shell: switches between top bar and side bar */
   #app {
@@ -35,7 +41,7 @@
   #app.tabs-side #tabbar {
     flex-direction: column;
     align-items: stretch;
-    width: 195px;
+    width: 205px;
     border-bottom: none;
     border-right: 1px solid #d1d5db;
   }
@@ -58,12 +64,20 @@
     white-space: nowrap;
   }
   .btn:hover { background: #eef2f6; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .btn.primary {
     background: #2563eb;
     color: #ffffff;
     border-color: #1d4ed8;
   }
   .btn.primary:hover { background: #1d4ed8; }
+  .btn.danger {
+    color: #b91c1c;
+    border-color: #fecaca;
+    background: #fef2f2;
+  }
+  .btn.danger:hover { background: #fee2e2; }
+  
   .split-btn .btn-main {
     border-top-right-radius: 0;
     border-bottom-right-radius: 0;
@@ -76,17 +90,18 @@
     font-size: 11px;
   }
   
+  /* Native Popovers */
   .popover {
     margin: 0;
     inset: auto;
     position: fixed;
-    min-width: 280px;
-    max-width: 360px;
+    min-width: 290px;
+    max-width: 380px;
     background: #ffffff;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
     box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
-    padding: 4px;
+    padding: 6px;
   }
   .popover-item {
     display: flex;
@@ -101,9 +116,7 @@
     cursor: pointer;
     color: #111827;
   }
-  .popover-item:hover {
-    background: #eff6ff;
-  }
+  .popover-item:hover { background: #eff6ff; }
   .popover-icon {
     width: 20px;
     height: 20px;
@@ -124,6 +137,7 @@
     flex-direction: column;
     gap: 2px;
     min-width: 0;
+    flex: 1;
   }
   .popover-title {
     font-size: 12px;
@@ -141,7 +155,7 @@
   .popover-divider {
     height: 1px;
     background: #e2e8f0;
-    margin: 4px 0;
+    margin: 5px 0;
   }
   .popover-manage {
     width: 100%;
@@ -157,6 +171,114 @@
   }
   .popover-manage:hover { background: #eff6ff; }
   
+  /* History popover internals */
+  .history-save-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 260px;
+    overflow: auto;
+  }
+  .history-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 5px 6px;
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    background: #f8fafc;
+  }
+  .history-restore {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 2px 4px;
+  }
+  .history-restore:hover .popover-title { color: #1d4ed8; }
+  .history-empty {
+    font-size: 12px;
+    color: #64748b;
+    padding: 8px 4px;
+    text-align: center;
+  }
+  
+  /* Input field wrapper with Copy / Paste pills */
+  .field-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+  }
+  .field-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #475569;
+  }
+  .field-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    font-size: 10px;
+    font-weight: 600;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #f1f5f9;
+    color: #334155;
+    cursor: pointer;
+    user-select: none;
+    line-height: 1.5;
+  }
+  .pill:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+  }
+  .pill.done {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #166534;
+  }
+  .pill.err {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #991b1b;
+  }
+  .text-input {
+    width: 100%;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-size: 12px;
+    color: #111827;
+    background: #ffffff;
+    min-width: 0;
+  }
+  .text-input:focus {
+    outline: 2px solid #93c5fd;
+    outline-offset: 0;
+    border-color: #2563eb;
+  }
+  
+  /* Tabs */
   .tabs-list {
     display: flex;
     gap: 4px;
@@ -294,14 +416,12 @@
     z-index: 9999;
     background: rgba(255, 255, 255, 0.02);
   }
-  #glass.active {
-    display: block;
-  }
+  #glass.active { display: block; }
   
   /* Preset Manager Dialog */
   dialog#presetDialog {
     margin: auto;
-    width: min(540px, calc(100vw - 24px));
+    width: min(640px, calc(100vw - 24px));
     max-height: calc(100vh - 32px);
     background: #ffffff;
     color: #1f2937;
@@ -330,19 +450,18 @@
     overflow: auto;
     max-height: 70vh;
   }
-  .preset-form {
+  .preset-form-grid {
     display: grid;
-    grid-template-columns: 70px 1fr 1.4fr auto;
-    gap: 8px;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
   }
-  .preset-form input {
-    border: 1px solid #cbd5e1;
-    border-radius: 4px;
-    padding: 6px 8px;
-    font-size: 12px;
-    color: #111827;
-    background: #ffffff;
-    min-width: 0;
+  .preset-form-grid .full {
+    grid-column: 1 / -1;
+  }
+  .form-error {
+    font-size: 11px;
+    color: #b91c1c;
+    min-height: 14px;
   }
   .preset-list {
     display: flex;
@@ -397,6 +516,7 @@
       <button class="btn btn-arrow" id="btnRowMenu" aria-label="Row presets" title="Choose page for new row">▾</button>
     </div>
     
+    <button class="btn" id="btnHistoryMenu" aria-label="Layout history" title="Save & restore layouts">History ▾</button>
     <button class="btn" id="btnManagePresets">Presets</button>
     <button class="btn" id="btnToggleTabs">Tabs: Top</button>
     <div class="tabs-list" id="tabsList"></div>
@@ -405,9 +525,26 @@
   <div id="workspace"></div>
 </div>
 
-<!-- Native Popovers -->
+<!-- Native Popovers (all closed by default) -->
 <div class="popover" id="panePopover" popover="auto" role="menu"></div>
 <div class="popover" id="rowPopover" popover="auto" role="menu"></div>
+<div class="popover" id="historyPopover" popover="auto" role="dialog" aria-label="Layout History">
+  <div class="field-wrap" style="margin-bottom:6px;">
+    <div class="field-label-row">
+      <label for="historyName">Snapshot name</label>
+      <span class="field-pills">
+        <button type="button" class="pill" data-copy="historyName">Copy</button>
+        <button type="button" class="pill" data-paste="historyName">Paste</button>
+      </span>
+    </div>
+    <div class="history-save-row" style="margin-bottom:0;">
+      <input id="historyName" class="text-input" type="text" placeholder="e.g. Morning Workspace" maxlength="80" />
+      <button type="button" class="btn primary" id="btnSaveHistory">Save</button>
+    </div>
+  </div>
+  <div class="popover-divider"></div>
+  <div class="history-list" id="historyList"></div>
+</div>
 
 <!-- Manage Presets Dialog -->
 <dialog id="presetDialog">
@@ -416,12 +553,47 @@
     <button class="btn" id="btnCloseDialog" type="button">Close</button>
   </div>
   <form class="dialog-body" id="presetForm">
-    <div class="preset-form">
-      <input id="presetIcon" type="text" placeholder="Icon" maxlength="200" title="Emoji or image URL/path" />
-      <input id="presetLabel" type="text" placeholder="Label (e.g. Billing)" required />
-      <input id="presetUrl" type="text" placeholder="URL (e.g. /app/billing)" required />
-      <button class="btn primary" type="submit">Add</button>
+    <div class="preset-form-grid">
+      <div class="field-wrap">
+        <div class="field-label-row">
+          <label for="presetIcon">Icon (emoji or data:image/)</label>
+          <span class="field-pills">
+            <button type="button" class="pill" data-copy="presetIcon">Copy</button>
+            <button type="button" class="pill" data-paste="presetIcon">Paste</button>
+          </span>
+        </div>
+        <input id="presetIcon" class="text-input" type="text" placeholder="📊 or data:image/..." maxlength="20000" />
+      </div>
+      
+      <div class="field-wrap">
+        <div class="field-label-row">
+          <label for="presetLabel">Label</label>
+          <span class="field-pills">
+            <button type="button" class="pill" data-copy="presetLabel">Copy</button>
+            <button type="button" class="pill" data-paste="presetLabel">Paste</button>
+          </span>
+        </div>
+        <input id="presetLabel" class="text-input" type="text" placeholder="e.g. Billing" maxlength="60" required />
+      </div>
+      
+      <div class="field-wrap full">
+        <div class="field-label-row">
+          <label for="presetUrl">URL (relative or http/https only)</label>
+          <span class="field-pills">
+            <button type="button" class="pill" data-copy="presetUrl">Copy</button>
+            <button type="button" class="pill" data-paste="presetUrl">Paste</button>
+          </span>
+        </div>
+        <input id="presetUrl" class="text-input" type="text" placeholder="e.g. /app/billing" maxlength="500" required />
+      </div>
+      
+      <div class="full" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <span class="form-error" id="presetError" role="alert"></span>
+        <button class="btn primary" type="submit">Add Preset</button>
+      </div>
     </div>
+    
+    <div class="popover-divider"></div>
     <div class="preset-list" id="presetList"></div>
   </form>
   <div class="dialog-foot">
@@ -434,76 +606,99 @@
 <div id="glass"></div>
 
 <script>
-  const STORAGE_KEY = 'iframe_grid_page_presets_v1';
+  const PRESETS_KEY = 'iframe_grid_page_presets_v1';
+  const HISTORY_KEY = 'iframe_grid_layout_history_v1';
+  
+  // Set to true once you point presets at real same-origin routes instead of standalone demo content.
+  const USE_LIVE_IFRAME_SRC = false;
   
   const DEFAULT_PRESETS = [
         {
               id      : 'ext-code.com',
               label   : 'ext-code.com',
-              url     : '/',
+              url     : 'https://ext-code.com/',
               icon    : '📊',
         },
         {
               id: 'html-editor',
               label: 'html editor',
-              url: '/utils/editors/html-editor/html-editor.html' ,
+              url: 'https://ext-code.com/utils/editors/html-editor/html-editor.html' ,
               icon: '📦',
         },
         {
               id: 'js-console',
               label: 'js console',
-              url: '/utils/editors/js-console/js-console.html',
+              url: 'https://ext-code.com/utils/editors/js-console/js-console.html',
               icon: '👥',
         },
         {
               id: 'html-editor-v6',
               label: 'html editor v6.0',
-              url: '/utils/editors/html-editor/v6.0/html-editor-v6.0.html',
+              url: 'https://ext-code.com/utils/editors/html-editor/v6.0/html-editor-v6.0.html',
               icon: '📡',
         },
         {
               id: 'js-console-v3',
               label: 'js console v3.0',
-              url: '/utils/editors/js-console/v3.0/js-console-v3.0.html',
+              url: 'https://ext-code.com/utils/editors/js-console/v3.0/js-console-v3.0.html',
               icon: '🧾',
         }
   ];
   
-  function loadPresets() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return structuredClone(DEFAULT_PRESETS);
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed) || parsed.length === 0) return structuredClone(DEFAULT_PRESETS);
-      return parsed;
-    } catch (_) {
-      return structuredClone(DEFAULT_PRESETS);
-    }
-  }
   
-  function savePresets(presets) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(presets));
-  }
-  
-  let pagePresets = loadPresets();
-  
-  function renderIconHtml(icon) {
-    const val = (icon || '📄').trim();
-    if (/^(https?:\/\/|\/|\.\/|\.\.\/|data:image\/)/i.test(val)) {
-      return `<img src="${escapeAttr(val)}" alt="" />`;
-    }
-    return escapeHtml(val);
-  }
-  
+  // --- Security helpers ---
   function escapeHtml(str) {
     return String(str).replace(/[&<>"']/g, c => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[c]));
   }
-  function escapeAttr(str) {
-    return escapeHtml(str);
+  const escapeAttr = escapeHtml;
+  
+  // Strictly allow only relative paths or http/https URLs for iframe targets
+  function safePageUrl(raw) {
+    const val = String(raw || '').trim();
+    if (!val) return null;
+    if (/^(\/(?!\/)|\.\/|\.\.\/)/.test(val)) return val;
+    try {
+      const parsed = new URL(val, window.location.origin);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return val;
+      }
+    } catch (_) {}
+    return null;
   }
   
+  function renderIconHtml(icon) {
+    const val = String(icon || '📄').trim();
+    const isImageSrc = /^(https?:\/\/|\/(?!\/)|\.\/|\.\.\/|data:image\/(png|jpe?g|gif|webp|svg\+xml);)/i.test(val);
+    if (isImageSrc) {
+      return `<img src="${escapeAttr(val)}" alt="" />`;
+    }
+    return escapeHtml(val);
+  }
+  
+  // --- Storage helpers ---
+  function loadJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return structuredClone(fallback);
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : structuredClone(fallback);
+    } catch (_) {
+      return structuredClone(fallback);
+    }
+  }
+  
+  function saveJson(key, data) {
+    localStorage.setItem(key, JSON.stringify(data));
+  }
+  
+  let pagePresets = loadJson(PRESETS_KEY, DEFAULT_PRESETS);
+  if (pagePresets.length === 0) pagePresets = structuredClone(DEFAULT_PRESETS);
+  
+  let layoutHistory = loadJson(HISTORY_KEY, []);
+  
+  // --- DOM refs ---
   const app = document.getElementById('app');
   const workspace = document.getElementById('workspace');
   const tabsList = document.getElementById('tabsList');
@@ -517,12 +712,19 @@
   const btnRowMenu = document.getElementById('btnRowMenu');
   const rowPopover = document.getElementById('rowPopover');
   
+  const btnHistoryMenu = document.getElementById('btnHistoryMenu');
+  const historyPopover = document.getElementById('historyPopover');
+  const historyName = document.getElementById('historyName');
+  const btnSaveHistory = document.getElementById('btnSaveHistory');
+  const historyList = document.getElementById('historyList');
+  
   const btnManagePresets = document.getElementById('btnManagePresets');
   const presetDialog = document.getElementById('presetDialog');
   const presetForm = document.getElementById('presetForm');
   const presetIcon = document.getElementById('presetIcon');
   const presetLabel = document.getElementById('presetLabel');
   const presetUrl = document.getElementById('presetUrl');
+  const presetError = document.getElementById('presetError');
   const presetList = document.getElementById('presetList');
   const btnCloseDialog = document.getElementById('btnCloseDialog');
   const btnResetPresets = document.getElementById('btnResetPresets');
@@ -539,50 +741,52 @@
   const MIN_ROW_H = 80;
   const SPLITTER_SIZE = 6;
   
+  // --- Copy / Paste Pills ---
+  function flashPill(pill, label, cls) {
+    const orig = pill.dataset.origLabel || pill.textContent;
+    pill.dataset.origLabel = orig;
+    pill.textContent = label;
+    pill.classList.remove('done', 'err');
+    if (cls) pill.classList.add(cls);
+    setTimeout(() => {
+      pill.textContent = orig;
+      pill.classList.remove('done', 'err');
+    }, 900);
+  }
+  
+  document.addEventListener('click', async (e) => {
+    const copyId = e.target.getAttribute?.('data-copy');
+    const pasteId = e.target.getAttribute?.('data-paste');
+    
+    if (copyId) {
+      const input = document.getElementById(copyId);
+      if (!input) return;
+      try {
+        await navigator.clipboard.writeText(input.value);
+        flashPill(e.target, 'Copied', 'done');
+      } catch (_) {
+        input.select();
+        document.execCommand?.('copy');
+        flashPill(e.target, 'Copied', 'done');
+      }
+    } else if (pasteId) {
+      const input = document.getElementById(pasteId);
+      if (!input) return;
+      try {
+        const text = await navigator.clipboard.readText();
+        input.value = text;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+        flashPill(e.target, 'Pasted', 'done');
+      } catch (_) {
+        flashPill(e.target, 'Blocked', 'err');
+      }
+    }
+  });
+  
   // --- Native Popovers ---
-  function rebuildAllPopovers() {
-    buildPopover(panePopover, (preset) => addPane(activeRow, preset));
-    buildPopover(rowPopover, (preset) => addRow(preset, true));
-    renderPresetManagerList();
-  }
-  
-  function buildPopover(popoverEl, onSelect) {
-    popoverEl.innerHTML = '';
-    pagePresets.forEach((preset, idx) => {
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'popover-item';
-      item.innerHTML = `
-        <span class="popover-icon">${renderIconHtml(preset.icon)}</span>
-        <span class="popover-text">
-          <span class="popover-title">${escapeHtml(preset.label)}</span>
-          <span class="popover-url">${escapeHtml(preset.url)}</span>
-        </span>
-      `;
-      item.addEventListener('click', () => {
-        closePopovers();
-        onSelect(preset, idx);
-      });
-      popoverEl.appendChild(item);
-    });
-    
-    const divider = document.createElement('div');
-    divider.className = 'popover-divider';
-    popoverEl.appendChild(divider);
-    
-    const manageBtn = document.createElement('button');
-    manageBtn.type = 'button';
-    manageBtn.className = 'popover-manage';
-    manageBtn.textContent = 'Manage presets…';
-    manageBtn.addEventListener('click', () => {
-      closePopovers();
-      openPresetDialog();
-    });
-    popoverEl.appendChild(manageBtn);
-  }
-  
   function closePopovers() {
-    [panePopover, rowPopover].forEach(p => {
+    [panePopover, rowPopover, historyPopover].forEach(p => {
       if (p.matches(':popover-open')) p.hidePopover();
     });
   }
@@ -612,6 +816,48 @@
     positionPopover(anchorEl, popoverEl);
   }
   
+  function rebuildAllPopovers() {
+    buildPresetPopover(panePopover, (preset) => addPane(activeRow, preset));
+    buildPresetPopover(rowPopover, (preset) => addRow(preset, true));
+    renderPresetManagerList();
+    renderHistoryList();
+  }
+  
+  function buildPresetPopover(popoverEl, onSelect) {
+    popoverEl.innerHTML = '';
+    pagePresets.forEach((preset) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'popover-item';
+      item.innerHTML = `
+        <span class="popover-icon">${renderIconHtml(preset.icon)}</span>
+        <span class="popover-text">
+          <span class="popover-title">${escapeHtml(preset.label)}</span>
+          <span class="popover-url">${escapeHtml(preset.url)}</span>
+        </span>
+      `;
+      item.addEventListener('click', () => {
+        closePopovers();
+        onSelect(preset);
+      });
+      popoverEl.appendChild(item);
+    });
+    
+    const divider = document.createElement('div');
+    divider.className = 'popover-divider';
+    popoverEl.appendChild(divider);
+    
+    const manageBtn = document.createElement('button');
+    manageBtn.type = 'button';
+    manageBtn.className = 'popover-manage';
+    manageBtn.textContent = 'Manage presets…';
+    manageBtn.addEventListener('click', () => {
+      closePopovers();
+      openPresetDialog();
+    });
+    popoverEl.appendChild(manageBtn);
+  }
+  
   // --- Preset Manager Dialog ---
   function renderPresetManagerList() {
     presetList.innerHTML = '';
@@ -624,12 +870,12 @@
           <strong>${escapeHtml(preset.label)}</strong>
           <span class="preset-url">${escapeHtml(preset.url)}</span>
         </div>
-        <button class="btn" type="button" data-remove="${idx}" ${pagePresets.length <= 1 ? 'disabled title="Keep at least one preset"' : ''}>Remove</button>
+        <button class="btn danger" type="button" data-remove="${idx}" ${pagePresets.length <= 1 ? 'disabled title="Keep at least one preset"' : ''}>Remove</button>
       `;
       row.querySelector('[data-remove]')?.addEventListener('click', () => {
         if (pagePresets.length <= 1) return;
         pagePresets.splice(idx, 1);
-        savePresets(pagePresets);
+        saveJson(PRESETS_KEY, pagePresets);
         rebuildAllPopovers();
       });
       presetList.appendChild(row);
@@ -637,6 +883,7 @@
   }
   
   function openPresetDialog() {
+    presetError.textContent = '';
     renderPresetManagerList();
     presetDialog.showModal();
     presetLabel.focus();
@@ -644,18 +891,28 @@
   
   presetForm.addEventListener('submit', (e) => {
     e.preventDefault();
+    presetError.textContent = '';
     const label = presetLabel.value.trim();
-    const url = presetUrl.value.trim();
+    const rawUrl = presetUrl.value.trim();
     const icon = presetIcon.value.trim() || '📄';
-    if (!label || !url) return;
+    
+    const validUrl = safePageUrl(rawUrl);
+    if (!label) {
+      presetError.textContent = 'Label is required.';
+      return;
+    }
+    if (!validUrl) {
+      presetError.textContent = 'URL must be a relative path (/...) or http(s):// URL.';
+      return;
+    }
     
     pagePresets.push({
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       icon,
       label,
-      url
+      url: validUrl
     });
-    savePresets(pagePresets);
+    saveJson(PRESETS_KEY, pagePresets);
     rebuildAllPopovers();
     
     presetIcon.value = '';
@@ -667,11 +924,135 @@
   btnCloseDialog.addEventListener('click', () => presetDialog.close());
   btnResetPresets.addEventListener('click', () => {
     pagePresets = structuredClone(DEFAULT_PRESETS);
-    savePresets(pagePresets);
+    saveJson(PRESETS_KEY, pagePresets);
     rebuildAllPopovers();
   });
   
-  // Same-origin iframe click/focus dismisses open native popovers
+  // --- Layout History ---
+  function captureCurrentLayout(name) {
+    const rows = getRows();
+    const totalH = rows.reduce((s, r) => s + r.offsetHeight, 0) || 1;
+    return {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: name || `Layout ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+      savedAt: Date.now(),
+      tabsSide: app.classList.contains('tabs-side'),
+      rows: rows.map(row => {
+        const panes = getPanes(row);
+        const totalW = panes.reduce((s, p) => s + p.offsetWidth, 0) || 1;
+        return {
+          heightRatio: row.offsetHeight / totalH,
+          panes: panes.map(p => ({
+            title: p.dataset.title,
+            label: p.dataset.label,
+            icon: p.dataset.icon,
+            url: p.dataset.url,
+            widthRatio: p.offsetWidth / totalW
+          }))
+        };
+      })
+    };
+  }
+  
+  function restoreLayout(snapshot) {
+    if (!snapshot || !Array.isArray(snapshot.rows) || snapshot.rows.length === 0) return;
+    
+    // Reset tab orientation
+    const wantSide = Boolean(snapshot.tabsSide);
+    app.classList.toggle('tabs-side', wantSide);
+    btnToggleTabs.textContent = wantSide ? 'Tabs: Side' : 'Tabs: Top';
+    
+    workspace.innerHTML = '';
+    activeRow = null;
+    activePaneId = null;
+    
+    const availH = Math.max(0, workspace.clientHeight - Math.max(0, snapshot.rows.length - 1) * SPLITTER_SIZE);
+    
+    snapshot.rows.forEach((rowData, rIdx) => {
+      if (rIdx > 0) {
+        workspace.appendChild(createHorizontalSplitter(null, null));
+      }
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.style.height = `${Math.max(MIN_ROW_H, availH * (rowData.heightRatio || 1 / snapshot.rows.length))}px`;
+      workspace.appendChild(row);
+      
+      const panes = Array.isArray(rowData.panes) ? rowData.panes : [];
+      const availW = Math.max(0, row.clientWidth - Math.max(0, panes.length - 1) * SPLITTER_SIZE);
+      
+      panes.forEach((pData, pIdx) => {
+        const validUrl = safePageUrl(pData.url);
+        if (!validUrl) return;
+        if (getPanes(row).length > 0) {
+          row.appendChild(createVerticalSplitter(null, null));
+        }
+        const pane = createPaneElement({
+          icon: pData.icon || '📄',
+          label: pData.label || pData.title || 'Page',
+          url: validUrl
+        }, pData.title);
+        pane.style.width = `${Math.max(MIN_PANE_W, availW * (pData.widthRatio || 1 / panes.length))}px`;
+        row.appendChild(pane);
+        activePaneId = pane.dataset.id;
+        activeRow = row;
+      });
+      
+      scaleRowToFill(row);
+    });
+    
+    scaleRowsToFill();
+    if (activePaneId) {
+      const target = workspace.querySelector(`.pane[data-id="${CSS.escape(activePaneId)}"]`);
+      if (target) setActivePane(target);
+    } else {
+      renderTabs();
+    }
+    prevWorkspaceW = workspace.clientWidth;
+    prevWorkspaceH = workspace.clientHeight;
+  }
+  
+  function renderHistoryList() {
+    historyList.innerHTML = '';
+    if (layoutHistory.length === 0) {
+      historyList.innerHTML = '<div class="history-empty">No saved layouts yet.</div>';
+      return;
+    }
+    
+    layoutHistory.forEach((entry, idx) => {
+      const rowCount = entry.rows?.length || 0;
+      const paneCount = (entry.rows || []).reduce((s, r) => s + (r.panes?.length || 0), 0);
+      const item = document.createElement('div');
+      item.className = 'history-row';
+      item.innerHTML = `
+        <button type="button" class="history-restore" title="Restore layout">
+          <div class="popover-title">${escapeHtml(entry.name)}</div>
+          <div class="popover-url">${rowCount} row${rowCount === 1 ? '' : 's'} · ${paneCount} pane${paneCount === 1 ? '' : 's'}</div>
+        </button>
+        <button type="button" class="btn danger" data-remove-history="${idx}">Remove</button>
+      `;
+      item.querySelector('.history-restore').addEventListener('click', () => {
+        closePopovers();
+        restoreLayout(entry);
+      });
+      item.querySelector('[data-remove-history]').addEventListener('click', () => {
+        layoutHistory.splice(idx, 1);
+        saveJson(HISTORY_KEY, layoutHistory);
+        renderHistoryList();
+      });
+      historyList.appendChild(item);
+    });
+  }
+  
+  btnSaveHistory.addEventListener('click', () => {
+    if (getRows().length === 0) return;
+    const snap = captureCurrentLayout(historyName.value.trim());
+    layoutHistory.unshift(snap);
+    saveJson(HISTORY_KEY, layoutHistory);
+    historyName.value = '';
+    renderHistoryList();
+  });
+  
+  // Same-origin iframe focus dismisses open native popovers
   window.addEventListener('blur', () => {
     requestAnimationFrame(() => {
       if (document.activeElement && document.activeElement.tagName === 'IFRAME') {
@@ -702,7 +1083,7 @@
           <span class="popover-icon">${renderIconHtml(pane.dataset.icon)}</span>
           <span>${escapeHtml(pane.dataset.title)}</span>
         </span>
-        <span class="close" data-id="${id}">×</span>
+        <span class="close" data-id="${escapeAttr(id)}">×</span>
       `;
       tab.addEventListener('click', (e) => {
         if (e.target.classList.contains('close')) {
@@ -804,67 +1185,41 @@
   }
   
   // --- Create Row / Pane / Splitters ---
-  function addRow(preset = pagePresets[0], initialPane = true) {
-    const rows = getRows();
-    let pendingSplitter = null;
-    if (rows.length > 0) {
-      pendingSplitter = createHorizontalSplitter(rows[rows.length - 1], null);
-      workspace.appendChild(pendingSplitter);
-    }
-    
-    const row = document.createElement('div');
-    row.className = 'row';
-    workspace.appendChild(row);
-    
-    if (pendingSplitter) {
-      pendingSplitter._nextRow = row;
-    }
-    
-    scaleRowsOnAdd(row);
-    if (initialPane) {
-      addPane(row, preset);
-    }
-    return row;
-  }
-  
-  function addPane(targetRow, preset = pagePresets[0]) {
-    const row = targetRow || activeRow || getRows()[0] || addRow(preset, false);
-    
+  function createPaneElement(preset, customTitle) {
     paneCounter++;
     const id = `pane-${paneCounter}`;
-    const title = `${preset.label} ${paneCounter}`;
+    const url = safePageUrl(preset.url) || '/app/overview';
     const icon = preset.icon || '📄';
-    
-    const existingPanes = getPanes(row);
-    let pendingVSplit = null;
-    if (existingPanes.length > 0) {
-      pendingVSplit = createVerticalSplitter(existingPanes[existingPanes.length - 1], null);
-      row.appendChild(pendingVSplit);
-    }
+    const title = customTitle || `${preset.label} ${paneCounter}`;
     
     const pane = document.createElement('div');
     pane.className = 'pane';
     pane.dataset.id = id;
     pane.dataset.title = title;
+    pane.dataset.label = preset.label;
     pane.dataset.icon = icon;
-    pane.dataset.url = preset.url;
+    pane.dataset.url = url;
     
+    const iframeAttr = USE_LIVE_IFRAME_SRC
+      ? `src="${escapeAttr(url)}"`
+      : `srcdoc="${escapeAttr(`
+          <style>
+            body { font-family: system-ui, sans-serif; margin: 16px; color: #1f2937; background: hsl(${(paneCounter * 47) % 360}, 70%, 96%); }
+            code { background: rgba(0,0,0,0.06); padding: 2px 6px; border-radius: 4px; }
+          </style>
+          <h3>${escapeHtml(title)}</h3>
+          <p>Target URL: <code>${escapeHtml(url)}</code></p>
+        `)}"`;
+        
     pane.innerHTML = `
       <div class="pane-header">
         <span class="pane-meta">
           <span class="popover-icon">${renderIconHtml(icon)}</span>
-          <span>${escapeHtml(title)} — ${escapeHtml(preset.url)}</span>
+          <span>${escapeHtml(title)} — ${escapeHtml(url)}</span>
         </span>
         <span class="close">×</span>
       </div>
-      <iframe srcdoc="
-        <style>
-          body { font-family: system-ui; margin: 16px; color: #1f2937; background: hsl(${(paneCounter * 47) % 360}, 70%, 96%); }
-          code { background: rgba(0,0,0,0.06); padding: 2px 6px; border-radius: 4px; }
-        </style>
-        <h3>${escapeHtml(icon)} ${escapeHtml(title)}</h3>
-        <p>Target URL: <code>${escapeHtml(preset.url)}</code></p>
-      "></iframe>
+      <iframe sandbox="allow-scripts allow-same-origin allow-forms" ${iframeAttr}></iframe>
     `;
     
     const iframe = pane.querySelector('iframe');
@@ -880,10 +1235,35 @@
     });
     pane.querySelector('.pane-header').addEventListener('click', () => setActivePane(pane));
     
-    row.appendChild(pane);
-    if (pendingVSplit) {
-      pendingVSplit._nextPane = pane;
+    return pane;
+  }
+  
+  function addRow(preset = pagePresets[0], initialPane = true) {
+    const rows = getRows();
+    if (rows.length > 0) {
+      workspace.appendChild(createHorizontalSplitter(rows[rows.length - 1], null));
     }
+    
+    const row = document.createElement('div');
+    row.className = 'row';
+    workspace.appendChild(row);
+    
+    scaleRowsOnAdd(row);
+    if (initialPane) {
+      addPane(row, preset);
+    }
+    return row;
+  }
+  
+  function addPane(targetRow, preset = pagePresets[0]) {
+    const row = targetRow || activeRow || getRows()[0] || addRow(preset, false);
+    
+    if (getPanes(row).length > 0) {
+      row.appendChild(createVerticalSplitter(null, null));
+    }
+    
+    const pane = createPaneElement(preset);
+    row.appendChild(pane);
     
     scaleRowOnAdd(row, pane);
     setActivePane(pane);
@@ -935,11 +1315,9 @@
   }
   
   // --- Dragging: Horizontal (resizing panes inside a row) ---
-  function createVerticalSplitter(leftPane, rightPane) {
+  function createVerticalSplitter() {
     const splitter = document.createElement('div');
     splitter.className = 'splitter-v';
-    splitter._prevPane = leftPane;
-    splitter._nextPane = rightPane;
     
     splitter.addEventListener('mousedown', (e) => {
       e.preventDefault();
@@ -987,11 +1365,9 @@
   }
   
   // --- Dragging: Vertical (resizing rows) ---
-  function createHorizontalSplitter(topRow, bottomRow) {
+  function createHorizontalSplitter() {
     const splitter = document.createElement('div');
     splitter.className = 'splitter-h';
-    splitter._prevRow = topRow;
-    splitter._nextRow = bottomRow;
     
     splitter.addEventListener('mousedown', (e) => {
       e.preventDefault();
@@ -1070,6 +1446,12 @@
     togglePopover(btnRowMenu, rowPopover);
   });
   
+  btnHistoryMenu.addEventListener('click', (e) => {
+    e.stopPropagation();
+    renderHistoryList();
+    togglePopover(btnHistoryMenu, historyPopover);
+  });
+  
   btnManagePresets.addEventListener('click', openPresetDialog);
   
   btnToggleTabs.addEventListener('click', () => {
@@ -1079,14 +1461,10 @@
     requestAnimationFrame(handleResize);
   });
   
-  // --- Init: start with 1 row, 1 pane, and pane popover open ---
+  // --- Init: start with 1 row, 1 pane, all popovers closed ---
   addRow(pagePresets[0], true);
   prevWorkspaceW = workspace.clientWidth;
   prevWorkspaceH = workspace.clientHeight;
-  requestAnimationFrame(() => {
-    panePopover.showPopover();
-    positionPopover(btnPaneMenu, panePopover);
-  });
 </script>
 </body>
 </html>
