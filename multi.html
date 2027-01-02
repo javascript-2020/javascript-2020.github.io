@@ -76,21 +76,18 @@
     background: #fef2f2;
   }
   .btn.danger:hover { background: #fee2e2; }
+  .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 8px;
+  }
+  .btn-icon svg {
+    width: 14px;
+    height: 14px;
+    display: block;
+  }
   
-  
-.btn-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px 8px;
-}
-.btn-icon svg {
-  width: 14px;
-  height: 14px;
-  display: block;
-}
-
-
   .split-btn .btn-main {
     border-top-right-radius: 0;
     border-bottom-right-radius: 0;
@@ -379,6 +376,29 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .pane-id-copy {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 5px;
+    height: 16px;
+    font-size: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .pane-id-copy:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+  }
+  .pane-id-copy.done {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #166534;
+  }
   .pane-header .close {
     cursor: pointer;
     color: #64748b;
@@ -431,28 +451,23 @@
 <div id="app">
   <div id="tabbar">
     <div class="split-btn">
-      <button class="btn btn-main" id="btnAddPane">+ Pane</button>
-      <button class="btn btn-arrow" id="btnPaneMenu" aria-label="Pane presets" title="Choose page for new pane">▾</button>
+      <button class="btn btn-main" id="btnAddPane" type="button">+ Pane</button>
+      <button class="btn btn-arrow" id="btnPaneMenu" type="button" aria-label="Pane presets" title="Choose page for new pane">▾</button>
     </div>
     
     <div class="split-btn">
-      <button class="btn btn-main" id="btnAddRow">+ Row</button>
-      <button class="btn btn-arrow" id="btnRowMenu" aria-label="Row presets" title="Choose page for new row">▾</button>
+      <button class="btn btn-main" id="btnAddRow" type="button">+ Row</button>
+      <button class="btn btn-arrow" id="btnRowMenu" type="button" aria-label="Row presets" title="Choose page for new row">▾</button>
     </div>
     
-    <button class="btn" id="btnHistoryMenu" aria-label="Layout history" title="Save & restore layouts">History ▾</button>
-    <button class="btn" id="btnToggleTabs">Tabs: Top</button>
-    <!--
-    <button class="btn" id="btnHome" title="Navigate active pane to default preset">Home</button>
-    -->
-    
-<button class="btn btn-icon" id="btnHome" type="button" aria-label="Home" title="Navigate active pane to default preset">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M3 10.5L12 3l9 7.5" />
-    <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
-  </svg>
-</button>
-
+    <button class="btn" id="btnHistoryMenu" type="button" aria-label="Layout history" title="Save & restore layouts">History ▾</button>
+    <button class="btn" id="btnToggleTabs" type="button">Tabs: Top</button>
+    <button class="btn btn-icon" id="btnHome" type="button" aria-label="Home" title="Navigate active pane to default preset">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 10.5L12 3l9 7.5" />
+        <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
+      </svg>
+    </button>
     <div class="tabs-list" id="tabsList"></div>
   </div>
   
@@ -490,35 +505,34 @@
         {
               id      : 'ext-code.com',
               label   : 'ext-code.com',
-              url     : 'https://ext-code.com/',
+              url     : '/',
               icon    : '📊',
         },
         {
               id: 'html-editor',
               label: 'html editor',
-              url: 'https://ext-code.com/utils/editors/html-editor/html-editor.html' ,
+              url: '/utils/editors/html-editor/html-editor.html' ,
               icon: '📦',
         },
         {
               id: 'js-console',
               label: 'js console',
-              url: 'https://ext-code.com/utils/editors/js-console/js-console.html',
+              url: '/utils/editors/js-console/js-console.html',
               icon: '👥',
         },
         {
               id: 'html-editor-v6',
               label: 'html editor v6.0',
-              url: 'https://ext-code.com/utils/editors/html-editor/v6.0/html-editor-v6.0.html',
+              url: '/utils/editors/html-editor/v6.0/html-editor-v6.0.html',
               icon: '📡',
         },
         {
               id: 'js-console-v3',
               label: 'js console v3.0',
-              url: 'https://ext-code.com/utils/editors/js-console/v3.0/js-console-v3.0.html',
+              url: '/utils/editors/js-console/v3.0/js-console-v3.0.html',
               icon: '🧾',
         }
   ];
-  
   
   // --- Security helpers ---
   function escapeHtml(str) {
@@ -566,6 +580,19 @@
   // Active iframe registry — addressable on `window` for cross-frame coordination
   const activeIframes = new Map();
   window.activeIframes = activeIframes;
+  window.getIframeWindow = (id) => activeIframes.get(id)?.getWindow() ?? document.getElementById(id)?.contentWindow ?? null;
+  
+  const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  function generateIframeId() {
+    const bytes = new Uint8Array(6);
+    crypto.getRandomValues(bytes);
+    let out = '';
+    for (let i = 0; i < 6; i++) {
+      out += ID_CHARS[bytes[i] % ID_CHARS.length];
+      if (i === 2) out += '-';
+    }
+    return activeIframes.has(out) ? generateIframeId() : out;
+  }
   
   // --- Storage helpers ---
   function loadJson(key, fallback) {
@@ -631,6 +658,21 @@
     }, 900);
   }
   
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand?.('copy');
+      ta.remove();
+    }
+  }
+  
   document.addEventListener('click', async (e) => {
     const copyId = e.target.getAttribute?.('data-copy');
     const pasteId = e.target.getAttribute?.('data-paste');
@@ -638,14 +680,8 @@
     if (copyId) {
       const input = document.getElementById(copyId);
       if (!input) return;
-      try {
-        await navigator.clipboard.writeText(input.value);
-        flashPill(e.target, 'Copied', 'done');
-      } catch (_) {
-        input.select();
-        document.execCommand?.('copy');
-        flashPill(e.target, 'Copied', 'done');
-      }
+      await copyText(input.value);
+      flashPill(e.target, 'Copied', 'done');
     } else if (pasteId) {
       const input = document.getElementById(pasteId);
       if (!input) return;
@@ -900,7 +936,7 @@
     const label = preset.label || 'Page';
     const desc = preset.desc || '';
     const id = pane.dataset.id;
-    const title = `${label} (${id.replace('pane-', '')})`;
+    const title = `${label} (${id})`;
     
     pane.dataset.title = title;
     pane.dataset.label = label;
@@ -912,9 +948,11 @@
     if (meta) {
       meta.innerHTML = `
         <span class="popover-icon">${renderIconHtml(icon)}</span>
+        <button type="button" class="pane-id-copy" title="Copy iframe ID">${escapeHtml(id)}</button>
         <span>${escapeHtml(title)} — ${escapeHtml(url)}</span>
       `;
       meta.title = desc;
+      bindIdCopyButton(meta.querySelector('.pane-id-copy'), id);
     }
     
     const iframe = pane.querySelector('iframe');
@@ -932,6 +970,20 @@
     }
     
     renderTabs();
+  }
+  
+  function bindIdCopyButton(btn, id) {
+    if (!btn) return;
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      await copyText(id);
+      btn.textContent = 'Copied';
+      btn.classList.add('done');
+      setTimeout(() => {
+        btn.textContent = id;
+        btn.classList.remove('done');
+      }, 900);
+    });
   }
   
   // --- Scaling helpers (offsetWidth / offsetHeight based) ---
@@ -1018,7 +1070,7 @@
   // --- Create Row / Pane / Splitters ---
   function createPaneElement(preset, customTitle) {
     paneCounter++;
-    const id = `pane-${paneCounter}`;
+    const id = generateIframeId();
     const url = safePageUrl(preset.url) || fallbackPreset.url;
     const icon = preset.icon || '📄';
     const desc = preset.desc || '';
@@ -1037,11 +1089,12 @@
       <div class="pane-header">
         <span class="pane-meta" title="${escapeAttr(desc)}">
           <span class="popover-icon">${renderIconHtml(icon)}</span>
+          <button type="button" class="pane-id-copy" title="Copy iframe ID">${escapeHtml(id)}</button>
           <span>${escapeHtml(title)} — ${escapeHtml(url)}</span>
         </span>
         <span class="close">×</span>
       </div>
-      <iframe src="${escapeAttr(url)}"></iframe>
+      <iframe id="${escapeAttr(id)}" src="${escapeAttr(url)}"></iframe>
     `;
     
     const iframe = pane.querySelector('iframe');
@@ -1050,6 +1103,8 @@
         iframe.contentWindow.addEventListener('pointerdown', closePopovers);
       } catch (_) {}
     });
+    
+    bindIdCopyButton(pane.querySelector('.pane-id-copy'), id);
     
     activeIframes.set(id, {
       id,
