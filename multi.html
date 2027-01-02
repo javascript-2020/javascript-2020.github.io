@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>ext-code.com Multi</title>
+<title>Multi-Row Resizable Iframes (Light Mode)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
@@ -64,7 +64,6 @@
     white-space: nowrap;
   }
   .btn:hover { background: #eef2f6; }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .btn.primary {
     background: #2563eb;
     color: #ffffff;
@@ -157,19 +156,6 @@
     background: #e2e8f0;
     margin: 5px 0;
   }
-  .popover-manage {
-    width: 100%;
-    text-align: left;
-    background: #f8fafc;
-    border: none;
-    border-radius: 4px;
-    padding: 6px 9px;
-    font-size: 12px;
-    font-weight: 500;
-    color: #1d4ed8;
-    cursor: pointer;
-  }
-  .popover-manage:hover { background: #eff6ff; }
   
   /* History popover internals */
   .history-save-row {
@@ -417,89 +403,6 @@
     background: rgba(255, 255, 255, 0.02);
   }
   #glass.active { display: block; }
-  
-  /* Preset Manager Dialog */
-  dialog#presetDialog {
-    margin: auto;
-    width: min(640px, calc(100vw - 24px));
-    max-height: calc(100vh - 32px);
-    background: #ffffff;
-    color: #1f2937;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
-    padding: 0;
-    overflow: hidden;
-  }
-  dialog::backdrop { background: rgba(15, 23, 42, 0.35); }
-  .dialog-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 16px;
-    border-bottom: 1px solid #e2e8f0;
-    background: #f8fafc;
-    font-weight: 600;
-    font-size: 14px;
-  }
-  .dialog-body {
-    padding: 14px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    overflow: auto;
-    max-height: 70vh;
-  }
-  .preset-form-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  .preset-form-grid .full {
-    grid-column: 1 / -1;
-  }
-  .form-error {
-    font-size: 11px;
-    color: #b91c1c;
-    min-height: 14px;
-  }
-  .preset-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .preset-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 8px 10px;
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
-    background: #f8fafc;
-  }
-  .preset-info {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    font-size: 12px;
-  }
-  .preset-url {
-    color: #475569;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .dialog-foot {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 10px 16px;
-    border-top: 1px solid #e2e8f0;
-    background: #f8fafc;
-  }
 </style>
 </head>
 <body>
@@ -517,13 +420,48 @@
     </div>
     
     <button class="btn" id="btnHistoryMenu" aria-label="Layout history" title="Save & restore layouts">History ▾</button>
-    <button class="btn" id="btnManagePresets">Presets</button>
     <button class="btn" id="btnToggleTabs">Tabs: Top</button>
     <div class="tabs-list" id="tabsList"></div>
   </div>
   
   <div id="workspace"></div>
 </div>
+
+<!-- Markup-declared presets -->
+<script id="page-presets" type="application/json">
+  [
+        {
+              id      : 'ext-code.com',
+              label   : 'ext-code.com',
+              url     : '/',
+              icon    : '📊',
+        },
+        {
+              id: 'html-editor',
+              label: 'html editor',
+              url: '/utils/editors/html-editor/html-editor.html' ,
+              icon: '📦',
+        },
+        {
+              id: 'js-console',
+              label: 'js console',
+              url: '/utils/editors/js-console/js-console.html',
+              icon: '👥',
+        },
+        {
+              id: 'html-editor-v6',
+              label: 'html editor v6.0',
+              url: '/utils/editors/html-editor/v6.0/html-editor-v6.0.html',
+              icon: '📡',
+        },
+        {
+              id: 'js-console-v3',
+              label: 'js console v3.0',
+              url: '/utils/editors/js-console/v3.0/js-console-v3.0.html',
+              icon: '🧾',
+        }
+  ];
+</script>
 
 <!-- Native Popovers (all closed by default) -->
 <div class="popover" id="panePopover" popover="auto" role="menu"></div>
@@ -546,105 +484,11 @@
   <div class="history-list" id="historyList"></div>
 </div>
 
-<!-- Manage Presets Dialog -->
-<dialog id="presetDialog">
-  <div class="dialog-head">
-    <span>Manage Page Presets</span>
-    <button class="btn" id="btnCloseDialog" type="button">Close</button>
-  </div>
-  <form class="dialog-body" id="presetForm">
-    <div class="preset-form-grid">
-      <div class="field-wrap">
-        <div class="field-label-row">
-          <label for="presetIcon">Icon (emoji or data:image/)</label>
-          <span class="field-pills">
-            <button type="button" class="pill" data-copy="presetIcon">Copy</button>
-            <button type="button" class="pill" data-paste="presetIcon">Paste</button>
-          </span>
-        </div>
-        <input id="presetIcon" class="text-input" type="text" placeholder="📊 or data:image/..." maxlength="20000" />
-      </div>
-      
-      <div class="field-wrap">
-        <div class="field-label-row">
-          <label for="presetLabel">Label</label>
-          <span class="field-pills">
-            <button type="button" class="pill" data-copy="presetLabel">Copy</button>
-            <button type="button" class="pill" data-paste="presetLabel">Paste</button>
-          </span>
-        </div>
-        <input id="presetLabel" class="text-input" type="text" placeholder="e.g. Billing" maxlength="60" required />
-      </div>
-      
-      <div class="field-wrap full">
-        <div class="field-label-row">
-          <label for="presetUrl">URL (relative or http/https only)</label>
-          <span class="field-pills">
-            <button type="button" class="pill" data-copy="presetUrl">Copy</button>
-            <button type="button" class="pill" data-paste="presetUrl">Paste</button>
-          </span>
-        </div>
-        <input id="presetUrl" class="text-input" type="text" placeholder="e.g. /app/billing" maxlength="500" required />
-      </div>
-      
-      <div class="full" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-        <span class="form-error" id="presetError" role="alert"></span>
-        <button class="btn primary" type="submit">Add Preset</button>
-      </div>
-    </div>
-    
-    <div class="popover-divider"></div>
-    <div class="preset-list" id="presetList"></div>
-  </form>
-  <div class="dialog-foot">
-    <button class="btn" id="btnResetPresets" type="button">Reset Defaults</button>
-    <span style="font-size:11px;color:#64748b;">Saved in localStorage</span>
-  </div>
-</dialog>
-
 <!-- Glass panel for dragging -->
 <div id="glass"></div>
 
 <script>
-  const PRESETS_KEY = 'iframe_grid_page_presets_v1';
   const HISTORY_KEY = 'iframe_grid_layout_history_v1';
-  
-  // Set to true once you point presets at real same-origin routes instead of standalone demo content.
-  const USE_LIVE_IFRAME_SRC = false;
-  
-  const DEFAULT_PRESETS = [
-        {
-              id      : 'ext-code.com',
-              label   : 'ext-code.com',
-              url     : 'https://ext-code.com/',
-              icon    : '📊',
-        },
-        {
-              id: 'html-editor',
-              label: 'html editor',
-              url: 'https://ext-code.com/utils/editors/html-editor/html-editor.html' ,
-              icon: '📦',
-        },
-        {
-              id: 'js-console',
-              label: 'js console',
-              url: 'https://ext-code.com/utils/editors/js-console/js-console.html',
-              icon: '👥',
-        },
-        {
-              id: 'html-editor-v6',
-              label: 'html editor v6.0',
-              url: 'https://ext-code.com/utils/editors/html-editor/v6.0/html-editor-v6.0.html',
-              icon: '📡',
-        },
-        {
-              id: 'js-console-v3',
-              label: 'js console v3.0',
-              url: 'https://ext-code.com/utils/editors/js-console/v3.0/js-console-v3.0.html',
-              icon: '🧾',
-        }
-  ];
-  
   
   // --- Security helpers ---
   function escapeHtml(str) {
@@ -677,6 +521,28 @@
     return escapeHtml(val);
   }
   
+  function loadPresetsFromMarkup() {
+    const el = document.getElementById('page-presets');
+    if (!el) return [];
+    try {
+      const parsed = JSON.parse(el.textContent || '[]');
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .map((p, i) => ({
+          id: String(p.id || `preset-${i}`),
+          icon: String(p.icon || '📄'),
+          label: String(p.label || `Page ${i + 1}`),
+          url: safePageUrl(p.url)
+        }))
+        .filter(p => p.url);
+    } catch (_) {
+      return [];
+    }
+  }
+  
+  const pagePresets = loadPresetsFromMarkup();
+  const fallbackPreset = pagePresets[0] || { id: 'default', icon: '📄', label: 'Page', url: '/app/overview' };
+  
   // --- Storage helpers ---
   function loadJson(key, fallback) {
     try {
@@ -692,9 +558,6 @@
   function saveJson(key, data) {
     localStorage.setItem(key, JSON.stringify(data));
   }
-  
-  let pagePresets = loadJson(PRESETS_KEY, DEFAULT_PRESETS);
-  if (pagePresets.length === 0) pagePresets = structuredClone(DEFAULT_PRESETS);
   
   let layoutHistory = loadJson(HISTORY_KEY, []);
   
@@ -717,17 +580,6 @@
   const historyName = document.getElementById('historyName');
   const btnSaveHistory = document.getElementById('btnSaveHistory');
   const historyList = document.getElementById('historyList');
-  
-  const btnManagePresets = document.getElementById('btnManagePresets');
-  const presetDialog = document.getElementById('presetDialog');
-  const presetForm = document.getElementById('presetForm');
-  const presetIcon = document.getElementById('presetIcon');
-  const presetLabel = document.getElementById('presetLabel');
-  const presetUrl = document.getElementById('presetUrl');
-  const presetError = document.getElementById('presetError');
-  const presetList = document.getElementById('presetList');
-  const btnCloseDialog = document.getElementById('btnCloseDialog');
-  const btnResetPresets = document.getElementById('btnResetPresets');
   
   const btnToggleTabs = document.getElementById('btnToggleTabs');
   
@@ -816,16 +668,10 @@
     positionPopover(anchorEl, popoverEl);
   }
   
-  function rebuildAllPopovers() {
-    buildPresetPopover(panePopover, (preset) => addPane(activeRow, preset));
-    buildPresetPopover(rowPopover, (preset) => addRow(preset, true));
-    renderPresetManagerList();
-    renderHistoryList();
-  }
-  
   function buildPresetPopover(popoverEl, onSelect) {
     popoverEl.innerHTML = '';
-    pagePresets.forEach((preset) => {
+    const list = pagePresets.length ? pagePresets : [fallbackPreset];
+    list.forEach((preset) => {
       const item = document.createElement('button');
       item.type = 'button';
       item.className = 'popover-item';
@@ -842,91 +688,7 @@
       });
       popoverEl.appendChild(item);
     });
-    
-    const divider = document.createElement('div');
-    divider.className = 'popover-divider';
-    popoverEl.appendChild(divider);
-    
-    const manageBtn = document.createElement('button');
-    manageBtn.type = 'button';
-    manageBtn.className = 'popover-manage';
-    manageBtn.textContent = 'Manage presets…';
-    manageBtn.addEventListener('click', () => {
-      closePopovers();
-      openPresetDialog();
-    });
-    popoverEl.appendChild(manageBtn);
   }
-  
-  // --- Preset Manager Dialog ---
-  function renderPresetManagerList() {
-    presetList.innerHTML = '';
-    pagePresets.forEach((preset, idx) => {
-      const row = document.createElement('div');
-      row.className = 'preset-row';
-      row.innerHTML = `
-        <div class="preset-info">
-          <span class="popover-icon">${renderIconHtml(preset.icon)}</span>
-          <strong>${escapeHtml(preset.label)}</strong>
-          <span class="preset-url">${escapeHtml(preset.url)}</span>
-        </div>
-        <button class="btn danger" type="button" data-remove="${idx}" ${pagePresets.length <= 1 ? 'disabled title="Keep at least one preset"' : ''}>Remove</button>
-      `;
-      row.querySelector('[data-remove]')?.addEventListener('click', () => {
-        if (pagePresets.length <= 1) return;
-        pagePresets.splice(idx, 1);
-        saveJson(PRESETS_KEY, pagePresets);
-        rebuildAllPopovers();
-      });
-      presetList.appendChild(row);
-    });
-  }
-  
-  function openPresetDialog() {
-    presetError.textContent = '';
-    renderPresetManagerList();
-    presetDialog.showModal();
-    presetLabel.focus();
-  }
-  
-  presetForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    presetError.textContent = '';
-    const label = presetLabel.value.trim();
-    const rawUrl = presetUrl.value.trim();
-    const icon = presetIcon.value.trim() || '📄';
-    
-    const validUrl = safePageUrl(rawUrl);
-    if (!label) {
-      presetError.textContent = 'Label is required.';
-      return;
-    }
-    if (!validUrl) {
-      presetError.textContent = 'URL must be a relative path (/...) or http(s):// URL.';
-      return;
-    }
-    
-    pagePresets.push({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      icon,
-      label,
-      url: validUrl
-    });
-    saveJson(PRESETS_KEY, pagePresets);
-    rebuildAllPopovers();
-    
-    presetIcon.value = '';
-    presetLabel.value = '';
-    presetUrl.value = '';
-    presetLabel.focus();
-  });
-  
-  btnCloseDialog.addEventListener('click', () => presetDialog.close());
-  btnResetPresets.addEventListener('click', () => {
-    pagePresets = structuredClone(DEFAULT_PRESETS);
-    saveJson(PRESETS_KEY, pagePresets);
-    rebuildAllPopovers();
-  });
   
   // --- Layout History ---
   function captureCurrentLayout(name) {
@@ -957,7 +719,6 @@
   function restoreLayout(snapshot) {
     if (!snapshot || !Array.isArray(snapshot.rows) || snapshot.rows.length === 0) return;
     
-    // Reset tab orientation
     const wantSide = Boolean(snapshot.tabsSide);
     app.classList.toggle('tabs-side', wantSide);
     btnToggleTabs.textContent = wantSide ? 'Tabs: Side' : 'Tabs: Top';
@@ -970,7 +731,7 @@
     
     snapshot.rows.forEach((rowData, rIdx) => {
       if (rIdx > 0) {
-        workspace.appendChild(createHorizontalSplitter(null, null));
+        workspace.appendChild(createHorizontalSplitter());
       }
       const row = document.createElement('div');
       row.className = 'row';
@@ -980,11 +741,11 @@
       const panes = Array.isArray(rowData.panes) ? rowData.panes : [];
       const availW = Math.max(0, row.clientWidth - Math.max(0, panes.length - 1) * SPLITTER_SIZE);
       
-      panes.forEach((pData, pIdx) => {
+      panes.forEach((pData) => {
         const validUrl = safePageUrl(pData.url);
         if (!validUrl) return;
         if (getPanes(row).length > 0) {
-          row.appendChild(createVerticalSplitter(null, null));
+          row.appendChild(createVerticalSplitter());
         }
         const pane = createPaneElement({
           icon: pData.icon || '📄',
@@ -1188,7 +949,7 @@
   function createPaneElement(preset, customTitle) {
     paneCounter++;
     const id = `pane-${paneCounter}`;
-    const url = safePageUrl(preset.url) || '/app/overview';
+    const url = safePageUrl(preset.url) || fallbackPreset.url;
     const icon = preset.icon || '📄';
     const title = customTitle || `${preset.label} ${paneCounter}`;
     
@@ -1200,17 +961,6 @@
     pane.dataset.icon = icon;
     pane.dataset.url = url;
     
-    const iframeAttr = USE_LIVE_IFRAME_SRC
-      ? `src="${escapeAttr(url)}"`
-      : `srcdoc="${escapeAttr(`
-          <style>
-            body { font-family: system-ui, sans-serif; margin: 16px; color: #1f2937; background: hsl(${(paneCounter * 47) % 360}, 70%, 96%); }
-            code { background: rgba(0,0,0,0.06); padding: 2px 6px; border-radius: 4px; }
-          </style>
-          <h3>${escapeHtml(title)}</h3>
-          <p>Target URL: <code>${escapeHtml(url)}</code></p>
-        `)}"`;
-        
     pane.innerHTML = `
       <div class="pane-header">
         <span class="pane-meta">
@@ -1219,7 +969,7 @@
         </span>
         <span class="close">×</span>
       </div>
-      <iframe sandbox="allow-scripts allow-same-origin allow-forms" ${iframeAttr}></iframe>
+      <iframe src="${escapeAttr(url)}"></iframe>
     `;
     
     const iframe = pane.querySelector('iframe');
@@ -1238,10 +988,10 @@
     return pane;
   }
   
-  function addRow(preset = pagePresets[0], initialPane = true) {
+  function addRow(preset = fallbackPreset, initialPane = true) {
     const rows = getRows();
     if (rows.length > 0) {
-      workspace.appendChild(createHorizontalSplitter(rows[rows.length - 1], null));
+      workspace.appendChild(createHorizontalSplitter());
     }
     
     const row = document.createElement('div');
@@ -1255,11 +1005,11 @@
     return row;
   }
   
-  function addPane(targetRow, preset = pagePresets[0]) {
+  function addPane(targetRow, preset = fallbackPreset) {
     const row = targetRow || activeRow || getRows()[0] || addRow(preset, false);
     
     if (getPanes(row).length > 0) {
-      row.appendChild(createVerticalSplitter(null, null));
+      row.appendChild(createVerticalSplitter());
     }
     
     const pane = createPaneElement(preset);
@@ -1432,15 +1182,17 @@
   window.addEventListener('resize', handleResize);
   
   // --- Controls ---
-  rebuildAllPopovers();
+  buildPresetPopover(panePopover, (preset) => addPane(activeRow, preset));
+  buildPresetPopover(rowPopover, (preset) => addRow(preset, true));
+  renderHistoryList();
   
-  btnAddPane.addEventListener('click', () => addPane(activeRow, pagePresets[0]));
+  btnAddPane.addEventListener('click', () => addPane(activeRow, fallbackPreset));
   btnPaneMenu.addEventListener('click', (e) => {
     e.stopPropagation();
     togglePopover(btnPaneMenu, panePopover);
   });
   
-  btnAddRow.addEventListener('click', () => addRow(pagePresets[1] || pagePresets[0], true));
+  btnAddRow.addEventListener('click', () => addRow(pagePresets[1] || fallbackPreset, true));
   btnRowMenu.addEventListener('click', (e) => {
     e.stopPropagation();
     togglePopover(btnRowMenu, rowPopover);
@@ -1452,8 +1204,6 @@
     togglePopover(btnHistoryMenu, historyPopover);
   });
   
-  btnManagePresets.addEventListener('click', openPresetDialog);
-  
   btnToggleTabs.addEventListener('click', () => {
     closePopovers();
     const isSide = app.classList.toggle('tabs-side');
@@ -1462,7 +1212,7 @@
   });
   
   // --- Init: start with 1 row, 1 pane, all popovers closed ---
-  addRow(pagePresets[0], true);
+  addRow(fallbackPreset, true);
   prevWorkspaceW = workspace.clientWidth;
   prevWorkspaceH = workspace.clientHeight;
 </script>
