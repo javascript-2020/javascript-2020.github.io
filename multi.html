@@ -427,9 +427,34 @@
   <div id="workspace"></div>
 </div>
 
-<!-- Markup-declared presets -->
-<script id="page-presets" type="application/json">
-  [
+<!-- Native Popovers (all closed by default) -->
+<div class="popover" id="panePopover" popover="auto" role="menu"></div>
+<div class="popover" id="rowPopover" popover="auto" role="menu"></div>
+<div class="popover" id="historyPopover" popover="auto" role="dialog" aria-label="Layout History">
+  <div class="field-wrap" style="margin-bottom:6px;">
+    <div class="field-label-row">
+      <label for="historyName">Snapshot name</label>
+      <span class="field-pills">
+        <button type="button" class="pill" data-copy="historyName">Copy</button>
+        <button type="button" class="pill" data-paste="historyName">Paste</button>
+      </span>
+    </div>
+    <div class="history-save-row" style="margin-bottom:0;">
+      <input id="historyName" class="text-input" type="text" placeholder="e.g. Morning Workspace" maxlength="80" />
+      <button type="button" class="btn primary" id="btnSaveHistory">Save</button>
+    </div>
+  </div>
+  <div class="popover-divider"></div>
+  <div class="history-list" id="historyList"></div>
+</div>
+
+<!-- Glass panel for dragging -->
+<div id="glass"></div>
+
+<script>
+  const HISTORY_KEY = 'iframe_grid_layout_history_v1';
+  
+  const DEFAULT_PRESETS = [
         {
               id      : 'ext-code.com',
               label   : 'ext-code.com',
@@ -461,34 +486,6 @@
               icon: '🧾',
         }
   ];
-</script>
-
-<!-- Native Popovers (all closed by default) -->
-<div class="popover" id="panePopover" popover="auto" role="menu"></div>
-<div class="popover" id="rowPopover" popover="auto" role="menu"></div>
-<div class="popover" id="historyPopover" popover="auto" role="dialog" aria-label="Layout History">
-  <div class="field-wrap" style="margin-bottom:6px;">
-    <div class="field-label-row">
-      <label for="historyName">Snapshot name</label>
-      <span class="field-pills">
-        <button type="button" class="pill" data-copy="historyName">Copy</button>
-        <button type="button" class="pill" data-paste="historyName">Paste</button>
-      </span>
-    </div>
-    <div class="history-save-row" style="margin-bottom:0;">
-      <input id="historyName" class="text-input" type="text" placeholder="e.g. Morning Workspace" maxlength="80" />
-      <button type="button" class="btn primary" id="btnSaveHistory">Save</button>
-    </div>
-  </div>
-  <div class="popover-divider"></div>
-  <div class="history-list" id="historyList"></div>
-</div>
-
-<!-- Glass panel for dragging -->
-<div id="glass"></div>
-
-<script>
-  const HISTORY_KEY = 'iframe_grid_layout_history_v1';
   
   // --- Security helpers ---
   function escapeHtml(str) {
@@ -521,26 +518,15 @@
     return escapeHtml(val);
   }
   
-  function loadPresetsFromMarkup() {
-    const el = document.getElementById('page-presets');
-    if (!el) return [];
-    try {
-      const parsed = JSON.parse(el.textContent || '[]');
-      if (!Array.isArray(parsed)) return [];
-      return parsed
-        .map((p, i) => ({
-          id: String(p.id || `preset-${i}`),
-          icon: String(p.icon || '📄'),
-          label: String(p.label || `Page ${i + 1}`),
-          url: safePageUrl(p.url)
-        }))
-        .filter(p => p.url);
-    } catch (_) {
-      return [];
-    }
-  }
-  
-  const pagePresets = loadPresetsFromMarkup();
+  const pagePresets = DEFAULT_PRESETS
+    .map((p, i) => ({
+      id: String(p.id || `preset-${i}`),
+      icon: String(p.icon || '📄'),
+      label: String(p.label || `Page ${i + 1}`),
+      url: safePageUrl(p.url)
+    }))
+    .filter(p => p.url);
+    
   const fallbackPreset = pagePresets[0] || { id: 'default', icon: '📄', label: 'Page', url: '/app/overview' };
   
   // --- Storage helpers ---
